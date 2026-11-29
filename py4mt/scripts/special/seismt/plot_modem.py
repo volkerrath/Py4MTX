@@ -44,6 +44,12 @@ Changes
 2026-11-27  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
             COLORBAR_PAD is in cm (before: inch); the default 0.254 is
             the former 0.10. Multiply own values by 2.54.
+2026-11-29  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
+            VSLICES coord: "latlon" now means [lat, lon], new "lonlat" =
+            [lon, lat]. The profile entries here are [lon, lat] and are
+            tagged "lonlat" (numbers unchanged). Own entries with
+            coord="latlon" written [lon, lat] must be retagged. This
+            script has its own converter.
 """
 
 import warnings
@@ -485,7 +491,8 @@ ARROW_LABEL_STYLE = dict(fontsize=9, fontweight="bold", color="dimgray")
 #   p1      : [x, y] — first  endpoint, in UTM km OR lon/lat (see coord)
 #   p2      : [x, y] — second endpoint, same convention
 #   coord   : "utm"     — p1/p2 are [easting_km, northing_km]
-#             "latlon"  — p1/p2 are [lon_deg, lat_deg]
+#             "lonlat"  — p1/p2 are [lon_deg, lat_deg]
+#             "latlon"  — p1/p2 are [lat_deg, lon_deg]
 #   zmin_km : float — top  of section (km, positive down; 0 = surface)
 #   zmax_km : float — base of section (km, positive down)
 #   npts    : int   — sample points along the profile
@@ -507,7 +514,7 @@ VSLICES = [
         name     = "profile_CD",
         p1       = [-70.476, -18.255],   # lon, lat
         p2       = [-69.499, -17.048],
-        coord    = "latlon",
+        coord    = "lonlat",
         # zmin_km must be negative enough to reach above sea level, or real
         # seismicity there (e.g. within a volcanic edifice) gets silently
         # excluded by the (zeqs >= zmin_km) filter in
@@ -845,15 +852,31 @@ def add_latlon_ticks(ax):
 # ==================================================================
 
 def _profile_utm_km(vslice):
-    """Return (e_km, n_km) endpoint arrays, converting latlon → UTM if needed."""
+    """Return (e_km, n_km) endpoint arrays for a VSLICES entry.
+
+    ``vslice["coord"]``: "lonlat" = [lon, lat] (default), "latlon" =
+    [lat, lon] (degrees, converted to UTM 19S), "utm" = [E, N] in km.
+    """
     p1 = np.asarray(vslice["p1"], float)
     p2 = np.asarray(vslice["p2"], float)
-    if vslice.get("coord", "latlon").lower() == "latlon":
-        e1, n1 = to_utm_km([p1[0]], [p1[1]])
-        e2, n2 = to_utm_km([p2[0]], [p2[1]])
-        return np.array([e1[0], e2[0]]), np.array([n1[0], n2[0]])
-    else:
+    coord = str(vslice.get("coord", "lonlat")).strip().lower()
+    if coord == "utm":
         return np.array([p1[0], p2[0]]), np.array([p1[1], p2[1]])
+    if coord not in ("latlon", "lonlat"):
+        raise ValueError(f"VSLICES coord={coord!r}: use 'utm', 'latlon' "
+                         "([lat, lon]) or 'lonlat' ([lon, lat]).")
+    ilat, ilon = (0, 1) if coord == "latlon" else (1, 0)
+    lat = np.array([p1[ilat], p2[ilat]])
+    lon = np.array([p1[ilon], p2[ilon]])
+    # UTM 19S: central meridian 69 W; catches exchanged lat / lon
+    if not (np.all(np.abs(lat) <= 90.0)
+            and np.all(np.abs((lon + 69.0 + 180.0) % 360.0 - 180.0) <= 30.0)):
+        raise ValueError(
+            f"VSLICES lat={lat}, lon={lon} does not fit UTM zone 19. "
+            "Latitude and longitude exchanged? 'latlon' = [lat, lon], "
+            "'lonlat' = [lon, lat].")
+    e, n = to_utm_km(lon, lat)
+    return np.array([e[0], e[1]]), np.array([n[0], n[1]])
 
 
 def _profile_labels(index):

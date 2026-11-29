@@ -87,6 +87,12 @@ Changes
 2026-11-27  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
             COLORBAR_PAD is in cm (before: inch); the default 0.254 is
             the former 0.10. Multiply own values by 2.54.
+2026-11-29  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
+            VSLICES coord: "latlon" now means [lat, lon], new "lonlat" =
+            [lon, lat]. The profile entries here are [lon, lat] and are
+            tagged "lonlat" (numbers unchanged). Own entries with
+            coord="latlon" written [lon, lat] must be retagged. Needs
+            tomomt.py of the same date.
 """
 
 import csv
@@ -417,8 +423,9 @@ if SHOW_SPECIFIC_PLOT and SHOW_SEISMICITY:
 #
 # Same schema as plot_seis.py / plot_femtic_mesh.py:
 #   name     : str   — label used in title and output filename
-#   p1, p2   : [x, y] — endpoints, UTM km or lon/lat (see coord)
-#   coord    : "utm" | "latlon"
+#   p1, p2   : [x, y] — endpoints, UTM km or degrees (see coord)
+#   coord    : "utm" [E, N] km | "lonlat" [lon, lat] |
+#              "latlon" [lat, lon]
 #   zmin_km  : top  of section (km, positive down; negative = above sea level)
 #   zmax_km  : base of section (km)
 #   npts     : number of sample points along the profile
@@ -433,7 +440,7 @@ VSLICES = [
         name="profile AA'", 
         p1 = [PROFILE_1_LON[0], PROFILE_1_LAT[0]],   # lon, lat
         p2 = [PROFILE_1_LON[1], PROFILE_1_LAT[1]],
-        coord="latlon", 
+        coord="lonlat", 
         zmin_km=-6.0, 
         zmax_km=30.0, 
         swath_km=10.0,
@@ -442,7 +449,7 @@ VSLICES = [
         name="profile BB'", 
         p1 = [PROFILE_2_LON[0], PROFILE_2_LAT[0]],   # lon, lat
         p2 = [PROFILE_2_LON[1], PROFILE_2_LAT[1]],
-        coord="latlon", 
+        coord="lonlat", 
         zmin_km=-6.0, 
         zmax_km=30.0, 
         swath_km=10.0,

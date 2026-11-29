@@ -434,6 +434,7 @@ All functions assume Jacobian is pre-scaled as `J_scaled = C⁻¹/² J`.
 | Rotation matrices | `rot_x`, `rot_y`, `rot_z`, `rot_full` |
 | Plot title and colour bar settings | `resolve_title`, `check_cbar_location` |
 | Petrophysical models | `brine_conductivity_sen_goode`, `archie`, `simandoux`, `dual_porosity`, `rgpz`, `kozeny_carman`, `hashin_shtrikman_two_phase`, `hashin_shtrikman_n_phase` |
+| Digital elevation models (formerly `dem.py`) | `load_dem`, `shade_dem`, `dem_extent`, `dem_credit` (Copernicus GLO-30 / GLO-90, AWS Terrain Tiles, own tiles or files) |
 
 ---
 
@@ -474,16 +475,6 @@ iterations use `MiniBatchKMeans` seeded from the previous centroids.
 
 Returns `(labels, centroids, X_hat)` — cluster assignments, centroids, and
 X with missing values filled in.
-
----
-
-### `dem.py` -- Digital elevation models for maps and sections
-
-Tile names, download and cache, reading (`.hgt`, GeoTIFF, `.npz`), mosaic, crop,
-thinning out, shaded relief and credit lines (Copernicus GLO-30 / GLO-90, AWS
-Terrain Tiles, own tiles or files). Main functions: `load_dem`, `shade_dem`,
-`dem_extent`, `dem_credit`. Used by `femtic_plot_sitemap.py`; see
-`dem_readme.md`. Added 2026-11-27.
 
 ---
 
@@ -561,10 +552,10 @@ util  ◄── (imported by all scripts and most modules)
 | Inversion | 4 |
 | FEMTIC interface | 3 |
 | ModEM interface | 2 |
-| General utilities | 6 |
+| General utilities | 5 |
 | Test suite | 1 |
-| **Total** | **23** |
+| **Total** | **22** |
 
 ---
 
-*Generated 2026-06-26 from README files in `modules.zip`; missing READMEs synthesised from source. FEMTIC/ensembles/viz sections updated 2026-10-11. `dem.py` and `misfit_measures.py` added 2026-11-27 (Claude Sonnet 5.5, Anthropic).*
+*Generated 2026-06-26 from README files in `modules.zip`; missing READMEs synthesised from source. FEMTIC/ensembles/viz sections updated 2026-10-11. `dem.py` and `misfit_measures.py` added 2026-11-27 (Claude Sonnet 5.5, Anthropic). `dem.py` merged into `util.py` 2026-11-29 (Claude Sonnet 5.5, Anthropic; AI-generated, review before use).*

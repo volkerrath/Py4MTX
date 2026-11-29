@@ -91,9 +91,9 @@ Both plot scripts share a `VSLICES` list — one dict per profile:
 VSLICES = [
     dict(
         name     = "profile_CD",
-        p1       = [-70.476, -18.255],   # lon, lat (or UTM km, see coord)
+        p1       = [-70.476, -18.255],   # lon, lat (see coord)
         p2       = [-69.499, -17.048],
-        coord    = "latlon",
+        coord    = "lonlat",   # "latlon" = [lat, lon]; "utm" = km
         zmin_km  = -8.0,   # negative enough to reach above sea level
         zmax_km  = 60.0,
         npts     = 200,
@@ -304,3 +304,14 @@ a `.sns` file was found: `modem_sens_utm.nc` and
 ## Figure titles and colour bars (2026-11-11)
 
 All plot scripts of this pipeline have a `FIGURE_TITLE` setting (`"auto"` = the titles of before; `None` / `False` / `""` = none; text with `{placeholders}`; dict per kind of figure). The colour bar position was already a setting of the plot scripts (`COLORBAR_POSITION`); `crossplots.py` and `structure.py` have new `CBAR_LOCATION` / `CBAR_SHRINK*` settings. Details are in the readme of each script (section *Figure titles*); the title logic is `tomomt.resolve_title`. Claude Sonnet 5.5 (Anthropic), AI-generated, review before use. Tested with `test_seismt_titles.py` (title logic and placement of every `set_title` call); the scripts could not be run here (no data, and `tomomt.py` does not import, see `README_tomomt.md`).
+
+## Changes 2026-11-29 ("latlon" and "lonlat")
+
+Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.
+
+All plot scripts of this pipeline: the `VSLICES` key `coord` states the order of `p1` / `p2`:
+`"lonlat"` = `[lon, lat]` (default), `"latlon"` = `[lat, lon]`, `"utm"` =
+`[E, N]` in km. Before, `"latlon"` meant `[lon, lat]`. The entries supplied are
+now tagged `"lonlat"`; **own `coord="latlon"` entries written `[lon, lat]` must
+be retagged** (they stop with an error: position does not fit UTM zone 19).
+

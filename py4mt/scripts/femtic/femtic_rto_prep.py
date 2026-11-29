@@ -456,6 +456,13 @@ Provenance:
               converter is replaced by fem.slices_km_to_m(). Needs femtic.py
               of the same date. Tested on synthetic files only.
               AI-generated; review before production use.
+
+2026-11-29  Claude Sonnet 5.5 (Anthropic)
+              Geographic CRS tags: "latlon" = [lat, lon], new "lonlat" =
+              [lon, lat]. BREAKING: [lon, lat] pairs or triples tagged
+              "latlon" in MOD_SLICES / ENS_SLICES need "lonlat". Comments
+              only here; needs femtic.py, femtic_viz.py, util.py of the same
+              date. AI-generated; review before production use.
 """
 
 import os
@@ -960,7 +967,8 @@ if PLOT_ANY:
     #:   (value, "utm") [km] | (value, "latlon") [degrees]
     #: z0 is the depth in km, positive down (no CRS tagging).
     #: Plane slices need a 3-element point [x, y, z] (km), or
-    #: ([E, N, z], "utm") / ([lon, lat, z], "latlon") with z in km.
+    #: ([E, N, z], "utm") / ([lat, lon, z], "latlon") /
+    #: ([lon, lat, z], "lonlat") with z in km.
     # MOD_SLICES = [
     #     dict(kind="map", z0=1.0),    # km
     #     dict(kind="map", z0=25.0),   # km

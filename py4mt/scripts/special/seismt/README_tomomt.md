@@ -150,3 +150,16 @@ described above. Nothing in `modem.py` was touched.
 - New `resolve_title(spec, key=None, auto="", *, name="FIGURE_TITLE", **fields)`: the `FIGURE_TITLE` setting of the plot scripts (`"auto"` / none / text with placeholders / dict per figure); the same logic as `femtic_viz.resolve_title`. Used by `cluster.py`, `cluster_remap.py`, `crossplots.py`, `plot_femtic_mesh.py`, `plot_interp.py`, `plot_interp_tacna.py`, `plot_joint.py`, `plot_modem_image.py`, `plot_modem_mesh.py`, `structure.py`; `plot_seis.py` (which still imports the old `plotpy`) and `plot_modem.py` (self-contained) carry a private copy.
 - `build_panel_figure()` and `finish_panel_colorbar()` ignore blanks around the colour bar position (`" right"`).
 - **Found, not changed:** the `tomomt.py` supplied has stray pasted text from `poisson_seismic.py` near line 2344, which gives an `IndentationError` on import (the same in the original). The tests (`test_seismt_titles.py`) therefore extract the functions with `ast` instead of importing the module. The file needs cleaning up before the scripts can import it.
+
+## Changes 2026-11-29 (Claude Sonnet 5.5 (Anthropic), AI-generated, review before use)
+
+- `"latlon"` now means `[lat, lon]`, new `"lonlat"` = `[lon, lat]`:
+  `profile_utm_km()` (`coord`; default `"lonlat"`, unknown values raise) and
+  `estimate_utm_origin()` (calibration `crs` / `coords`). New
+  `geo_to_latlon(pair, tag, zone)`, which refuses a position more than 30 deg
+  of longitude from the zone's central meridian (usually lat / lon exchanged).
+- The pasted copy of `poisson_seismic.py` at the end of `tomomt.py` (see
+  2026-11-11, "Found, not changed") is removed; the module imports again.
+  `poisson_seismic.py` is unchanged.
+- Not run on real data (`pyproj` not installed where this was tested).
+

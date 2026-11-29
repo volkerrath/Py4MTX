@@ -22,8 +22,8 @@ also `femtic_plot_nrms.py`; this script adds the bands x components selections,
 the tables and the DEM sources.
 
 Needs in `modules/`: `femtic_misfit.py` (with the modules it imports),
-`misfit_measures.py`, `dem.py` (the DEM routines, see `dem_readme.md`),
-`util.py` and `version.py`. For the dimensionality measures also `dimens.py`
+`misfit_measures.py`, `util.py` (which also holds the DEM routines, see
+`util_readme.md`) and `version.py`. For the dimensionality measures also `dimens.py`
 (and, for EDI input, `data_proc.py`).
 
 ---
@@ -622,9 +622,8 @@ LINES = [dict(label="Faults", file="gis/faults.txt", color="tab:red", lw=2.0,
 | `"utm"` | easting, northing in the UTM zone of `site.dat`: **km** when typed in the settings (`points`, `start`, `end`, `center`, `segments`), m in a text `file`. The zone and the hemisphere are found by comparing the easting / northing of the sites with their lat / lon (median distance of the best zone, at most 25 m; for the 100 Krafla sites 0.05 m). The transform is a Krueger series of 4th order on WGS84 (no `pyproj` needed) |
 | `"model"` | x, y of the FEMTIC model: **km** when typed in the settings, m in a text `file` (as `site_x`, `site_y` of the results file); needs the sites assigned by position (`SITE_MATCH = "coords"`, or `"auto"` with site coordinates): the shift and the frame found there are used |
 
-Check the order of a pair: `"latlon"` means (latitude, longitude) here. In
-`femtic_ens_plot_slices.py` the tag `"latlon"` stands for [lon, lat], so a point
-list copied from there needs `coords="lonlat"`.
+`"latlon"` and `"lonlat"` mean the same as the CRS tags of the slice scripts
+(`femtic.py` of 2026-11-29).
 
 **Units.** All geographic settings are in km, UTM coordinates too; coordinates read from
 files (`site.dat`, the results file, text files of a profile or line) stay in
@@ -744,8 +743,9 @@ combined with the two options).
 ## DEM source
 
 The DEM routines (tiles, download and cache, readers, mosaic, shading, credit)
-are in `modules/dem.py` and can be used by other scripts; see
-`modules/dem_readme.md`. The settings below are those of this script.
+are in `modules/util.py` and can be used by other scripts; see
+"Digital elevation models (DEM)" in `modules/util_readme.md`. The settings
+below are those of this script.
 
 | `DEM_SOURCE` | Data | Tiles | Needs |
 |---|---|---|---|
@@ -1124,5 +1124,7 @@ no network where the script was written.
 
 | 2026-11-28 | Claude Sonnet 5.5 (Anthropic) | Dimensionality of the observed impedances (new module `dimens.py`): measures `dim`, `ptdim`, `ptskew`, `ellipt`, `swift`, `bahr`, settings `DIM_*`, `--dim-source`, tables `_dimensionality.*`, class colour bar. Outputs of the other measures unchanged. AI-generated, review before use. Checked with made-up and sample data and a stand-in results reader only. |
 | 2026-11-28 | Claude Sonnet 5.5 (Anthropic) | Wording only: `DIM_ERROR_PERCENT` is a percentage of max(\|Re\|, \|Im\|) of each element, not of \|Z\|. AI-generated, review before use. |
+| 2026-11-29 | Claude Sonnet 5.5 (Anthropic) | Documentation only: `"latlon"` / `"lonlat"` now mean the same in the slice scripts as here. AI-generated; review before production use. |
+| 2026-11-29 | Claude Sonnet 5.5 (Anthropic) | The DEM routines are imported from `modules/util.py`; `modules/dem.py` was merged into it and removed. No other change. AI-generated; review before production use. |
 
 Author: Volker Rath (DIAS)

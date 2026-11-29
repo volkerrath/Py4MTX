@@ -201,6 +201,13 @@ Provenance
               Tested on synthetic files only. AI-generated; review before
               production use.
 
+2026-11-29  Claude Sonnet 5.5 (Anthropic)
+              Geographic CRS tags: "latlon" = [lat, lon], new "lonlat" =
+              [lon, lat]. BREAKING: a plane point written ([lon, lat, z],
+              "latlon") needs "lonlat". Comments only here; needs femtic.py,
+              femtic_viz.py, util.py of the same date. AI-generated; review
+              before production use.
+
 @author: vrath
 """
 
@@ -459,6 +466,7 @@ PLOT_AIR_BGCOLOR = None
 #:   z0     : (map   only)  depth in km
 #:   x0     : (ns    only)  easting — plain float = model-local km, or
 #:                           (value, "utm") in UTM km / (value, "latlon")
+#:                           or (value, "lonlat") in degrees
 #:   y0     : (ew    only)  northing — as x0
 #:   point  : (plane only)  [x, y, z] any point on the plane (km)
 #:   strike : (plane only)  clockwise from North, degrees (0=N, 90=E)
@@ -471,7 +479,7 @@ PLOT_AIR_BGCOLOR = None
 #: Per-panel xlim/ylim/zlim override the global PLOT_XLIM/PLOT_YLIM/PLOT_ZLIM.
 #: All lengths above are km (converted to metres for internal use below);
 #: ``point`` may also be ([E, N, z], "utm") with E, N, z in km, or
-#: ([lon, lat, z], "latlon") with z in km.
+#: ([lat, lon, z], "latlon") or ([lon, lat, z], "lonlat") with z in km.
 PLOT_SLICES = [
     dict(kind="map",   z0=5.0),
     dict(kind="map",   z0=15.0),

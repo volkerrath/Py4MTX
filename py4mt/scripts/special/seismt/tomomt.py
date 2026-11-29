@@ -87,6 +87,17 @@ Changes
             scripts: "auto" / none / text with placeholders / dict per
             figure); build_panel_figure() and finish_panel_colorbar()
             ignore blanks around the colour bar position.
+2026-11-29  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
+            "latlon" now means [lat, lon]; new "lonlat" = [lon, lat]
+            (before, "latlon" was read as [lon, lat]). profile_utm_km()
+            (VSLICES coord; default "lonlat", so entries without coord are
+            read as before; unknown values raise instead of being taken as
+            UTM) and estimate_utm_origin() (calibration crs / coords). New
+            geo_to_latlon() with a check against exchanged lat / lon.
+            BREAKING for coord="latlon" entries written [lon, lat].
+            Removed the copy of poisson_seismic.py pasted at the end of the
+            file, which stopped the module from importing; that module
+            itself is unchanged.
 """
 
 import glob
@@ -954,17 +965,51 @@ def draw_iso_contours(ax, x, y, data2d, levels_spec, iso_style, n_auto=6,
 # Vertical-slice profile helpers (generic — no dependence on a specific
 # script's VSLICES list or data arrays)
 # =====================================================================
+def geo_to_latlon(pair, tag, zone):
+    """(lat, lon) from a geographic pair whose tag states its order:
+    "latlon" = [lat, lon], "lonlat" = [lon, lat] (decimal degrees).
+
+    Raises ValueError for an unknown tag, or if the position is more than
+    30 deg of longitude from the central meridian of UTM zone ``zone``
+    (usually latitude and longitude exchanged; not every exchange can be
+    noticed). Same rule as util.geo_to_latlon (this module does not import
+    util).
+    """
+    key = str(tag).strip().lower()
+    if key not in ("latlon", "lonlat"):
+        raise ValueError(f"unknown geographic tag {tag!r}; use 'latlon' "
+                         "([lat, lon]) or 'lonlat' ([lon, lat]).")
+    first, second = (float(v) for v in pair)
+    lat, lon = (first, second) if key == "latlon" else (second, first)
+    central = 6.0 * int(zone) - 183.0
+    dlon = (lon - central + 180.0) % 360.0 - 180.0
+    if not (abs(lat) <= 90.0 and abs(dlon) <= 30.0):
+        raise ValueError(
+            f"lat={lat}, lon={lon} does not fit UTM zone {int(zone)}. "
+            "Latitude and longitude exchanged? 'latlon' = [lat, lon], "
+            "'lonlat' = [lon, lat].")
+    return lat, lon
+
+
 def profile_utm_km(vslice):
-    """Return (e_km, n_km) endpoint arrays for a VSLICES entry, converting
-    latlon -> UTM if needed."""
+    """Return (e_km, n_km) endpoint arrays for a VSLICES entry.
+
+    ``vslice["coord"]`` states how ``p1`` / ``p2`` are written:
+    "lonlat" = [lon, lat] (default), "latlon" = [lat, lon] (decimal
+    degrees, converted to UTM 19S), "utm" = [easting, northing] in km.
+    """
     p1 = np.asarray(vslice["p1"], float)
     p2 = np.asarray(vslice["p2"], float)
-    if vslice.get("coord", "latlon").lower() == "latlon":
-        e1, n1 = to_utm_km([p1[0]], [p1[1]])
-        e2, n2 = to_utm_km([p2[0]], [p2[1]])
-        return np.array([e1[0], e2[0]]), np.array([n1[0], n2[0]])
-    else:
+    coord = str(vslice.get("coord", "lonlat")).strip().lower()
+    if coord == "utm":
         return np.array([p1[0], p2[0]]), np.array([p1[1], p2[1]])
+    if coord not in ("latlon", "lonlat"):
+        raise ValueError(f"VSLICES coord={coord!r}: use 'utm', 'latlon' "
+                         "([lat, lon]) or 'lonlat' ([lon, lat]).")
+    (lat1, lon1), (lat2, lon2) = (geo_to_latlon(p, coord, 19)
+                                  for p in (p1, p2))
+    e, n = to_utm_km([lon1, lon2], [lat1, lat2])
+    return np.array([e[0], e[1]]), np.array([n[0], n[1]])
 
 
 def profile_labels(index):
@@ -2062,8 +2107,9 @@ def estimate_utm_origin(calibration_sites, observe_file, zone, northern, *,
     Parameters
     ----------
     calibration_sites : list of dict, each with "site" (int), "crs"
-        ("latlon" or "utm"), "coords" ([lon, lat] or [E_m, N_m]). May be
-        empty -- triggers the bounding-box fallback.
+        ("latlon", "lonlat" or "utm"), "coords" ([lat, lon], [lon, lat] or
+        [E_m, N_m], as "crs" says). May be empty -- triggers the
+        bounding-box fallback.
     observe_file : str -- path to observe.dat (calibration-site method)
     zone : int -- UTM zone number
     northern : bool -- hemisphere flag
@@ -2122,13 +2168,13 @@ def estimate_utm_origin(calibration_sites, observe_file, zone, northern, *,
         else:
             x_m, y_m = read_site_position(observe_file, site_num)
 
-        if crs == "latlon":
-            lon_deg, lat_deg = coords
+        if crs in ("latlon", "lonlat"):
+            lat_deg, lon_deg = geo_to_latlon(coords, crs, zone)
             E_site, N_site = latlon_to_utm_zn(lat_deg, lon_deg, zone, northern)
         elif crs == "utm":
             E_site, N_site = float(coords[0]), float(coords[1])
         else:
-            raise ValueError(f"Calibration site {site_num}: unknown crs={crs!r}. Use 'latlon' or 'utm'.")
+            raise ValueError(f"Calibration site {site_num}: unknown crs={crs!r}. Use 'latlon', 'lonlat' or 'utm'.")
 
         oE = E_site - x_m
         oN = N_site - y_m
@@ -2339,128 +2385,3 @@ def get_topo(dx=None, dy=None, dz=None, mval=None, ref=[0., 0., 0.],
         print("get topo: %i x %i cell surfaces marked" % (nx, ny))
 
     return xcnt, ycnt, topo
-    
-    
-   """
-poisson_seismic.py
-
-Poisson's ratio from seismic velocities (isotropic, elastic medium).
-
-Provenance
-----------
-Author         : Claude (Anthropic)
-Date generated : 2026-10-17
-Note           : This code is AI-generated. Review and test it before
-                 any production use.
-
-Relations
----------
-    sigma = (Vp^2 - 2 Vs^2) / (2 (Vp^2 - Vs^2))
-    sigma = (k^2 - 2) / (2 (k^2 - 1)),   k = Vp/Vs
-    k     = sqrt((1 - sigma) / (0.5 - sigma))
-
-Valid range: -1 < sigma <= 0.5 (positive bulk and shear moduli),
-i.e. Vp/Vs > sqrt(4/3) ~ 1.155. sigma = 0.5 corresponds to Vs = 0 (fluid).
-"""
-
-import numpy as np
-
-__all__ = ["poisson_from_vp_vs", "poisson_from_vpvs", "vpvs_from_poisson"]
-
-_K_MIN = np.sqrt(4.0 / 3.0)  # Vp/Vs lower bound (K > 0)
-
-
-def poisson_from_vp_vs(vp, vs, strict=True):
-    """
-    Poisson's ratio from P- and S-wave velocities.
-
-    Parameters
-    ----------
-    vp, vs : float or array_like
-        P and S velocities (same units, any). Broadcastable.
-    strict : bool
-        If True, raise ValueError for non-physical input
-        (vp <= 0, vs < 0, or vp/vs <= sqrt(4/3)).
-        If False, return NaN for those entries.
-
-    Returns
-    -------
-    sigma : float or ndarray
-    """
-    vp = np.asarray(vp, dtype=float)
-    vs = np.asarray(vs, dtype=float)
-    bad = ~((vp > 0) & (vs >= 0) & (vp * vp > (4.0 / 3.0) * vs * vs))
-    if strict and np.any(bad):
-        raise ValueError("Non-physical Vp/Vs: need vp > 0, vs >= 0 and "
-                         "vp/vs > sqrt(4/3).")
-    vp2 = np.where(bad, np.nan, vp * vp)
-    vs2 = np.where(bad, np.nan, vs * vs)
-    sigma = (vp2 - 2.0 * vs2) / (2.0 * (vp2 - vs2))
-    return float(sigma) if sigma.ndim == 0 else sigma
-
-
-def poisson_from_vpvs(vpvs, strict=True):
-    """
-    Poisson's ratio from the velocity ratio k = Vp/Vs.
-
-    Parameters
-    ----------
-    vpvs : float or array_like
-        Vp/Vs ratio (np.inf allowed, gives 0.5).
-    strict : bool
-        Raise ValueError if vpvs <= sqrt(4/3) (else NaN).
-
-    Returns
-    -------
-    sigma : float or ndarray
-    """
-    k = np.asarray(vpvs, dtype=float)
-    bad = ~(k > _K_MIN)
-    if strict and np.any(bad):
-        raise ValueError("Non-physical Vp/Vs: need vp/vs > sqrt(4/3) ~ 1.155.")
-    k2 = np.where(bad, np.nan, k * k)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        # 0.5 - 1/(2(k^2-1)) is stable and gives 0.5 for k = inf
-        sigma = 0.5 - 1.0 / (2.0 * (k2 - 1.0))
-    return float(sigma) if sigma.ndim == 0 else sigma
-
-
-def vpvs_from_poisson(sigma, strict=True):
-    """
-    Vp/Vs ratio from Poisson's ratio.
-
-    Parameters
-    ----------
-    sigma : float or array_like
-        Poisson's ratio, -1 < sigma <= 0.5 (0.5 gives np.inf).
-    strict : bool
-        Raise ValueError outside that range (else NaN).
-
-    Returns
-    -------
-    vpvs : float or ndarray
-    """
-    s = np.asarray(sigma, dtype=float)
-    bad = ~((s > -1.0) & (s <= 0.5))
-    if strict and np.any(bad):
-        raise ValueError("Poisson's ratio must satisfy -1 < sigma <= 0.5.")
-    s = np.where(bad, np.nan, s)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        k = np.sqrt((1.0 - s) / (0.5 - s))
-    return float(k) if k.ndim == 0 else k
-
-
-if __name__ == "__main__":
-    # Self-test
-    assert abs(poisson_from_vpvs(np.sqrt(3.0)) - 0.25) < 1e-12
-    assert abs(poisson_from_vp_vs(6.0, 6.0 / np.sqrt(3.0)) - 0.25) < 1e-12
-    assert poisson_from_vp_vs(1.5, 0.0) == 0.5
-    assert poisson_from_vpvs(np.inf) == 0.5
-    k = np.array([1.6, 1.73, 1.9, 2.5])
-    assert np.allclose(vpvs_from_poisson(poisson_from_vpvs(k)), k)
-    assert np.isnan(poisson_from_vp_vs(1.0, 1.0, strict=False))
-    print("%-8s %-8s" % ("Vp/Vs", "sigma"))
-    print("-" * 17)
-    for kk in k:
-        print("%-8.3f %-8.4f" % (kk, poisson_from_vpvs(kk)))
-    print("All self-tests passed.") 

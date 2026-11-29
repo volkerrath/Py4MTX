@@ -282,6 +282,19 @@ AI-generated code -- review before production use.
               / xlim / ylim, per-panel limits and polylines. Needs femtic.py
               of the same date. Tested on synthetic files only.
               AI-generated; review before production use.
+
+2026-11-29  Claude Sonnet 5.5 (Anthropic)
+              Geographic CRS tags now say what they mean: "latlon" = [lat,
+              lon], new "lonlat" = [lon, lat] (femtic.py, femtic_viz.py,
+              util.py of the same date). The Vuache p1 / p2 entry of
+              MOD_SLICES, ([45.962166, 6.030869], "latlon"), is therefore
+              correct as written and the fault trace appears (before, it was
+              read as [lon, lat] and lay thousands of km outside the maps).
+              An earlier change of the same date which swapped these numbers
+              is withdrawn. BREAKING: own p1 / p2, plane points or polylines
+              written [lon, lat] need the tag "lonlat". Commented examples
+              retagged. Tested on a synthetic mesh only. AI-generated;
+              review before production use.
 """
 
 from __future__ import annotations
@@ -319,12 +332,31 @@ print(titstrng + "\n\n")
 #: up here by default).
 # ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_orig-err/"
 # ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/krafla2026/krafla_fine/krafla_ens_fine_paired/"
-ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/krafla2026/krafla_fine/krafla_ens_fine/"
-#: Prefix of femtic_ens_post.py's ENSEMBLE_PREFIX (including the suffix it adds
-#: for ENS_MODEL_SOURCE = "perturbed" or for a random subsample). It names the
-#: results file and the figures.
-# ENSEMBLE_PREFIX = "annecy_rto_orig-err"
-ENSEMBLE_PREFIX = "krafla_rto_ref"
+# ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/krafla2026/krafla_fine/krafla_ens_fine/"
+# #: Prefix of femtic_ens_post.py's ENSEMBLE_PREFIX (including the suffix it adds
+# #: for ENS_MODEL_SOURCE = "perturbed" or for a random subsample). It names the
+# #: results file and the figures.
+# # ENSEMBLE_PREFIX = "annecy_rto_orig-err"
+# ENSEMBLE_PREFIX = "krafla_rto_ref"
+
+# ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_hom_large/"
+# ENSEMBLE_NAME = "ann_rto_hom_large"
+# #: Prefix used for .npz output keys and default file/figure names.
+# #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
+# ENSEMBLE_PREFIX = "ann_rto_hom_large"
+
+# ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_hom/"
+# ENSEMBLE_NAME = "ann_rto_hom"
+# #: Prefix used for .npz output keys and default file/figure names.
+# #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
+# ENSEMBLE_PREFIX = "ann_rto_hom"
+
+ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_dual/"
+ENSEMBLE_NAME = "ann_rto_dual"
+#: Prefix used for .npz output keys and default file/figure names.
+#: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
+ENSEMBLE_PREFIX = "ann_rto_dual"
+
 
 #: Where femtic_ens_post.py wrote its results, and where the figures and the
 #: panels' block files go (MOD_STATS_DIR below).
@@ -568,6 +600,7 @@ MOD_SITE_MARKER_SLICES = None
 #: drawn on all map panels; on the vertical sections (ns, ew, plane, profile)
 #: those with a depth, within max_dist of the section plane. Keys:
 #:   latlon     [lat, lon], degrees
+#:   lonlat     [lon, lat], degrees (instead of latlon)
 #:   depth      km, positive down (model z, as the z of a plane `point`)
 #:   depth_err  km; the +- of a depth bar on the sections (2 +- 1 km:
 #:              depth=2.0, depth_err=1.0); bar style: err_color (default =
@@ -588,9 +621,9 @@ MOD_MAP_MARKERS = [
     # star on every map; on a section through it (or within max_dist) at 2 km
     # depth with a bar from 1 to 3 km. The Vuache fault plane (panel=True
     # below) passes ~0.2 km from it at 2 km depth, so it shows on that panel.
-    # dict(latlon=[45.9383, 6.0883], marker="*", color="black",
-    #      markerfacecolor="yellow", markeredgecolor="black", ms=30, mew=1.0,
-    #      zorder=14, depth=2.0, depth_err=1.0, name="Epagny 1996 (2 +- 1 km)"),
+    dict(latlon=[45.9383, 6.0883], marker="*", color="black",
+         markerfacecolor="yellow", markeredgecolor="black", ms=24, mew=1.0,
+         zorder=14, depth=2.0, depth_err=1.0, name="Epagny 1996 (2 +- 1 km)"),
     # # Model centre (model-local x = y = 0): a black cross on the maps and, at
     # depth 0, on the sections that pass within max_dist of it. Without this
     # entry the centre is the default yellow star on the maps only.
@@ -606,7 +639,8 @@ MOD_SHOW_MODEL_CENTRE = True
 # --- Slice specification ----------------------------------------------------
 #: All lengths are km (UTM coordinates too). Slice positions x0 / y0 accept
 #: plain floats (model-local km) or CRS-tagged tuples:
-#:   (value, "utm") [km] | (value, "latlon") [degrees]
+#:   (value, "utm") [km] | (value, "latlon" or "lonlat") [degrees;
+#:   one number: x0 is a longitude, y0 a latitude with either tag]
 #: z0 is the depth in km, positive down (no CRS tagging). Per-panel xlim /
 #: ylim / zlim are km as well.
 # MOD_SLICES = [
@@ -620,15 +654,15 @@ MOD_SHOW_MODEL_CENTRE = True
 #     dict(kind="ew",  y0=(-16.299593, 'latlon')),    # km
 # ]
 MOD_SLICES = [
-    # dict(kind="map", z0=-0.25),  # km
-    dict(kind="map", z0=0.0),  # km
-    # dict(kind="map", z0=0.5),  # km
-    dict(kind="map", z0=1.0),  # km
-    dict(kind="map", z0=2.0),  # km
-    # dict(kind="map", z0=2.5),  # km
-    dict(kind="map", z0=3.0),  # km
-    dict(kind="map", z0=4.0),  # km
-    dict(kind="map", z0=5.0),  # km
+    # # dict(kind="map", z0=-0.25),  # km
+    # dict(kind="map", z0=0.0),  # km
+    # # dict(kind="map", z0=0.5),  # km
+    # dict(kind="map", z0=1.0),  # km
+    # dict(kind="map", z0=2.0),  # km
+    # # dict(kind="map", z0=2.5),  # km
+    # dict(kind="map", z0=3.0),  # km
+    # dict(kind="map", z0=4.0),  # km
+    # dict(kind="map", z0=5.0),  # km
     # dict(kind="plane", point=[0.0, 0.0], strike=45.0, dip=90.0),
     # dict(kind="ns", x0=0.0),  # km
     # dict(kind="ew", y0=0.0),  # km
@@ -645,18 +679,20 @@ MOD_SLICES = [
     #:   point=[x, y, z]                       model-local km
     #:   point=([x, y, z], "model")            model-local km
     #:   point=([E, N, z], "utm")              UTM km, z in km
-    #:   point=([lon, lat, z], "latlon")       degrees (longitude first)
+    #:   point=([lat, lon, z], "latlon")       degrees, latitude first
+    #:   point=([lon, lat, z], "lonlat")       degrees, longitude first
     #: Axes = along-strike and down-dip distance from ``point`` (km if
     #: MOD_DEPTH_KM else m, true aspect, see the readme). Default extent = the plane cut
     #: with the MOD_XLIM x MOD_YLIM x MOD_ZLIM box; optional per-entry
     #: xlim=[min, max] (along strike) and ylim=[min, max] (down dip), km
     #: relative to ``point``.
-    # dict(kind="plane", point=([6.12, 45.90, 0.0], "latlon"), strike=325.0, dip=70.0),
+    # dict(kind="plane", point=([6.12, 45.90, 0.0], "lonlat"), strike=325.0, dip=70.0),
     # dict(kind="plane", point=([E_utm, N_utm, 2.0], "utm"), strike=325.0, dip=45.0),
     #: Fault from two surface points + dip (kind="profile"): the plane
     #: through p1 -> p2 that dips to the RIGHT of the direction p1 -> p2
     #: (dip=110 dips the same amount to the left; or swap p1 and p2). p1, p2:
-    #: ([lon, lat], "latlon"), ([E, N], "utm") [km] or [x, y] model-local km.
+    #: ([lat, lon], "latlon"), ([lon, lat], "lonlat"), ([E, N], "utm") [km]
+    #: or [x, y] model-local km.
     #: z_top = depth of the plane at the trace (default 0; -elevation for a
     #: trace above sea level), z_bot = bottom of the panel (default 20), both
     #: in km.
@@ -681,8 +717,8 @@ MOD_SLICES = [
     #: act on the fault panel (panel=True, the part outside is faded towards
     #: white).
     # dict(kind="profile",
-    #      p1=([6.030869, 45.962166], "latlon"),
-    #      p2=([6.115936, 45.910655], "latlon"),
+    #      p1=([6.030869, 45.962166], "lonlat"),
+    #      p2=([6.115936, 45.910655], "lonlat"),
     #      dip=110.0,  # = 70 deg to the NE (p1 -> p2 runs NW -> SE; dip < 90
     #                  # would dip to its right, i.e. SW). Third point of the
     #                  # same plane: (6.079571, 45.941367) at 2 km depth.
@@ -694,13 +730,13 @@ MOD_SLICES = [
     # dict(kind="ew",  y0=(-16.299593, 'latlon')),    # km
     #: Sections through the MOD_MAP_MARKERS examples (uncomment): the Epagny
     #: epicentre (star, depth bar) and the model centre (black cross).
-    # dict(kind="ns", x0=(6.0883, "latlon")),    # N-S through the epicentre
-    # dict(kind="ew", y0=(45.9383, "latlon")),   # E-W through the epicentre
+    dict(kind="ns", x0=(6.0883, "latlon")),    # N-S through the epicentre
+    dict(kind="ew", y0=(45.9383, "latlon")),   # E-W through the epicentre
     # dict(kind="ns", x0=0.0),                   # N-S through the model centre
     # dict(kind="ew", y0=0.0),                   # E-W through the model centre
     dict(kind="profile",
-     p1=([6.030869, 45.962166], "latlon"),
-     p2=([6.115936, 45.910655], "latlon"),
+     p1=([45.962166, 6.030869], "latlon"),   # [lat, lon]
+     p2=([45.910655, 6.115936], "latlon"),
      dip=110.0, z_top=0.0, z_bot=20.0,
      overlay=dict(color="magenta", linestyle=":", linewidth=10.0, alpha=0.9),
      title="Vuache fault",
@@ -715,9 +751,10 @@ MOD_SLICES = [
 #: {name: entry}; {} = none. An entry is the point list itself or a dict:
 #:   points    [[x, y], ...] or [[x, y, z], ...], at least 2 rows, model-local
 #:             km; z = depth positive down (missing z = 0). CRS-tagged like
-#:             the `point` of a plane: (pts, "model" | "utm" | "latlon") with
-#:             "utm" = [E, N(, z)] UTM km, "latlon" = [lon, lat(, z)]
-#:             degrees (longitude first); z is km in every case
+#:             the `point` of a plane: (pts, "model" | "utm" | "latlon" |
+#:             "lonlat") with "utm" = [E, N(, z)] UTM km, "latlon" =
+#:             [lat, lon(, z)], "lonlat" = [lon, lat(, z)] (degrees);
+#:             z is km in every case
 #:   style     matplotlib Line2D keywords, e.g. dict(color="k", linestyle="--",
 #:             linewidth=1.5); default 1.5 pt solid, colour cycled per entry
 #:   label     legend text (lower right of the panel); default = the key,
@@ -748,7 +785,7 @@ MOD_POLYLINES = {}
 #     "fault F1": dict(
 #         points=[[-4.0, -3.0, 0.5], [0.0, 0.0, 2.5], [4.0, 3.0, 4.5]],
 #         style=dict(color="white", linewidth=2.0), max_dist=1.5),
-#     "profile": dict(points=([[6.05, 45.90], [6.15, 45.95]], "latlon"),
+#     "profile": dict(points=([[6.05, 45.90], [6.15, 45.95]], "lonlat"),
 #                     kinds="map", style=dict(color="k", linestyle=":")),
 # }
 # --- Reference model (optional) -----------------------------------------------
@@ -941,7 +978,7 @@ MOD_HORIZ_KM = True
 #: 2x2 grid matching the 4 default MOD_SLICES panels (2 maps + ns + ew).
 #: Adjust to len(MOD_SLICES) if you change the number of panels; None/None
 #: falls back to a single row of len(MOD_SLICES) columns.
-MOD_NROWS = 3  # None = auto (1 row)
+MOD_NROWS = 1  # None = auto (1 row)
 MOD_NCOLS = 3  # None = auto (len(MOD_SLICES) cols)
 MOD_PANEL_HEIGHT = 20.0  # cm
 #: None = auto per-column width from each panel's own aspect ratio (needs

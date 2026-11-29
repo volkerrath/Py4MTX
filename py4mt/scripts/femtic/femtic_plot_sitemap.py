@@ -208,7 +208,7 @@ DATATYPES  None = all data types, or a list of names, e.g. ["MT", "VTF"].
 DEM source
 ----------
 DEM_SOURCE selects the elevation model of the relief (the routines are in
-modules/dem.py):
+modules/util.py):
 
   "copernicus30"  Copernicus DEM GLO-30 (the default): global, 1 arc second
                   (30 m; coarser in longitude at high latitudes), a surface
@@ -448,6 +448,18 @@ Changelog
 2026-11-28  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
             (c) Wording only: DIM_ERROR_PERCENT is a percentage of
             max(|Re|, |Im|) of each element, not of |Z|.
+
+2026-11-29  Claude Sonnet 5.5 (Anthropic)
+              Comment only: the note that "latlon" meant [lon, lat] in the
+              slice scripts is removed; since femtic.py of this date the
+              tags "latlon" / "lonlat" mean the same there as here. No
+              change of the code. AI-generated; review before production
+              use.
+
+2026-11-29  Claude Sonnet 5.5 (Anthropic)
+              The DEM functions are now imported from modules/util.py
+              (modules/dem.py was merged into it and removed). No other
+              change. AI-generated; review before production use.
 """
 from __future__ import annotations
 
@@ -479,9 +491,9 @@ if PY4MTX_ROOT:
 
 import femtic_misfit as fm  # noqa: E402
 import misfit_measures as mm  # noqa: E402
-from dem import (DEM_SOURCES, DEM_STYLES, EARTH_RADIUS_M, dem_credit, dem_extent,  # noqa: E402
-                 dem_template, is_url, load_dem, shade_dem, tile_kind)
 import util as utl
+from util import (DEM_SOURCES, DEM_STYLES, EARTH_RADIUS_M, dem_credit, dem_extent,  # noqa: E402
+                  dem_template, is_url, load_dem, shade_dem, tile_kind)
 from version import versionstrg
 
 # ---------------------------------------------------------------------------
@@ -666,8 +678,7 @@ MEASURE_SCALES: Dict[str, Dict[str, Any]] = {}   # e.g. {"distortion": dict(vmax
 #            "lonlat" (default) = (longitude, latitude), "latlon" = (latitude, longitude),
 #            "utm" (easting, northing in km, zone of site.dat) or "model" (x, y in km of the
 #            FEMTIC model); GeoJSON and KML are always lon, lat.
-#            NOTE: in femtic_ens_plot_slices.py the tag "latlon" stands for [lon, lat]; a point
-#            list copied from there needs coords="lonlat" here.
+#            The two geographic names mean the same as the CRS tags of the slice scripts.
 #            Only the numbers given here are km: "utm" / "model" coordinates read from a
 #            text file (`file`) stay in m, as GIS programs and the results file write them
 #   style:   every entry may set its own style; a key that is not given takes the setting below

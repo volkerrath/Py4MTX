@@ -51,7 +51,8 @@ femtic_mod_plot_slice_summary.md goes to WORK_DIR.
 Slice positions
 ---------------
 All lengths are km, UTM coordinates too.
-x0 / y0: model-local km, or (value, "utm") [km] / (value, "latlon") [deg];
+x0 / y0: model-local km, or (value, "utm") [km] / (value, "latlon" or
+"lonlat") [deg];
 z0: km, positive down. "plane" entries: point in km (or tagged), strike, dip.
 "profile" entries: p1, p2 (model-local km, UTM km or latlon), z_top, z_bot
 in km, as in femtic_ens_plot_slices.py. See the comments at MOD_SLICES.
@@ -310,6 +311,16 @@ Provenance
               / xlim / ylim, per-panel limits and polylines. Needs femtic.py
               of the same date. Tested on synthetic files only.
               AI-generated; review before production use.
+
+2026-11-29  Claude Sonnet 5.5 (Anthropic)
+              Geographic CRS tags: "latlon" = [lat, lon], new "lonlat" =
+              [lon, lat], in MOD_SLICES, MOD_POLYLINES and MOD_MAP_MARKERS
+              (lonlat=...). BREAKING: [lon, lat] pairs tagged "latlon" in p1
+              / p2, plane points or polylines (older entries above) need
+              "lonlat". The origin check recognises both tags; commented
+              examples retagged. Needs femtic.py, femtic_viz.py, util.py of
+              the same date. Tested on synthetic files only. AI-generated;
+              review before production use.
 """
 
 from __future__ import annotations
@@ -364,8 +375,9 @@ RUN_PATHS = [
     # single runs / block files instead:
     # "krafla_rto_0/",
     # "krafla_rto_0/resistivity_block_iter10.dat",
-    r"/media/vrath/LargeBack/Ensembles/sabancaya2026/initial_nodist_restart/ini_*/"
-]
+    # r"/media/vrath/LargeBack/Ensembles/sabancaya2026/initial_nodist_restart/ini_*/"
+    r"/media/vrath/LargeBack/Ensembles/sabancaya2026/initial_nodist/ini_*/"
+    ]
 
 #: Iteration taken from a run directory (not used for files):
 #:   "best"  lowest nRMS in the convergence file
@@ -463,6 +475,7 @@ MOD_SITE_MARKER_SLICES = None
 #: drawn on all map panels; on the vertical sections those with a depth, within
 #: max_dist of the section plane. Keys:
 #:   latlon     [lat, lon], degrees
+#:   lonlat     [lon, lat], degrees (instead of latlon)
 #:   depth      km, positive down
 #:   depth_err  km, +- of a depth bar on the sections (err_color, err_lw,
 #:              err_cap)
@@ -496,17 +509,19 @@ MOD_SHOW_MODEL_CENTRE = True
 #: One dict per panel (left to right):
 #:   kind   "map" | "ns" | "ew" | "plane" | "profile"
 #:   z0     (map) depth, km, positive down
-#:   x0     (ns)  model-local km, or (value, "utm") [km] / (value, "latlon")
+#:   x0     (ns)  model-local km, or (value, "utm") [km] / (value, "latlon"
+#:          or "lonlat") [deg; x0 is a longitude, y0 a latitude]
 #:   y0     (ew)  as x0
 #:   point  (plane) [x, y(, z)] model-local km, or ([x, y, z], "model"),
 #:          ([E, N, z], "utm") [all km],
-#:          ([lon, lat, z], "latlon") [z km]
+#:          ([lat, lon, z], "latlon"), ([lon, lat, z], "lonlat") [z km]
 #:   strike (plane) azimuth, degrees clockwise from north
 #:   dip    (plane) degrees below horizontal towards strike + 90; 90 = vertical
 #:          xlim / ylim of a plane: along-strike / down-dip range, km relative
 #:          to point
 #:   p1, p2 (profile) end points: [x, y] model-local km,
-#:          ([E, N], "utm") [km] or ([lon, lat], "latlon");
+#:          ([E, N], "utm") [km], ([lat, lon], "latlon") or
+#:          ([lon, lat], "lonlat");
 #:          z_top (default 0), z_bot (default 20) km; dip (default 90;
 #:          else the plane dips to the right of p1 -> p2); limit_km,
 #:          alpha_outside, fade_km limit a fault to the stretch p1 ... p2.
@@ -543,18 +558,20 @@ MOD_SLICES = [
     #:   point=[x, y, z]                       model-local km
     #:   point=([x, y, z], "model")            model-local km
     #:   point=([E, N, z], "utm")              UTM km, z in km
-    #:   point=([lon, lat, z], "latlon")       degrees (longitude first)
+    #:   point=([lat, lon, z], "latlon")       degrees, latitude first
+    #:   point=([lon, lat, z], "lonlat")       degrees, longitude first
     #: Axes = along-strike and down-dip distance from ``point`` (km if
     #: MOD_DEPTH_KM else m, true aspect, see the readme). Default extent = the plane cut
     #: with the MOD_XLIM x MOD_YLIM x MOD_ZLIM box; optional per-entry
     #: xlim=[min, max] (along strike) and ylim=[min, max] (down dip), km
     #: relative to ``point``.
-    # dict(kind="plane", point=([6.12, 45.90, 0.0], "latlon"), strike=325.0, dip=70.0),
+    # dict(kind="plane", point=([6.12, 45.90, 0.0], "lonlat"), strike=325.0, dip=70.0),
     # dict(kind="plane", point=([E_utm, N_utm, 2.0], "utm"), strike=325.0, dip=45.0),
     #: Fault from two surface points + dip (kind="profile"): the plane
     #: through p1 -> p2 that dips to the RIGHT of the direction p1 -> p2
     #: (dip=110 dips the same amount to the left; or swap p1 and p2). p1, p2:
-    #: ([lon, lat], "latlon"), ([E, N], "utm") [km] or [x, y] model-local km.
+    #: ([lat, lon], "latlon"), ([lon, lat], "lonlat"), ([E, N], "utm") [km]
+    #: or [x, y] model-local km.
     #: z_top = depth of the plane at the trace (default 0; -elevation for a
     #: trace above sea level), z_bot = bottom of the panel, both in km.
     #: overlay=True (or Line2D keywords, optionally label=...) also draws the
@@ -578,8 +595,8 @@ MOD_SLICES = [
     #: act on the fault panel (panel=True, the part outside is faded towards
     #: white).
     # dict(kind="profile",
-    #      p1=([6.030869, 45.962166], "latlon"),
-    #      p2=([6.115936, 45.910655], "latlon"),
+    #      p1=([6.030869, 45.962166], "lonlat"),
+    #      p2=([6.115936, 45.910655], "lonlat"),
     #      dip=110.0,  # = 70 deg to the NE (p1 -> p2 runs NW -> SE; dip < 90
     #                  # would dip to its right, i.e. SW). Third point of the
     #                  # same plane: (6.079571, 45.941367) at 2 km depth.
@@ -596,8 +613,8 @@ MOD_SLICES = [
     # dict(kind="ns", x0=0.0),                   # N-S through the model centre
     # dict(kind="ew", y0=0.0),                   # E-W through the model centre
     # dict(kind="profile",
-    #  p1=([6.030869, 45.962166], "latlon"),
-    #  p2=([6.115936, 45.910655], "latlon"),
+    #  p1=([6.030869, 45.962166], "lonlat"),
+    #  p2=([6.115936, 45.910655], "lonlat"),
     #  dip=110.0, z_top=0.0, z_bot=20.0,
     #  overlay=dict(color="magenta", linestyle=":", linewidth=10.0, alpha=0.9),
     #  title="Vuache fault",
@@ -611,7 +628,7 @@ MOD_SLICES = [
 #: {name: entry}; {} = none. An entry is the point list or a dict:
 #:   points    [[x, y(, z)], ...] model-local km (z = depth), or
 #:             (pts, "utm") [E, N, z in km] / (pts, "latlon")
-#:             [lon, lat, z km]
+#:             [lat, lon, z km] / (pts, "lonlat") [lon, lat, z km]
 #:   style     Line2D keywords
 #:   label     legend text (default = the key, None = no entry)
 #:   kinds     "map", "ns", "ew", "plane", "vertical" or a list
@@ -622,7 +639,7 @@ MOD_POLYLINES = {}
 #     "fault F1": dict(
 #         points=[[-4.0, -3.0, 0.5], [0.0, 0.0, 2.5], [4.0, 3.0, 4.5]],
 #         style=dict(color="white", linewidth=2.0), max_dist=1.5),
-#     "profile": dict(points=([[-70.95, -16.40], [-70.85, -16.30]], "latlon"),
+#     "profile": dict(points=([[-70.95, -16.40], [-70.85, -16.30]], "lonlat"),
 #                     kinds="map", style=dict(color="k", linestyle=":")),
 # }
 
@@ -762,7 +779,8 @@ def _figure_title(model):
 
 
 def _crs_tags_used():
-    """CRS tags needing the mesh-centre origin: {"utm", "latlon"} or less."""
+    """CRS tags needing the mesh-centre origin: subset of
+    {"utm", "latlon", "lonlat"}."""
     values = [spec.get(key) for spec in MOD_SLICES
               for key in ("x0", "y0", "point", "p1", "p2")]
     values += [entry.get("points") if isinstance(entry, dict) else entry
@@ -773,7 +791,7 @@ def _crs_tags_used():
         and isinstance(v[1], str)
     }
     tags.add(str(MOD_DISPLAY_COORDS).lower())
-    return tags & {"utm", "latlon"}
+    return tags & {"utm", "latlon", "lonlat"}
 
 
 def _optional_file(name, setting, run_dir, work_dir):
@@ -835,7 +853,8 @@ def _plot_model(model, work_dir, *, stem=None, catalog=None, show=False):
     have_utm = utm_e is not None and utm_n is not None
     have_geo = have_utm and utm_zone is not None and utm_lat is not None
     tags = _crs_tags_used()
-    if (tags and not have_utm) or ("latlon" in tags and not have_geo):
+    if (tags and not have_utm) or (
+            tags & {"latlon", "lonlat"} and not have_geo):
         raise ValueError(
             f"{' / '.join(sorted(tags))} coordinates in MOD_SLICES, "
             "MOD_POLYLINES or MOD_DISPLAY_COORDS need the mesh-centre origin: "

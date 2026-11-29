@@ -88,14 +88,15 @@ The parameter summary `femtic_mod_plot_slice_summary.md` is written to
 | `MOD_DISPLAY_COORDS` | `"utm"` | `"model"` / `"utm"` / `"latlon"` |
 | `MOD_TICK_DECIMALS` | `0` | decimals of the tick labels |
 
-Positions tagged `"utm"` or `"latlon"` need the origin; without it the model is
+Positions tagged `"utm"`, `"latlon"` or `"lonlat"` need the origin; without it the model is
 reported as failed.
 
 ## Slices (`MOD_SLICES`)
 
 One dict per panel. Positions are model-local **km**, or
-`(value, "utm")` (UTM km) / `(value, "latlon")` (degrees). Depths are km,
-positive down.
+`(value, "utm")` (UTM km) / `(value, "latlon")` (degrees). Pairs and
+triples state their order in the tag: `"latlon"` = `[lat, lon(, z)]`,
+`"lonlat"` = `[lon, lat(, z)]` (2026-11-29). Depths are km, positive down.
 
 | `kind` | Keys |
 |---|---|
@@ -127,8 +128,8 @@ MOD_SLICES = [
     dict(kind="ew",  y0=(45.9383, "latlon")),
     dict(kind="plane", point=[0.0, 0.0], strike=45.0, dip=90.0),
     dict(kind="profile",
-         p1=([6.030869, 45.962166], "latlon"),
-         p2=([6.115936, 45.910655], "latlon"),
+         p1=([45.962166, 6.030869], "latlon"),   # [lat, lon]
+         p2=([45.910655, 6.115936], "latlon"),
          dip=110.0, z_top=0.0, z_bot=20.0,        # km
          overlay=dict(color="k", linewidth=1.5), panel=False),
 ]
@@ -152,13 +153,14 @@ overlay".
 | `MOD_PLOT_SITES_MAPS`, `MOD_PLOT_SITES_SLICES` | `True`, `False` | draw site markers |
 | `MOD_PROJECTION_DIST` | `1.0` | km from a section plane; `None` = all sites |
 | `MOD_SITE_MARKER`, `MOD_SITE_MARKER_SLICES` | black triangles, `None` | marker style |
-| `MOD_MAP_MARKERS` | model centre (black cross) | point markers: `latlon` `[lat, lon]`, `depth`, `depth_err`, `max_dist` (km), `kinds`, `name`, Line2D keywords |
+| `MOD_MAP_MARKERS` | model centre (black cross) | point markers: `latlon` `[lat, lon]` or `lonlat` `[lon, lat]`, `depth`, `depth_err`, `max_dist` (km), `kinds`, `name`, Line2D keywords |
 | `MOD_SHOW_MODEL_CENTRE` | `True` | mark the origin on maps (`"utm"` / `"latlon"` display) |
 
 ## Polylines (`MOD_POLYLINES`)
 
 `{name: entry}`; `{}` = none. `points` are model-local km (z = depth) or
-`(pts, "utm")` (E, N in UTM km, z km) / `(pts, "latlon")` (lon, lat, z km); optional
+`(pts, "utm")` (E, N in UTM km, z km) / `(pts, "latlon")` (lat, lon, z km) /
+`(pts, "lonlat")` (lon, lat, z km); optional
 `style`, `label`, `kinds`, `max_dist` (km), `z_range` (km), `panels`. See
 `femtic_viz_readme.md` for the drawing rules.
 
@@ -277,3 +279,4 @@ two), `numpy`, `matplotlib`.
 | 2026-11-26b | Claude Sonnet 5.5 (Anthropic) | Optional single-panel output (`MOD_SINGLE_PANELS`, default `False`): one figure per displayed slice. `RUN_PATHS` defaults to `["*_L2"]` (several runs) instead of one block file. Needs `femtic_viz.py` of the same date. Tested on synthetic files only. AI-generated; review before production use. |
 | 2026-11-26c | Claude Sonnet 5.5 (Anthropic) | Defaults replaced by those of `femtic_ens_plot_slices.py` (paths in `templates/`, `RUN_PATHS = ["kra*/"]`, maps at 0-5 km, UTM display, sites on maps, region of interest from the sites, `jet_r` [0, 4], 3 x 3 layout, bottom colour bar). No change of the code. Tested on synthetic files only. AI-generated; review before production use. |
 | 2026-11-26d | Claude Sonnet 5.5 (Anthropic) | All user settings are km, UTM coordinates too: `MOD_UTM_ORIGIN_E / _N`, `"utm"` positions, profile `p1` / `p2` / `z_top` / `z_bot`, per-panel limits and polyline points (before: metres). A value that looks like metres stops with an error (`fem.KmUnitError`); smaller values given in metres cannot be recognised and are read as km. Needs `femtic.py` of the same date. Tested on synthetic data only: same output as before for the same positions. AI-generated; review before production use. |
+| 2026-11-29 | Claude Sonnet 5.5 (Anthropic) | `"latlon"` = `[lat, lon]`, new `"lonlat"` = `[lon, lat]`. **Breaking:** `[lon, lat]` pairs tagged `"latlon"` (`p1` / `p2`, plane `point`, polylines) need `"lonlat"`. Needs `femtic.py`, `femtic_viz.py`, `util.py` of the same date. Tested on synthetic files only. AI-generated; review before production use. |

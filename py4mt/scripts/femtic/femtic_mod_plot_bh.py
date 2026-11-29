@@ -154,6 +154,13 @@ Provenance
               _N and (value, 'utm') borehole positions. Needs femtic.py of
               the same date. Tested on synthetic files only. AI-generated;
               review before production use.
+
+2026-11-29  Claude Sonnet 5.5 (Anthropic)
+              Borehole x / y may be tagged "latlon" or "lonlat" (x =
+              longitude, y = latitude with either). Needs femtic.py,
+              femtic_viz.py and util.py of the same date. Tested on
+              synthetic files only. AI-generated; review before production
+              use.
 """
 
 from __future__ import annotations
@@ -311,7 +318,8 @@ MOD_PANEL_TITLES = True
 #: One dict per borehole:
 #:   "name"        label (panel title / legend; names the NPZ arrays)
 #:   "x", "y"      model-local km, or (value, "utm") [km] /
-#:                 (value, "latlon") [deg; x = longitude, y = latitude]
+#:                 (value, "latlon") or (value, "lonlat") [deg;
+#:                 x = longitude, y = latitude with either tag]
 #:   "z_top"       km (positive down) or "surface" (default)
 #:   "z_bot"       km (default MOD_ZLIM[1], else 20)
 #:   "dz"          km (default 0.05)
@@ -428,7 +436,7 @@ def _latlon_used(specs):
     """True if a borehole position is given in geographic coordinates."""
     return any(
         isinstance(v, (list, tuple)) and len(v) == 2
-        and str(v[1]).lower() == "latlon"
+        and str(v[1]).lower() in ("latlon", "lonlat")
         for sp in specs for v in (sp.get("x"), sp.get("y"))
     )
 

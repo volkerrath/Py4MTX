@@ -536,8 +536,8 @@ polylines = {
         points=[[-4000., -3000., 500.], [0., 0., 2500.], [4000., 3000., 4500.]],
         style=dict(color="white", linewidth=2.0),
         max_dist=1500.),
-    "profile": dict(                        # geographic, longitude first
-        points=([[-70.95, -16.40], [-70.85, -16.30]], "latlon"),
+    "profile": dict(                        # geographic [lat, lon]
+        points=([[-16.40, -70.95], [-16.30, -70.85]], "latlon"),
         kinds="map", style=dict(color="k", linestyle=":")),
     "boundary": [[0., 0.], [5000., 0.], [5000., 5000.]],   # bare points
 }
@@ -546,7 +546,7 @@ fviz.plot_model_slices(..., polylines=polylines)
 
 | Key | Default | Meaning |
 |---|---|---|
-| `points` | required | `(n, 2)` or `(n, 3)` array-like, n >= 2, rows `[x, y(, z)]`; z = depth in m, positive down, 0 where missing. Plain = model-local m. CRS tag as for the `point` of a plane: `(pts, "model")`, `(pts, "utm")` (E, N in UTM m), `(pts, "latlon")` (`[lon, lat(, z)]`, degrees, longitude first); `"utm"` / `"latlon"` need `utm_origin_*` / `utm_zone` (and `latlon_to_model_fn`). A bare array or tagged tuple instead of the entry dict is shorthand for `dict(points=...)`. |
+| `points` | required | `(n, 2)` or `(n, 3)` array-like, n >= 2, rows `[x, y(, z)]`; z = depth in m, positive down, 0 where missing. Plain = model-local m. CRS tag as for the `point` of a plane: `(pts, "model")`, `(pts, "utm")` (E, N in UTM m), `(pts, "latlon")` (`[lat, lon(, z)]`) or `(pts, "lonlat")` (`[lon, lat(, z)]`), degrees; the UTM and geographic tags need `utm_origin_*` / `utm_zone` (and `latlon_to_model_fn`). A bare array or tagged tuple instead of the entry dict is shorthand for `dict(points=...)`. |
 | `style` | 1.5 pt solid, colour cycled | `Line2D` keywords (`color`, `lw` / `linewidth`, `ls` / `linestyle`, `marker`, `alpha`, `zorder`, ...); short aliases are accepted. |
 | `label` | the dict key | Legend text (lower right, with the other labelled artists); `None` = no entry. A `label` inside `style` wins. |
 | `kinds` | all panels | Where to draw: `"map"` (= `"horizontal"`), `"ns"`, `"ew"`, `"plane"` (also resolved `"profile"` panels), `"vertical"` (= ns + ew + plane), or a list of these. |
@@ -568,7 +568,8 @@ Notes
   clipped by the axes.
 - Errors: `TypeError` if `polylines` is not a dict; `ValueError` for no
   `points`, fewer than 2 or non-finite vertices, unknown CRS tag, `kinds` or
-  `style`, negative `max_dist`, and `"latlon"` without `latlon_to_model_fn`.
+  `style`, negative `max_dist`, and `"latlon"` / `"lonlat"` without
+  `latlon_to_model_fn`.
 - The km scripts convert their `MOD_POLYLINES` with `fem.polylines_km_to_m`
   (see `femtic_readme.md`).
 
@@ -580,6 +581,7 @@ with one point:
 | Key | Meaning |
 |---|---|
 | `latlon` | `[lat, lon]`, degrees; placed with `latlon_to_model_fn` (entries are skipped with a message if there is none) |
+| `lonlat` | `[lon, lat]`, degrees; instead of `latlon` (exactly one of the two) |
 | `marker`, `color`, `ms`, `zorder`, `name` | symbol (`"+"`), colour (`"black"`), size (8), drawing order (11), legend label (`None` = none); any other key (`markerfacecolor`, `markeredgecolor`, `mew`, ...) is a `Line2D` keyword |
 | `depth` | m, positive down (model z; 0 if only `kinds` asks for sections). Sections draw the marker at this depth; maps ignore it |
 | `depth_err` | half-length of a depth bar in m: depth - depth_err ... depth + depth_err (`2 +- 1 km` = `depth=2000.0, depth_err=1000.0`). Style: `err_color` (default the marker's edge colour, else its colour), `err_lw` (1.5), `err_cap` (cap width in points, 6; 0 = no caps) |
@@ -602,14 +604,15 @@ with one point:
 - Legend: an entry with a `name` gets a legend entry on every panel where it
   is drawn (lower right, with the other labelled items).
 - Model centre: `dict(is_model_centre=True, ...)` takes the same keys
-  (`latlon` is not used: the position is x = y = 0) and sets the style of the
+  (`latlon` / `lonlat` are not used: the position is x = y = 0) and sets the style of the
   `show_model_centre` marker. Default: yellow star, maps only. With
   `kinds="all"` (or a `depth`) it is also drawn on the sections that pass
   within `max_dist` of the model origin; `show_model_centre=False` removes it
   everywhere. On maps the rule "only for `display_coords` `"utm"` / `"latlon"`"
   is unchanged; on sections it applies in every display mode.
 - Errors: `TypeError` for an entry that is not a dict; `ValueError` for no
-  `latlon` (and no `is_model_centre`), a latitude beyond 90 degrees, an
+  `latlon` / `lonlat` (and no `is_model_centre`) or both, a latitude beyond
+  90 degrees, a position far outside the UTM zone (2026-11-29), an
   unknown `kinds` name, a non-finite `depth`, a negative `depth_err` or
   `max_dist`.
 - Not in `plot_ensemble_slices`, which has no `map_markers`.
@@ -709,8 +712,8 @@ panel carries no line itself, all the others do.
 slices = fem.resolve_slice_positions(
     [dict(kind="map", z0=0.0), dict(kind="map", z0=3000.0),
      dict(kind="profile",                            # fault from two points
-          p1=([6.030869, 45.962166], "latlon"),      # [lon, lat]
-          p2=([6.115936, 45.910655], "latlon"),
+          p1=([45.962166, 6.030869], "latlon"),      # [lat, lon]
+          p2=([45.910655, 6.115936], "latlon"),
           dip=70.0, z_top=0.0, z_bot=20000.0,        # m
           overlay=dict(color="k", linewidth=1.5), title="fault",
           panel=False),         # trace only; drop it to get the fault panel too
@@ -722,7 +725,7 @@ fviz.plot_ensemble_slices(..., slices=slices)            # same, every row
 
 | Key of the `"profile"` spec | Default | Meaning |
 |---|---|---|
-| `p1`, `p2` | required | End points of the surface trace, as before: `[x, y]` model-local m, `([E, N], "utm")` or `([lon, lat], "latlon")`. |
+| `p1`, `p2` | required | End points of the surface trace, as before: `[x, y]` model-local m, `([E, N], "utm")`, `([lat, lon], "latlon")` or `([lon, lat], "lonlat")`. |
 | `dip` | `90` | `0 < dip < 180`. `strike` is the azimuth p1 -> p2 and the plane dips **to the right of p1 -> p2** (towards `strike + 90`, right-hand rule); `dip = 180 - d` dips `d` degrees to the left, the same plane as swapping p1 and p2. `90` = vertical fence section, as before. |
 | `z_top` | `0` | Depth (m, positive down) at which the plane contains the trace p1-p2, and top of the panel. For a trace at elevation `h` use `z_top = -h`: an error `dz` here shifts the plane horizontally by `dz / tan(dip)`. |
 | `z_bot` | `20000` | Bottom of the panel (m); sets the default down-dip range `ylim = [0, (z_bot - z_top) / sin(dip)]`. |
@@ -819,8 +822,8 @@ through them runs on along strike as an extrapolation. With the spec keys
   the midpoint of every segment (so put vertices where the factor changes).
 
 ```python
-dict(kind="profile", p1=([6.030869, 45.962166], "latlon"),
-     p2=([6.115936, 45.910655], "latlon"), dip=110.0,
+dict(kind="profile", p1=([45.962166, 6.030869], "latlon"),
+     p2=([45.910655, 6.115936], "latlon"), dip=110.0,
      overlay=dict(color="magenta", linewidth=4, alpha=0.9), title="Vuache fault",
      limit_km=2.0,          # known stretch = p1 ... p2 plus 2 km at each end
      alpha_outside=0.2,     # far outside: 20 % of the opacity ...
@@ -911,8 +914,8 @@ position formats the built-in logic cannot handle.
 | Key | Type | Required | Description |
 |---|---|---|---|
 | `"name"` | str | yes | Label in legend / panel title |
-| `"x"` | float or `(v, "crs")` | yes | Borehole easting: plain float = model-local m; `(lon, "latlon")` = longitude [°]; `(E_m, "utm")` = UTM easting [m] |
-| `"y"` | float or `(v, "crs")` | yes | Borehole northing: plain float = model-local m; `(lat, "latlon")` = latitude [°]; `(N_m, "utm")` = UTM northing [m] |
+| `"x"` | float or `(v, "crs")` | yes | Borehole easting: plain float = model-local m; `(lon, "latlon")` or `(lon, "lonlat")` = longitude [°]; `(E_m, "utm")` = UTM easting [m] |
+| `"y"` | float or `(v, "crs")` | yes | Borehole northing: plain float = model-local m; `(lat, "latlon")` or `(lat, "lonlat")` = latitude [°]; `(N_m, "utm")` = UTM northing [m] |
 | `"z_top"` | float or `"surface"` | no (def. 0) | Start depth [m, z-down]. `"surface"` → auto from mesh nodes (requires scipy) |
 | `"z_bot"` | float | no (def. 20000) | End depth [m, z-down] |
 | `"dz"` | float | no (def. 200) | Sampling interval [m] |
@@ -1409,3 +1412,4 @@ Author: Volker Rath (DIAS)
 | 2026-11-20 | Claude Sonnet 5.5 (Anthropic) | **Phase wraps in `plot_data_ensemble`.** New keywords `phase_wrap_mode` (`"direct"` default, `"short"`, `"off"` = as before), `phase_wrap_style` and `phase_wrap_range`, passed to the `'phase'` panels only: a curve that jumps by more than half the window is interrupted and the two points are joined by a dotted line. The component markers skip the connection lines. Needs `data_viz.py` of the same date. AI-generated; review before use. |
 | 2026-11-26 | Claude Sonnet 5.5 (Anthropic) | **Borehole figures for single models** (`femtic_mod_plot_bh.py`). `BoreholeFigureOptions`: new `shared`, `markers` (new `annotate_borehole_markers`), `key_labels`, `ref_follows_color`, `catalog`. Defaults draw as before. `plot_borehole_logs` is unchanged but no longer used by the mod script. AI-generated; review before use. |
 | 2026-11-26b | Claude Sonnet 5.5 (Anthropic) | Optional single-panel figures: new `single_panel_jobs`; `draw_borehole_figures(name_suffix=...)`, `BoreholeFigureOptions.depth_range`. Defaults draw as before. AI-generated code -- review before production use. |
+| 2026-11-29 | Claude Sonnet 5.5 (Anthropic) | Geographic CRS tags: `"latlon"` = `[lat, lon]`, new `"lonlat"` = `[lon, lat]` (`util.geo_to_latlon`). **Breaking:** polyline points tagged `"latlon"` were read as `[lon, lat]` before; write `"lonlat"` or reorder. `map_markers` take `latlon=` or `lonlat=`; borehole `x` / `y` accept both tags. Positions far outside the survey's UTM zone (usually lat / lon exchanged; not every exchange can be noticed) raise `ValueError`; for a polyline the median point is tested. Needs `util.py` and `femtic.py` of the same date. Tested on synthetic data only. AI-generated code -- review before production use. |

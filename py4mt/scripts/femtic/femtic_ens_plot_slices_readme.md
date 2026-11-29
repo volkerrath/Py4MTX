@@ -338,14 +338,15 @@ The rules in short:
 
 A `kind="profile"` entry with `dip` is the plane through the two surface
 points `p1`, `p2`. All lengths are km, as everywhere in the script settings
-(since 2026-11-26): `p1`, `p2` = `([lon, lat], "latlon")` (degrees),
+(since 2026-11-26): `p1`, `p2` = `([lat, lon], "latlon")` or
+`([lon, lat], "lonlat")` (degrees; the tag states the order, 2026-11-29),
 `([E, N], "utm")` (UTM km) or `[x, y]` model-local km; `z_top`, `z_bot`,
 `xlim`, `ylim`, `limit_km` and `fade_km` in km.
 
 ```python
 dict(kind="profile",
-     p1=([6.030869, 45.962166], "latlon"),
-     p2=([6.115936, 45.910655], "latlon"),
+     p1=([45.962166, 6.030869], "latlon"),     # [lat, lon]
+     p2=([45.910655, 6.115936], "latlon"),
      dip=110.0, z_top=0.0, z_bot=20.0,
      overlay=dict(color="magenta", linestyle=":", linewidth=15.0, alpha=0.9),
      title="Vuache fault",
@@ -414,7 +415,7 @@ with a SW-NE vertical section through the model origin:
 
 ```python
 dict(kind="plane", point=[0.0, 0.0], strike=45.0, dip=90.0)
-dict(kind="plane", point=([6.12, 45.90, 0.0], "latlon"), strike=325.0, dip=70.0)
+dict(kind="plane", point=([6.12, 45.90, 0.0], "lonlat"), strike=325.0, dip=70.0)
 ```
 
 | Key | Default | Description |
@@ -436,9 +437,10 @@ for dipping planes (a plane through `(x, y)` at depth `z`):
 | `[x, y]` / `[x, y, z]` | model-local km (plain list, as before) |
 | `([x, y, z], "model")` | model-local km |
 | `([E, N, z], "utm")` | absolute UTM easting / northing in **km**, `z` in km |
-| `([lon, lat, z], "latlon")` | decimal degrees, **longitude first**, `z` in km |
+| `([lat, lon, z], "latlon")` | decimal degrees, **latitude first**, `z` in km |
+| `([lon, lat, z], "lonlat")` | decimal degrees, **longitude first**, `z` in km |
 
-UTM and latlon points are converted with the UTM zone and model origin the
+UTM and geographic points are converted with the UTM zone and model origin the
 script already uses for the other slices. They are independent of
 `MOD_DISPLAY_COORDS`, which only sets the tick labels of the map / curtain
 panels.
@@ -481,14 +483,14 @@ MOD_POLYLINES = {
     "fault F1": dict(
         points=[[-4.0, -3.0, 0.5], [0.0, 0.0, 2.5], [4.0, 3.0, 4.5]],  # km
         style=dict(color="white", linewidth=2.0), max_dist=1.5),
-    "profile": dict(points=([[6.05, 45.90], [6.15, 45.95]], "latlon"),
+    "profile": dict(points=([[6.05, 45.90], [6.15, 45.95]], "lonlat"),
                     kinds="map", style=dict(color="k", linestyle=":")),
 }
 ```
 
 | Key of an entry | Default | Description |
 |---|---|---|
-| `points` | required | `[[x, y], ...]` or `[[x, y, z], ...]`, at least 2 rows, model-local km; z = depth, positive down (missing z = 0). Or CRS-tagged `(pts, "model" \| "utm" \| "latlon")`: `"utm"` = `[E, N(, z)]` in UTM **km**, `"latlon"` = `[lon, lat(, z)]` in degrees (longitude first); z is km in every case. A bare point list instead of the entry dict is shorthand. |
+| `points` | required | `[[x, y], ...]` or `[[x, y, z], ...]`, at least 2 rows, model-local km; z = depth, positive down (missing z = 0). Or CRS-tagged `(pts, "model" \| "utm" \| "latlon" \| "lonlat")`: `"utm"` = `[E, N(, z)]` in UTM **km**, `"latlon"` = `[lat, lon(, z)]`, `"lonlat"` = `[lon, lat(, z)]` in degrees; z is km in every case. A bare point list instead of the entry dict is shorthand. |
 | `style` | 1.5 pt solid, colour cycled | matplotlib `Line2D` keywords (`color`, `linewidth`, `linestyle`, `marker`, `alpha`, `zorder`, ...). |
 | `label` | the dict key | Legend text (lower right of each panel, with the reference-model label); `None` = no entry. |
 | `kinds` | all panels | `"map"`, `"ns"`, `"ew"`, `"plane"`, `"vertical"` (= ns + ew + plane) or a list of these. |
@@ -538,8 +540,8 @@ MOD_SLICES = [
     dict(kind="map", z0=0.0), dict(kind="map", z0=3.0),
     dict(kind="ns", x0=0.0), dict(kind="ew", y0=0.0),
     dict(kind="profile",
-         p1=([6.030869, 45.962166], "latlon"),     # [lon, lat]
-         p2=([6.115936, 45.910655], "latlon"),
+         p1=([45.962166, 6.030869], "latlon"),     # [lat, lon]
+         p2=([45.910655, 6.115936], "latlon"),
          dip=70.0, z_top=0.0, z_bot=20.0,          # km
          overlay=dict(color="k", linewidth=1.5), title="fault",
          panel=False),                 # trace only; remove for a fault panel too
@@ -578,6 +580,7 @@ MOD_MAP_MARKERS = [
 | Key | Meaning |
 |---|---|
 | `latlon` | `[lat, lon]`, degrees |
+| `lonlat` | `[lon, lat]`, degrees; instead of `latlon` (exactly one of the two) |
 | `depth` | km, positive down (model z, like the z of a plane `point`). Maps ignore it; sections draw the marker at this depth |
 | `depth_err` | km; the `+-` of a depth bar on the sections (`2 +- 1 km` = `depth=2.0, depth_err=1.0`); bar style `err_color` (default the marker's edge colour), `err_lw` (1.5), `err_cap` (cap width in points, 6; 0 = none) |
 | `kinds` | panels that show it: `"map"`, `"ns"`, `"ew"`, `"plane"`, `"vertical"` (= ns + ew + plane), `"all"` or a list. Default `"all"` with a `depth`, else `"map"` |
@@ -713,3 +716,4 @@ the file.
 | 2026-11-22 | Claude Sonnet 5.5 (Anthropic) | **Spread at iter0 and the ratio iterX / iter0.** `MOD_STATS_WHAT` accepts `"qdiff0_<lo>_<hi>"` (spread of the iter0 / perturbed models) and `"qratio_<lo>_<hi>"` (= `qdiff / qdiff0`, written by `femtic_ens_post.py` of the same date); `MOD_STATS_STYLE` has entries for both (`qdiff0`: as `qdiff`; `qratio`: `"coolwarm"`, `clim=[0, 2]`); neither is in the default list (commented lines show them); either can be the name in `MOD_ALPHA_SOURCE`. A file without the keys skips the panel with a printed message. No code change in the script body; needs the `femtic.py` of the same date. Tested on synthetic results (reader, stat map, style entries); not on your data. AI-generated; review before production use. |
 | 2026-11-22 (b) | Claude Sonnet 5.5 (Anthropic) | **Contents of the results `.npz`.** The list of the arrays of `ENSEMBLE_RESULTS` (key, shape, type, meaning) is printed after reading (if `OUT`) and appended to `femtic_ens_plot_slices_summary.md` (`fem.print_results_contents()`, `fem.append_results_contents()`; the `femtic.py` of the same date). Nothing else changes. Tested on synthetic results files; not on your data. AI-generated; review before production use. |
 | 2026-11-26d | Claude Sonnet 5.5 (Anthropic) | All user settings are km, UTM coordinates too: `MOD_UTM_ORIGIN_E / _N`, `(value, "utm")` positions of `MOD_SLICES` and of plane points, profile `p1` / `p2` / `z_top` / `z_bot` / `xlim` / `ylim`, per-panel limits and `"utm"` polyline points (before: metres). Personal settings in metres must be converted; a value that looks like metres stops the run (`fem.KmUnitError`: lengths above 1000 km, axis limits above 5000 km, UTM easting / northing above 2000 / 20000 km). Smaller values given in metres cannot be recognised and are read as km. Coordinates read from files (`site.dat`) stay in metres. Needs `femtic.py` of the same date. Tested on synthetic data only: figures as before for the same positions. AI-generated; review before production use. |
+| 2026-11-29 | Claude Sonnet 5.5 (Anthropic) | **`"latlon"` and `"lonlat"`.** The tag now states the order: `"latlon"` = `[lat, lon]`, `"lonlat"` = `[lon, lat]`. The Vuache `p1` / `p2` entry (`[45.96, 6.03]`, `"latlon"`) is correct as written and the fault trace appears; before, it was read as `[lon, lat]` and lay outside the maps. An earlier change of the same date which swapped the numbers is withdrawn. **Breaking:** own `[lon, lat]` pairs need `"lonlat"`. Positions far outside the UTM zone raise `ValueError`. Needs `femtic.py`, `femtic_viz.py`, `util.py` of the same date. Tested on a synthetic mesh only. AI-generated; review before production use. |

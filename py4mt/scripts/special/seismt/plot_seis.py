@@ -36,6 +36,14 @@ Changes
 2026-11-27  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
             COLORBAR_PAD is in cm (before: inch); the default 0.254 is
             the former 0.10. Multiply own values by 2.54.
+2026-11-29  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
+            VSLICES coord: "latlon" now means [lat, lon], new "lonlat" =
+            [lon, lat]. The profile entries here are [lon, lat] and are
+            tagged "lonlat" (numbers unchanged). Own entries with
+            coord="latlon" written [lon, lat] must be retagged. Needs
+            tomomt.py of the same date.
+            The module is now imported as "import tomomt as plotpy"
+            (before: the old name plotpy).
 """
 
 import warnings
@@ -52,7 +60,7 @@ import matplotlib.ticker
 from matplotlib.path import Path as MplPath
 from scipy.interpolate import RegularGridInterpolator
 
-import plotpy
+import tomomt as plotpy
 
 warnings.filterwarnings("ignore", category=RuntimeWarning)
 
@@ -449,7 +457,8 @@ ARROW_LABEL_STYLE = dict(fontsize=9, fontweight="bold", color="dimgray")
 #   p1      : [x, y] — first  endpoint, in UTM km OR lon/lat (see coord below)
 #   p2      : [x, y] — second endpoint, same convention
 #   coord   : "utm"     — p1/p2 are [easting_km, northing_km]
-#             "latlon"  — p1/p2 are [lon_deg, lat_deg]
+#             "lonlat"  — p1/p2 are [lon_deg, lat_deg]
+#             "latlon"  — p1/p2 are [lat_deg, lon_deg]
 #   zmin_km : float — top  of section (km, positive down; 0 = surface)
 #   zmax_km : float — base of section (km, positive down)
 #   npts    : int   — number of sample points along the profile
@@ -477,7 +486,7 @@ VSLICES = [
         name    = "profile AA'",
         p1      = [-70.48, -18.245],   # lon, lat
         p2      = [-69.580, -17.135],
-        coord   = "latlon",
+        coord   = "lonlat",
         # zmin_km must be negative enough to reach above sea level, or real
         # seismicity there (e.g. within a volcanic edifice — inside the
         # grey topo fill) gets silently excluded by the (zeqs >= zmin_km)
@@ -493,7 +502,7 @@ VSLICES = [
         name    = "profile BB'",
         p1      = [-70.034, -17.267],   # lon, lat
         p2      = [-69.670, -17.695],
-        coord   = "latlon",
+        coord   = "lonlat",
         # zmin_km must be negative enough to reach above sea level, or real
         # seismicity there (e.g. within a volcanic edifice — inside the
         # grey topo fill) gets silently excluded by the (zeqs >= zmin_km)

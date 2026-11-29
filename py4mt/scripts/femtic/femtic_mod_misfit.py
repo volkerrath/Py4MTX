@@ -183,13 +183,14 @@ print(titstrng + "\n\n")
 RUN_PATHS: List[str] = [
     # "/media/vrath/LargeBack/Ensembles/annecy2026/ensemble_gst_2/annecy_rnd_2_59/",
     # "/media/vrath/LargeBack/Ensembles/annecy2026/ensemble_gst_2/annecy_rnd_2_60/",
-    r"/media/vrath/LargeBack/Ensembles/sabancaya2026/initial_nodist/ini*"]        
+    r"/media/vrath/LargeBack/Ensembles/sabancaya2026/initial_nodist_restart/ini*/"]        
 
 
 ITERATION: Union[str, int] = "best"      # "best" | "last" | integer
 ITER_PATTERN: str = "results_iter*.h5"   # searched in each run directory
-METHODS: Tuple[str, ...] = ("crossplot", "histogram", "qq", "curves",
-                            "outliers", "nrms")
+METHODS: Tuple[str, ...] = ("histogram", "curves", "outliers", "nrms")
+# METHODS: Tuple[str, ...] = ("crossplot", "histogram", "qq", "curves",
+#                             "outliers", "nrms")
 #   remove a name to switch that method off. "curves" needs data_viz.py;
 #   "outliers" = site nRMS outliers (OUTLIER_* below); "nrms" is for
 #   ensembles only (femtic_ens_misfit.py) and is ignored here

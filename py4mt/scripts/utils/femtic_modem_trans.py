@@ -112,6 +112,11 @@ Changelog
             transformation (TRANSFORM_DATA): read_modem_data,
             write_modem_data, read/write_femtic_observe, _run_data,
             utm_to_latlon; run() split into _run_model() / _run_data().
+2026-11-29  Claude Sonnet 5.5 (Anthropic): calibration sites: "latlon"
+            coords are now [lat, lon] (before: [lon, lat]), new "lonlat"
+            = [lon, lat]; check against exchanged lat / lon
+            (_calib_latlon). BREAKING for "latlon" entries. Not run on
+            real data. AI-generated; review before production use.
 """
 from __future__ import annotations
 
@@ -164,8 +169,9 @@ OBSERVE_DAT = "observe.dat"         # calibration: model-local site x/y [km];
                                     #   also the FEMTIC data INPUT of the
                                     #   data transformation (see below)
 CALIBRATION_SITES = []              # calibration: [{"site": 3,
-                                    #   "crs": "latlon"|"utm",
-                                    #   "coords": [lon, lat] | [E, N]}, ...]
+                                    #   "crs": "latlon"|"lonlat"|"utm",
+                                    #   "coords": [lat, lon] | [lon, lat]
+                                    #             | [E, N]}, ...]
 FEMTIC_ORIGIN_UTM = None            # manual: (easting, northing) [m]
 MODEM_ORIGIN_METHOD = "data"        # "data" | "manual"
 MODEM_DATA = "modem_data"           # base name of ModEM data file
@@ -737,6 +743,23 @@ def _read_modem_sites(mod) -> Tuple[np.ndarray, np.ndarray, np.ndarray,
     return data[first, 1], data[first, 2], data[first, 3], data[first, 4]
 
 
+def _calib_latlon(coords, crs, zone):
+    """(lat, lon) of calibration-site coords: "latlon" = [lat, lon],
+    "lonlat" = [lon, lat]. Raises ValueError if the position is more than
+    30 deg of longitude from the central meridian of the UTM zone (usually
+    latitude and longitude exchanged)."""
+    first, second = (float(v) for v in coords)
+    lat, lon = (first, second) if crs == "latlon" else (second, first)
+    central = 6.0 * int(zone) - 183.0
+    dlon = (lon - central + 180.0) % 360.0 - 180.0
+    if not (abs(lat) <= 90.0 and abs(dlon) <= 30.0):
+        raise ValueError(
+            "calibration site: lat=%s, lon=%s does not fit UTM zone %s. "
+            "Latitude and longitude exchanged? 'latlon' = [lat, lon], "
+            "'lonlat' = [lon, lat]." % (lat, lon, zone))
+    return lat, lon
+
+
 def _georef_full(fem, mod) -> dict:
     """Compute the placement of the ModEM data frame in the FEMTIC frame
     from the two UTM origins; prints a summary table.
@@ -794,13 +817,14 @@ def _georef_full(fem, mod) -> dict:
                 x_m, y_m = 1e3 * float(c["x_km"]), 1e3 * float(c["y_km"])
             else:
                 x_m, y_m = fem.read_site_position(OBSERVE_DAT, int(c["site"]))
-            if str(c["crs"]) == "latlon":
-                lon_d, lat_d = c["coords"]
+            if str(c["crs"]) in ("latlon", "lonlat"):
+                lat_d, lon_d = _calib_latlon(c["coords"], str(c["crs"]), zone)
                 ee, nn = latlon_to_utm(lat_d, lon_d, zone, north)
             elif str(c["crs"]) == "utm":
                 ee, nn = float(c["coords"][0]), float(c["coords"][1])
             else:
-                raise ValueError("calibration crs must be 'latlon' or 'utm'")
+                raise ValueError(
+                    "calibration crs must be 'latlon', 'lonlat' or 'utm'")
             s_en.append([float(ee), float(nn)])
             l_en.append([x_m, y_m])         # observe.dat: x = east, y = north
         f_e, f_n, res = origin_from_pairs(np.array(s_en), np.array(l_en))

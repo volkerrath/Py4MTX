@@ -107,9 +107,9 @@ Same `VSLICES` schema as the other scripts:
 VSLICES = [
     dict(
         name     = "profile AA'",
-        p1       = [-70.48, -18.245],   # lon, lat  (coord="latlon")
+        p1       = [-70.48, -18.245],   # lon, lat  (coord="lonlat")
         p2       = [-69.580, -17.135],
-        coord    = "latlon",            # or "utm" for UTM km endpoints
+        coord    = "lonlat",            # "latlon" = [lat, lon]; "utm" = km
         zmin_km  = -8.0,               # top of section (negative = above sea level)
         zmax_km  = 40.0,
         npts     = 200,                # horizontal sample points
@@ -184,3 +184,14 @@ Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.
 
 `plot_interp.py`, `plot_interp_tacna.py`: `COLORBAR_PAD` is in **cm** (before: inch); the default `0.254` is the former
 `0.10`. Multiply a personal value by 2.54.
+
+## Changes 2026-11-29 ("latlon" and "lonlat")
+
+Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.
+
+`plot_interp.py`, `plot_interp_tacna.py`: the `VSLICES` key `coord` states the order of `p1` / `p2`:
+`"lonlat"` = `[lon, lat]` (default), `"latlon"` = `[lat, lon]`, `"utm"` =
+`[E, N]` in km. Before, `"latlon"` meant `[lon, lat]`. The entries supplied are
+now tagged `"lonlat"`; **own `coord="latlon"` entries written `[lon, lat]` must
+be retagged** (they stop with an error: position does not fit UTM zone 19).
+

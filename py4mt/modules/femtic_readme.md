@@ -413,8 +413,9 @@ all UTM coordinates from `site_dat` and returns the midpoint of the bounding
 box — identical to the femticPY convention.  No `observe.dat` required.
 
 **Calibration-site pairs** (when `calibration_sites` is non-empty): each
-entry supplies a site number, its CRS (`"latlon"` or `"utm"`), and its
-geographic coordinates.  Model-local positions are read from `observe.dat`
+entry supplies a site number, its CRS (`"latlon"` = `[lat, lon]`, `"lonlat"`
+= `[lon, lat]`, or `"utm"` = `[E, N]` in metres), and its
+coordinates.  Model-local positions are read from `observe.dat`
 (or from inline `x_km`/`y_km` keys).  Returns the least-squares mean of the
 implied origins; per-site residuals are printed when `out=True`.
 
@@ -430,7 +431,7 @@ origin_E, origin_N = fem.estimate_utm_origin(
 # Calibration-site pairs
 origin_E, origin_N = fem.estimate_utm_origin(
     [
-        dict(site=1,  crs="latlon", coords=[-71.500, -16.380]),
+        dict(site=1,  crs="lonlat", coords=[-71.500, -16.380]),
         dict(site=10, crs="utm",    coords=[224500., 8179300.]),
     ],
     "observe.dat", zone=19, northern=False,
@@ -554,7 +555,7 @@ member directories except where a block file is named.
 
 | Function | Purpose |
 |---|---|
-| `km_to_m`, `lim_km_to_m`, `slices_km_to_m`, `plane_spec_km_to_m`, `plane_point_km_to_m`, `polylines_km_to_m`, `markers_km_to_m` | Script settings are in km, UTM coordinates too (2026-11-26); the library (`femtic_viz`, model code) works in metres; these convert scalars, limit pairs, `MOD_SLICES` lists and `kind="plane"` entries. The plane `point` may be model-local km (plain list or `([x, y, z], "model")`), `([E, N, z], "utm")` (E / N in UTM km) or `([lon, lat, z], "latlon")` (degrees, longitude first); `z` is always km, depth positive down. The tagged UTM / latlon forms need the keyword arguments `zone`, `northern`, `origin_E`, `origin_N` of `plane_spec_km_to_m` (2026-11-09). `polylines_km_to_m(polylines)` converts the `MOD_POLYLINES` dict `{name: entry}` of `femtic_ens_plot_slices.py` for `fviz.plot_model_slices(polylines=...)`: `points` (model-local km, `z` = depth in km) are multiplied by 1000 (`x`, `y`, `z`), for `(pts, "utm")` E / N in UTM km -> m as well as `z` and for `(pts, "latlon")` only `z` (degrees stay, longitude first); `max_dist` and `z_range` are km; `style` / `label` / `kinds` pass through; the input is not modified; `None` / `{}` -> `None`; `ValueError` / `TypeError` for malformed entries (2026-11-11). `markers_km_to_m(markers)` converts the `MOD_MAP_MARKERS` list of `femtic_ens_plot_slices.py` for `fviz.plot_model_slices(map_markers=...)`: `depth`, `depth_err` and `max_dist` of an entry are km (-> m); `latlon`, `marker`, `color`, `ms`, `name`, `kinds`, `is_model_centre` and all other keys pass through; the input is not modified; `None` / `[]` -> `[]`; `TypeError` for a non-list or a non-dict entry (2026-11-15). `slices_km_to_m` converts `x0` / `y0` (also `(value, "utm")`), `z0`, `z_top`, `z_bot`, `point`, `p1`, `p2` and per-panel `xlim` / `ylim` / `zlim`; `limit_km` / `fade_km` stay. |
+| `km_to_m`, `lim_km_to_m`, `slices_km_to_m`, `plane_spec_km_to_m`, `plane_point_km_to_m`, `polylines_km_to_m`, `markers_km_to_m` | Script settings are in km, UTM coordinates too (2026-11-26); the library (`femtic_viz`, model code) works in metres; these convert scalars, limit pairs, `MOD_SLICES` lists and `kind="plane"` entries. The plane `point` may be model-local km (plain list or `([x, y, z], "model")`), `([E, N, z], "utm")` (E / N in UTM km), `([lat, lon, z], "latlon")` or `([lon, lat, z], "lonlat")` (degrees, in the order the tag names; 2026-11-29); `z` is always km, depth positive down. The tagged UTM / geographic forms need the keyword arguments `zone`, `northern`, `origin_E`, `origin_N` of `plane_spec_km_to_m` (2026-11-09). `polylines_km_to_m(polylines)` converts the `MOD_POLYLINES` dict `{name: entry}` of `femtic_ens_plot_slices.py` for `fviz.plot_model_slices(polylines=...)`: `points` (model-local km, `z` = depth in km) are multiplied by 1000 (`x`, `y`, `z`), for `(pts, "utm")` E / N in UTM km -> m as well as `z` and for `(pts, "latlon")` (latitude first) / `(pts, "lonlat")` (longitude first) only `z` (degrees stay); `max_dist` and `z_range` are km; `style` / `label` / `kinds` pass through; the input is not modified; `None` / `{}` -> `None`; `ValueError` / `TypeError` for malformed entries (2026-11-11). `markers_km_to_m(markers)` converts the `MOD_MAP_MARKERS` list of `femtic_ens_plot_slices.py` for `fviz.plot_model_slices(map_markers=...)`: `depth`, `depth_err` and `max_dist` of an entry are km (-> m); `latlon` / `lonlat`, `marker`, `color`, `ms`, `name`, `kinds`, `is_model_centre` and all other keys pass through; the input is not modified; `None` / `[]` -> `[]`; `TypeError` for a non-list or a non-dict entry (2026-11-15). `slices_km_to_m` converts `x0` / `y0` (also `(value, "utm")`), `z0`, `z_top`, `z_bot`, `point`, `p1`, `p2` and per-panel `xlim` / `ylim` / `zlim`; `limit_km` / `fade_km` stay. |
 | `check_km`, `utm_km_to_m`, `pos_km_to_m`, `KM_LIMIT`, `KM_LIMIT_RANGE`, `UTM_KM_LIMITS`, `KmUnitError` | Guard against settings still given in metres: `check_km(value, name=, limit=)` raises `KmUnitError` (a `ValueError`) above the limit (lengths 1000 km, axis limits and coordinates 5000 km, UTM easting / northing 2000 / 20000 km); `utm_km_to_m(easting, northing)` -> metres; `pos_km_to_m(raw)` converts a plain or CRS-tagged position. Smaller values given in metres cannot be recognised (2026-11-26). |
 | `parse_alpha_source(expr)` | `"sens_median > -3."` -> `(name, op, value)`; regex, never `eval`. |
 | `alpha_from_condition(arr, op, thr, mode, width)` | Per-free-parameter alpha in [0, 1] (`"blank"` hard cut, `"fade"` linear over `width`). |
@@ -1426,3 +1427,23 @@ observe.dat written for `OWNER_ELEMENT -1` (station line
 Tests: `femtic_observe_io_test.py`, 22 cases, all pass (they use the new
 features, so none passes on the previous `femtic.py`). AI-generated (Claude Sonnet 5.5, Anthropic); review
 before production use.
+
+### Changelog (2026-11-29) --- "latlon" and "lonlat"
+- A geographic CRS tag now states the order of the two numbers:
+  `"latlon"` = `[lat, lon]`, `"lonlat"` = `[lon, lat]`. One shared definition:
+  `util.geo_to_latlon()`.
+- **Breaking:** `([lon, lat], "latlon")` in `p1` / `p2`, the plane `point`,
+  polyline points and calibration-site `coords` was the old form; write
+  `"lonlat"` (or reorder the numbers). This replaces the longitude-first
+  statements in older entries below / above.
+- `x0`, `y0` and borehole `x` / `y` are single numbers: both tags are
+  accepted, `x` is the longitude and `y` the latitude, as before.
+- A tagged position more than 30 deg of longitude from the central meridian of
+  the survey's UTM zone raises `ValueError`. This catches exchanged latitude /
+  longitude in most places, not everywhere (not where the two numbers are
+  similar); for `y0` and borehole latitudes only the range of the latitude can
+  be tested.
+- `latlon_to_model(lat, lon, ...)` is unchanged. Needs `util.py` and
+  `femtic_viz.py` of the same date.
+- Tested on synthetic files only. AI-generated (Claude Sonnet 5.5, Anthropic);
+  review before production use.

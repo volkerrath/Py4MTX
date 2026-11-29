@@ -405,6 +405,20 @@ Modified: 2026-11-26 (b) by Claude Sonnet 5.5 (Anthropic) -- Script settings
     does not skip a borehole given in metres but raises. Needs the scripts
     of the same date. Tested on synthetic files only. AI-generated; review
     before production use.
+Modified: 2026-11-29 by Claude Sonnet 5.5 (Anthropic) -- The geographic CRS
+    tags now mean what they say: "latlon" = [lat, lon], new tag "lonlat" =
+    [lon, lat]. BREAKING: p1 / p2, plane point, polyline points and
+    calibration-site coords tagged "latlon" were read as [lon, lat] before;
+    such settings must now be tagged "lonlat" (or be reordered). Single
+    values (x0, y0, borehole x / y) accept both tags, meaning unchanged.
+    Tagged positions further than 30 deg of longitude from the central
+    meridian of the survey's UTM zone raise ValueError (usually lat / lon
+    exchanged). Changed: resolve_pos_x(), resolve_pos_y(),
+    resolve_pos_point(), estimate_utm_origin(), pos_km_to_m(),
+    plane_point_km_to_m(), polylines_km_to_m(), borehole_resolve_xy() and
+    docstrings. latlon_to_model(lat, lon, ...) is unchanged. Needs util.py
+    and femtic_viz.py of the same date. Tested on synthetic files only.
+    AI-generated; review before production use.
 """
 from __future__ import annotations
 
@@ -7959,6 +7973,11 @@ def latlon_to_model(lat: float, lon: float,
     return utm_to_model(E_m, N_m, origin_E, origin_N)
 
 
+# Geographic CRS tags: "latlon" = [lat, lon], "lonlat" = [lon, lat]
+# (see util.geo_to_latlon).
+_GEO_TAGS = ("latlon", "lonlat")
+
+
 def parse_pos_crs(raw) -> tuple:
     """Parse a position spec into ``(value, crs_str)``.
 
@@ -7990,8 +8009,9 @@ def resolve_pos_x(raw,
     Parameters
     ----------
     raw        : scalar (model-local m) or ``(value, "crs")`` tuple where
-                 ``crs`` is ``"model"``, ``"utm"``, or ``"latlon"``.
-                 For ``"latlon"`` *value* is a **longitude** in decimal degrees;
+                 ``crs`` is ``"model"``, ``"utm"``, ``"latlon"`` or
+                 ``"lonlat"``.  For either geographic tag (one number has no
+                 order) *value* is a **longitude** in decimal degrees;
                  ``origin_lat`` is used for the northing component.
     zone, northern     : UTM zone and hemisphere
     origin_E, origin_N : UTM coordinates of the mesh centre [m]
@@ -8009,13 +8029,15 @@ def resolve_pos_x(raw,
     if crs == "utm":
         x_m, _ = utm_to_model(float(val), origin_N, origin_E, origin_N)
         return x_m
-    if crs == "latlon":
+    if crs in _GEO_TAGS:
         # val = longitude; hold northing at origin latitude
+        _utl().check_lon_in_zone(0.0, float(val), zone)
         x_m, _ = latlon_to_model(origin_lat, float(val),
                                   zone, northern, origin_E, origin_N)
         return x_m
     raise ValueError(
-        f"resolve_pos_x: unknown crs={crs!r}. Choose 'model', 'utm', or 'latlon'."
+        f"resolve_pos_x: unknown crs={crs!r}. Choose 'model', 'utm', "
+        "'latlon' or 'lonlat'."
     )
 
 
@@ -8028,8 +8050,9 @@ def resolve_pos_y(raw,
     Parameters
     ----------
     raw        : scalar (model-local m) or ``(value, "crs")`` tuple where
-                 ``crs`` is ``"model"``, ``"utm"``, or ``"latlon"``.
-                 For ``"latlon"`` *value* is a **latitude** in decimal degrees;
+                 ``crs`` is ``"model"``, ``"utm"``, ``"latlon"`` or
+                 ``"lonlat"``.  For either geographic tag (one number has no
+                 order) *value* is a **latitude** in decimal degrees;
                  ``origin_lon`` is used for the easting component.
     zone, northern     : UTM zone and hemisphere
     origin_E, origin_N : UTM coordinates of the mesh centre [m]
@@ -8047,13 +8070,16 @@ def resolve_pos_y(raw,
     if crs == "utm":
         _, y_m = utm_to_model(origin_E, float(val), origin_E, origin_N)
         return y_m
-    if crs == "latlon":
+    if crs in _GEO_TAGS:
         # val = latitude; hold easting at origin longitude
+        _utl().check_lon_in_zone(
+            float(val), _utl().utm_central_meridian(zone), zone)
         _, y_m = latlon_to_model(float(val), origin_lon,
                                   zone, northern, origin_E, origin_N)
         return y_m
     raise ValueError(
-        f"resolve_pos_y: unknown crs={crs!r}. Choose 'model', 'utm', or 'latlon'."
+        f"resolve_pos_y: unknown crs={crs!r}. Choose 'model', 'utm', "
+        "'latlon' or 'lonlat'."
     )
 
 
@@ -8066,7 +8092,10 @@ def resolve_pos_point(raw,
       ``[x, y, z]``               plain list → model-local metres
       ``([x, y, z], "model")``    explicit model-local
       ``([E, N, z], "utm")``      UTM metres for E/N; z model-local
-      ``([lon, lat, z], "latlon")``  decimal degrees for lon/lat; z model-local
+      ``([lat, lon, z], "latlon")``  decimal degrees, latitude first;
+                                      z model-local
+      ``([lon, lat, z], "lonlat")``  decimal degrees, longitude first;
+                                      z model-local
 
     Parameters
     ----------
@@ -8096,13 +8125,15 @@ def resolve_pos_point(raw,
     if crs == "utm":
         x_m, y_m = utm_to_model(float(pt[0]), float(pt[1]), origin_E, origin_N)
         return [x_m, y_m, z_m]
-    if crs == "latlon":
-        # pt = [lon_deg, lat_deg, z_m]
-        x_m, y_m = latlon_to_model(float(pt[1]), float(pt[0]),
+    if crs in _GEO_TAGS:
+        # the tag states the order of pt[0], pt[1]
+        lat, lon = _utl().geo_to_latlon(pt[:2], crs, zone)
+        x_m, y_m = latlon_to_model(lat, lon,
                                     zone, northern, origin_E, origin_N)
         return [x_m, y_m, z_m]
     raise ValueError(
-        f"resolve_pos_point: unknown crs={crs!r}. Choose 'model', 'utm', or 'latlon'."
+        f"resolve_pos_point: unknown crs={crs!r}. Choose 'model', 'utm', "
+        "'latlon' or 'lonlat'."
     )
 
 
@@ -8127,7 +8158,8 @@ def resolve_pos_two_point_profile(p1_raw, p2_raw,
     ``[x, y]``                    plain list → model-local metres
     ``([x, y], "model")``         explicit model-local
     ``([E, N], "utm")``           UTM metres
-    ``([lon, lat], "latlon")``    decimal degrees (lon first, then lat)
+    ``([lat, lon], "latlon")``    decimal degrees, latitude first
+    ``([lon, lat], "lonlat")``    decimal degrees, longitude first
 
     The *z* component of the anchor is set to ``z_top`` (the midpoint depth),
     and the panel vertical extent is controlled via ``zlim`` in the returned
@@ -8622,8 +8654,9 @@ def estimate_utm_origin(calibration_sites: list,
     Parameters
     ----------
     calibration_sites : list of dict
-        Each dict has keys ``"site"`` (int), ``"crs"`` (``"latlon"`` or
-        ``"utm"``), ``"coords"`` ([lon, lat] or [E_m, N_m]).  May be empty
+        Each dict has keys ``"site"`` (int), ``"crs"`` (``"latlon"``,
+        ``"lonlat"`` or ``"utm"``), ``"coords"`` ([lat, lon], [lon, lat] or
+        [E_m, N_m], as the ``"crs"`` says).  May be empty
         — triggers bounding-box fallback.
     observe_file : str
         Path to observe.dat (used for calibration-site method).
@@ -8708,15 +8741,15 @@ def estimate_utm_origin(calibration_sites: list,
         else:
             x_m, y_m = read_site_position(observe_file, site_num)
 
-        if crs == "latlon":
-            lon_deg, lat_deg = coords
+        if crs in _GEO_TAGS:
+            lat_deg, lon_deg = utl.geo_to_latlon(coords, crs, zone)
             E_site, N_site = utl.latlon_to_utm_zn(lat_deg, lon_deg, zone, northern)
         elif crs == "utm":
             E_site, N_site = float(coords[0]), float(coords[1])
         else:
             raise ValueError(
                 f"Calibration site {site_num}: unknown crs={crs!r}. "
-                f"Use 'latlon' or 'utm'."
+                f"Use 'latlon', 'lonlat' or 'utm'."
             )
 
         oE = E_site - x_m
@@ -8965,7 +8998,8 @@ def pos_km_to_m(raw, *, name="position"):
 
     ``[x, y(, z)]`` / ``(pt, "model")``   model-local km
     ``([E, N(, z)], "utm")``              UTM km, z in km
-    ``([lon, lat(, z)], "latlon")``       degrees, z in km
+    ``([lat, lon(, z)], "latlon")``       degrees, latitude first, z in km
+    ``([lon, lat(, z)], "lonlat")``       degrees, longitude first, z in km
 
     Returns the same form (tagged or plain) with lengths in metres, as
     :func:`resolve_pos_point` expects them. None passes through.
@@ -8980,12 +9014,12 @@ def pos_km_to_m(raw, *, name="position"):
     elif crs == "utm":
         out = list(utm_km_to_m(pt[0], pt[1], name=name))
         out += [km_to_m(v, name=name) for v in pt[2:]]
-    elif crs == "latlon":
+    elif crs in _GEO_TAGS:
         out = pt[:2] + [km_to_m(v, name=name) for v in pt[2:]]
     else:
         raise ValueError(
-            f"{name} {raw!r}: unknown crs {crs!r}; choose 'model', 'utm' or "
-            "'latlon'.")
+            f"{name} {raw!r}: unknown crs {crs!r}; choose 'model', 'utm', "
+            "'latlon' or 'lonlat'.")
     return (out, crs) if tagged else out
 
 
@@ -9019,7 +9053,8 @@ def slices_km_to_m(slices):
     ``femtic_viz.plot_model_slices`` expect. In the input every length is km:
 
     ``x0``, ``y0``      model-local km, ``(value, "utm")`` in UTM km, or
-                        ``(value, "latlon")`` in degrees (unchanged)
+                        ``(value, "latlon" / "lonlat")`` in degrees
+                        (unchanged)
     ``z0``, ``z_top``, ``z_bot``  depth km, positive down
     ``point``, ``p1``, ``p2``     see :func:`pos_km_to_m`
     ``xlim``, ``ylim``, ``zlim``  per-panel limits, km
@@ -9073,14 +9108,18 @@ def plane_point_km_to_m(raw, zone=None, northern=None,
     ``([x, y, z], "model")``            model-local km
     ``([E, N, z], "utm")``              absolute UTM easting / northing in
                                         km (as for x0 / y0), z in km
-    ``([lon, lat, z], "latlon")``       decimal degrees, longitude first
-                                        (as in fem.resolve_pos_point), z in km
+    ``([lat, lon, z], "latlon")``       decimal degrees, latitude first,
+                                        z in km
+    ``([lon, lat, z], "lonlat")``       decimal degrees, longitude first,
+                                        z in km
 
-    The last two need ``zone``, ``northern``, ``origin_E`` and ``origin_N``
+    The UTM and geographic forms need ``zone``, ``northern``, ``origin_E`` and ``origin_N``
     (UTM zone / hemisphere and UTM position of the model origin, [m]).
 
     Added 2026-11-09, Claude Sonnet 5.5 (Anthropic).
     Changed 2026-11-26: UTM easting / northing in km (before: metres).
+    Changed 2026-11-29: "latlon" is [lat, lon] (before: [lon, lat]); new tag
+    "lonlat" for [lon, lat].
     """
     crs, pt = "model", raw
     if (isinstance(raw, (list, tuple)) and len(raw) == 2
@@ -9095,7 +9134,7 @@ def plane_point_km_to_m(raw, zone=None, northern=None,
     if crs == "model":
         return [km_to_m(pt[0], name="plane point x"),
                 km_to_m(pt[1], name="plane point y"), z_m]
-    if crs in ("utm", "latlon"):
+    if crs in ("utm",) + _GEO_TAGS:
         if None in (zone, northern, origin_E, origin_N):
             raise ValueError(
                 f"plane point {raw!r} is tagged {crs!r}: UTM zone, hemisphere "
@@ -9106,8 +9145,8 @@ def plane_point_km_to_m(raw, zone=None, northern=None,
         return resolve_pos_point(([pt[0], pt[1], z_m], crs),
                                  zone, northern, origin_E, origin_N)
     raise ValueError(
-        f"plane point {raw!r}: unknown crs {crs!r}; choose 'model', 'utm' "
-        "or 'latlon'.")
+        f"plane point {raw!r}: unknown crs {crs!r}; choose 'model', 'utm', "
+        "'latlon' or 'lonlat'.")
 
 
 def plane_spec_km_to_m(spec, xlim_km=None, ylim_km=None, *,
@@ -9115,9 +9154,10 @@ def plane_spec_km_to_m(spec, xlim_km=None, ylim_km=None, *,
     """Convert a MOD_SLICES ``kind="plane"`` entry (km) to a plot spec (m).
 
     Accepted keys (km / degrees): ``point`` = [x, y] or [x, y, z] model-local
-    km (default [0, 0] = model origin), or CRS-tagged ``([lon, lat, z],
-    "latlon")`` / ``([E, N, z], "utm")`` / ``([x, y, z], "model")`` (see
-    :func:`plane_point_km_to_m`; the tagged UTM / latlon forms need the
+    km (default [0, 0] = model origin), or CRS-tagged ``([lat, lon, z],
+    "latlon")`` / ``([lon, lat, z], "lonlat")`` / ``([E, N, z], "utm")`` /
+    ``([x, y, z], "model")`` (see
+    :func:`plane_point_km_to_m`; the tagged UTM / geographic forms need the
     keyword arguments ``zone``, ``northern``, ``origin_E``, ``origin_N``);
     ``strike`` (geographic azimuth, degrees clockwise from north, for every
     dip; default 0), ``dip`` (degrees below the horizontal towards
@@ -9174,12 +9214,14 @@ def polylines_km_to_m(polylines):
     ``([[E, N(, z)], ...], "utm")``
         absolute UTM easting / northing in **km** (2026-11-26; before:
         metres), z in km
-    ``([[lon, lat(, z)], ...], "latlon")``
+    ``([[lat, lon(, z)], ...], "latlon")``
+        decimal degrees, **latitude first**, z in km
+    ``([[lon, lat(, z)], ...], "lonlat")``
         decimal degrees, **longitude first**, z in km
 
     ``max_dist`` and ``z_range`` of an entry are km. ``style``, ``label`` and
     ``kinds`` pass through. The result carries every ``points`` as a
-    CRS-tagged ``(array, crs)`` in metres (UTM / latlon coordinates are
+    CRS-tagged ``(array, crs)`` in metres (UTM / geographic coordinates are
     converted by ``plot_model_slices`` itself, which knows the UTM zone and
     the model origin). A bare ``points`` value instead of an entry dict is
     accepted as shorthand. ``None`` / ``{}`` -> ``None``. The input is not
@@ -9203,10 +9245,10 @@ def polylines_km_to_m(polylines):
                 and isinstance(raw[1], str)):
             raw, crs = raw
         crs = str(crs).strip().lower()
-        if crs not in ("model", "utm", "latlon"):
+        if crs not in ("model", "utm") + _GEO_TAGS:
             raise ValueError(
                 f"polylines[{name!r}]: unknown CRS tag {crs!r}; choose "
-                "'model', 'utm' or 'latlon'.")
+                "'model', 'utm', 'latlon' or 'lonlat'.")
         try:
             arr = np.array(raw, dtype=float)
         except (TypeError, ValueError) as exc:
@@ -9242,7 +9284,7 @@ def markers_km_to_m(markers):
 
     ``markers`` is the list of entries described for the ``map_markers``
     parameter of ``femtic_viz.plot_model_slices`` (``latlon`` = [lat, lon]
-    in degrees, ``marker``, ``color``, ``ms``, ``name``, ``kinds``, other
+    or ``lonlat`` = [lon, lat] in degrees, ``marker``, ``color``, ``ms``, ``name``, ``kinds``, other
     Matplotlib ``Line2D`` keywords, ``is_model_centre``), with the lengths of
     the km scripts: ``depth`` (positive down), ``depth_err`` (the +- of the
     depth bar) and ``max_dist`` (distance from a section) are km here, metres
@@ -10487,11 +10529,15 @@ def borehole_resolve_xy(spec, utm_e, utm_n, zone, north):
     ``utm_e, utm_n, zone, north`` : mesh-centre UTM origin and zone.
 
     Plain floats are model-local km; (value, "utm") in UTM km /
-    (value, "latlon") in degrees, as for MOD_SLICES. x and y must carry the
-    same CRS tag. Changed 2026-11-26: UTM values in km (before: metres).
+    (value, "latlon") or (value, "lonlat") in degrees, as for MOD_SLICES: x
+    is the longitude and y the latitude with either geographic tag. x and y
+    must carry the same CRS (the two geographic tags count as the same).
+    Changed 2026-11-26: UTM values in km (before: metres).
     """
     xv, xc = parse_pos_crs(spec["x"])
     yv, yc = parse_pos_crs(spec["y"])
+    if xc in _GEO_TAGS and yc in _GEO_TAGS:
+        xc = yc = "latlon"      # single numbers: no order to distinguish
     if xc != yc:
         raise ValueError(
             f"MOD_BH '{spec.get('name', '?')}': x CRS {xc!r} and y CRS "
@@ -10525,12 +10571,12 @@ def borehole_resolve_xy(spec, utm_e, utm_n, zone, north):
             lat = lon = None
         return x_m, y_m, lat, lon
     if xc == "latlon":
-        lon, lat = float(xv), float(yv)
+        lat, lon = _utl().geo_to_latlon((xv, yv), "lonlat", zone)
         x_m, y_m = latlon_to_model(lat, lon, zone, north, utm_e, utm_n)
         return x_m, y_m, lat, lon
     raise ValueError(
         f"MOD_BH '{spec.get('name', '?')}': unknown CRS {xc!r}; use plain "
-        f"km, 'utm' or 'latlon'."
+        f"km, 'utm', 'latlon' or 'lonlat'."
     )
 
 
@@ -11005,7 +11051,8 @@ def sample_boreholes(
     ----------
     specs : list of dict
         Borehole entries (MOD_BH) after expand_site_templates().  Keys:
-        name, x / y (model-local km, (value, "utm") in km or (value, "latlon")),
+        name, x / y (model-local km, (value, "utm") in km, or degrees tagged
+        "latlon" / "lonlat": x = longitude, y = latitude),
         z_top (km or "surface"), z_bot (km), dz (km), what (list of "avg",
         "med", "percentiles", a percentile key, "sigma1", "sigma2",
         "ensemble", "heatmap", "best", "ref"), alpha, xlim, heat_bins, style,
@@ -11314,7 +11361,8 @@ def sample_model_boreholes(
     ----------
     specs : list of dict
         Borehole entries (MOD_BH) after expand_site_templates().  Keys:
-        name, x / y (model-local km, (value, "utm") in km or (value, "latlon")),
+        name, x / y (model-local km, (value, "utm") in km, or degrees tagged
+        "latlon" / "lonlat": x = longitude, y = latitude),
         z_top (km or "surface"), z_bot (km), dz (km), xlim (Ohm.m), what
         (list of "model" and "ref"; the model is always drawn), ref (False =
         no reference line), style ({"model": ..., "ref": ...}); the Line2D

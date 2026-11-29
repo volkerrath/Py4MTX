@@ -276,3 +276,11 @@ The geometry primitives used by `"smooth"`, `"wmean"`, `"ellipsoid"`, and
 - Needs `femtic.py` of the same date. Tested on synthetic files only: same
   model files and figures as before for the same positions. Claude Sonnet 5.5
   (Anthropic); AI-generated, review before production use.
+
+## 2026-11-29 ("latlon" and "lonlat")
+
+- `"latlon"` = `[lat, lon]`, new tag `"lonlat"` = `[lon, lat]`. **Breaking:** a
+  plane `point` written `([lon, lat, z], "latlon")` needs `"lonlat"`.
+  `(value, "latlon")` for `x0` / `y0` is unchanged.
+- Needs `femtic.py`, `femtic_viz.py`, `util.py` of the same date. Claude
+  Sonnet 5.5 (Anthropic); AI-generated, review before production use.

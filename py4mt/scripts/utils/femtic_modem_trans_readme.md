@@ -60,7 +60,7 @@ FEMTIC origin (UTM of the mesh centre), `FEMTIC_ORIGIN_METHOD`:
 | Method          | Input                                                              |
 |-----------------|--------------------------------------------------------------------|
 | `box` (default) | `SITE_DAT` (name,lat,lon,elev,num,E,N): midpoint of the site bounding box, as in femtic_gst_prep |
-| `calibration`   | `CALIBRATION_SITES` (lat/lon or UTM) + model-local x/y [km] in `OBSERVE_DAT` (x = east, y = north); origin = mean(UTM_site - local), residuals printed |
+| `calibration`   | `CALIBRATION_SITES` (`"crs"` `"latlon"` = [lat, lon], `"lonlat"` = [lon, lat], or `"utm"`) + model-local x/y [km] in `OBSERVE_DAT` (x = east, y = north); origin = mean(UTM_site - local), residuals printed |
 | `manual`        | `FEMTIC_ORIGIN_UTM = (easting, northing)`                          |
 
 ModEM origin (UTM of the data-frame origin X = Y = 0), `MODEM_ORIGIN_METHOD`:
@@ -188,3 +188,8 @@ Data step: see the data section above.
   observe.dat <-> ModEM data file in both directions (MT, VTF, PT), unit/FT
   conversion, frame shift and georeferenced site lat/lon, `utm_to_latlon`;
   `run()` now runs `_run_model()` and/or `_run_data()`.
+- 2026-11-29  Claude Sonnet 5.5 (Anthropic): calibration sites: `"latlon"`
+  coords are now `[lat, lon]` (before: `[lon, lat]`), new `"lonlat"` =
+  `[lon, lat]`; a position that does not fit the UTM zone is refused.
+  **Breaking** for existing `"latlon"` entries. Not run on real data.
+  AI-generated; review before production use.

@@ -117,6 +117,12 @@ Changes
 2026-11-27  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
             COLORBAR_PAD is in cm (before: inch); the default 0.254 is
             the former 0.10. Multiply own values by 2.54.
+2026-11-29  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
+            VSLICES coord: "latlon" now means [lat, lon], new "lonlat" =
+            [lon, lat]. The profile entries here are [lon, lat] and are
+            tagged "lonlat" (numbers unchanged). Own entries with
+            coord="latlon" written [lon, lat] must be retagged. Needs
+            tomomt.py of the same date.
 """
 
 import warnings
@@ -484,7 +490,7 @@ VSLICES = [
         name    = "profile AA'",
         p1      = [-70.48, -18.245],
         p2      = [-69.580, -17.135],
-        coord   = "latlon",
+        coord   = "lonlat",
         zmin_km = -8.0,
         zmax_km = 30.0,
         npts    = 200,
@@ -495,7 +501,7 @@ VSLICES = [
         name    = "profile BB'",
         p1      = [-70.034, -17.267],
         p2      = [-69.670, -17.695],
-        coord   = "latlon",
+        coord   = "lonlat",
         zmin_km = -8.0,
         zmax_km = 30.0,
         npts    = 200,

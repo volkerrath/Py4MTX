@@ -943,6 +943,17 @@ Provenance:
                         BoreholeFigureOptions.depth_range. Defaults draw as
                         before. AI-generated code -- review before production
                         use.
+    2026-11-29  Claude Sonnet 5.5 (Anthropic)
+                        Geographic CRS tags: "latlon" = [lat, lon], new
+                        "lonlat" = [lon, lat]. BREAKING for polyline points
+                        tagged "latlon" (read as [lon, lat] before).
+                        map_markers entries take "latlon" or "lonlat".
+                        Borehole x / y accept both tags. Positions far
+                        outside the UTM zone (usually lat / lon exchanged)
+                        raise ValueError (util.check_lon_in_zone; for a
+                        polyline its median point). Needs util.py and
+                        femtic.py of the same date. AI-generated code --
+                        review before production use.
     """
 
 from __future__ import annotations
@@ -3817,28 +3828,29 @@ def _sample_borehole_logs(
         - plain ``float``          → model-local metres
         - ``(value, "model")``     → model-local metres
         - ``(E_m, "utm")``         → UTM easting / northing (both must be utm)
-        - ``(lon, "latlon")``      → geographic lon for x, lat for y
-          (both must carry the same "latlon" tag; joint conversion via
-          ``femtic.latlon_to_model``)
+        - ``(lon, "latlon")``      → geographic lon for x, lat for y; the
+          tag ``"lonlat"`` means the same here (one number has no order).
+          Both keys must be geographic; joint conversion via
+          ``femtic.latlon_to_model``
 
         The CRS tags on ``"x"`` and ``"y"`` **must match**; mixing tags
         across the two keys raises ``ValueError``.
 
         When ``"lat"`` / ``"lon"`` keys are explicitly in the spec they take
-        priority for the legend.  When the CRS is ``"latlon"`` or ``"utm"``
+        priority for the legend.  When the CRS is geographic or ``"utm"``
         the geographic position is inferred automatically for the legend
-        (lon from ``"x"``, lat from ``"y"`` for latlon; back-converted from
-        UTM for utm).
+        (lon from ``"x"``, lat from ``"y"``; back-converted from UTM for
+        utm).
     resolve_xy_fn
         Optional ``(spec) -> (x_m, y_m)`` override.  When provided it takes
         complete precedence over the built-in CRS logic; ``"lat"``/``"lon"``
         spec keys are still used for the legend if present.
     utm_zone, utm_northern
-        UTM zone and hemisphere — required for ``"utm"`` and ``"latlon"``
+        UTM zone and hemisphere — required for ``"utm"`` and geographic
         conversions.
     utm_origin_e, utm_origin_n
         UTM coordinates of the mesh centre [m] — required for ``"utm"`` and
-        ``"latlon"`` conversions.
+        geographic conversions.
     out
         Print progress.
 
@@ -3885,7 +3897,8 @@ def _sample_borehole_logs(
         except (TypeError, ValueError):
             raise ValueError(
                 f"Borehole position {raw!r} must be a scalar or "
-                f"(value, 'crs') tuple where crs is 'model'/'utm'/'latlon'.")
+                "(value, 'crs') tuple where crs is 'model'/'utm'/'latlon'/"
+                "'lonlat'.")
 
     logs = []
     for spec in borehole_sites:
@@ -3905,6 +3918,9 @@ def _sample_borehole_logs(
             y_raw = spec["y"]
             x_val, x_crs = _parse_crs(x_raw)
             y_val, y_crs = _parse_crs(y_raw)
+            # one number has no order: both geographic tags mean the same
+            x_crs, y_crs = ("latlon" if c == "lonlat" else c
+                            for c in (x_crs, y_crs))
 
             if x_crs != y_crs:
                 raise ValueError(
@@ -3935,7 +3951,9 @@ def _sample_borehole_logs(
 
             elif crs == "latlon":
                 # x_val = longitude, y_val = latitude
-                lon_v, lat_v = float(x_val), float(y_val)
+                import util as _utl
+                lat_v, lon_v = _utl.geo_to_latlon(
+                    (x_val, y_val), "lonlat", utm_zone)
                 x_m, y_m = _fem.latlon_to_model(
                     lat_v, lon_v,
                     utm_zone, utm_northern,
@@ -3947,7 +3965,7 @@ def _sample_borehole_logs(
             else:
                 raise ValueError(
                     f"Borehole {name!r}: unknown CRS {crs!r}. "
-                    f"Choose 'model', 'utm', or 'latlon'.")
+                    f"Choose 'model', 'utm', 'latlon' or 'lonlat'.")
 
         # ---- z_top ----------------------------------------------------------
         z_top_raw = spec.get("z_top", 0.0)
@@ -5190,19 +5208,28 @@ def _prepare_polylines(
         if crs == "utm":
             arr[:, 0] -= float(utm_origin_e)
             arr[:, 1] -= float(utm_origin_n)
-        elif crs == "latlon":
+        elif crs in ("latlon", "lonlat"):
             if latlon_to_model_fn is None:
                 raise ValueError(
-                    f"polylines[{name!r}] is tagged 'latlon' but "
+                    f"polylines[{name!r}] is tagged {crs!r} but "
                     "latlon_to_model_fn was not given.")
+            ilat, ilon = (0, 1) if crs == "latlon" else (1, 0)
+            lat, lon = arr[:, ilat].copy(), arr[:, ilon].copy()
+            if utm_zone is not None:
+                import util as _utl
+                try:  # median: a long line may leave the accepted window
+                    _utl.check_lon_in_zone(
+                        np.median(lat), np.median(lon), utm_zone)
+                except ValueError as exc:
+                    raise ValueError(f"polylines[{name!r}]: {exc}") from None
             arr[:, :2] = np.asarray(
-                [latlon_to_model_fn(lat, lon, utm_zone, utm_northern,
+                [latlon_to_model_fn(la, lo, utm_zone, utm_northern,
                                     utm_origin_e, utm_origin_n)
-                 for lon, lat in arr[:, :2]], dtype=float)
+                 for la, lo in zip(lat, lon)], dtype=float)
         elif crs != "model":
             raise ValueError(
                 f"polylines[{name!r}]: unknown CRS tag {crs!r}; choose "
-                "'model', 'utm' or 'latlon'.")
+                "'model', 'utm', 'latlon' or 'lonlat'.")
 
         kinds = ent.get("kinds")
         if kinds is not None:
@@ -5260,8 +5287,8 @@ def _prepare_polylines(
 #: keys are Line2D keywords (``marker``, ``color``, ``ms``, ``mew``,
 #: ``zorder``, ``markerfacecolor``, ...) and go to the line unchanged.
 _MARKER_META_KEYS = frozenset((
-    "latlon", "name", "is_model_centre", "kinds", "depth", "depth_err",
-    "max_dist", "err_color", "err_lw", "err_cap"))
+    "latlon", "lonlat", "name", "is_model_centre", "kinds", "depth",
+    "depth_err", "max_dist", "err_color", "err_lw", "err_cap"))
 
 #: Names accepted in the ``kinds`` key of a marker -> panel kinds.
 _MARKER_KINDS = dict(_POLYLINE_KINDS, all=("map", "ns", "ew", "plane"))
@@ -5289,18 +5316,18 @@ def _prepare_point_markers(entries, *, latlon_to_model_fn, utm_zone,
         if centre:
             xy = (0.0, 0.0)
         else:
-            ll = ent.get("latlon")
-            if ll is None:
-                raise ValueError(f"{tag}: needs 'latlon': [lat, lon] (or "
-                                 "'is_model_centre': True).")
+            keys = [k for k in ("latlon", "lonlat") if ent.get(k) is not None]
+            if len(keys) != 1:
+                raise ValueError(
+                    f"{tag}: needs exactly one of 'latlon': [lat, lon] and "
+                    "'lonlat': [lon, lat] (or 'is_model_centre': True).")
+            import util as _utl
             try:
-                lat, lon = (float(v) for v in ll)
-            except (TypeError, ValueError):
-                raise ValueError(f"{tag}: 'latlon' must be [lat, lon], got "
-                                 f"{ll!r}.") from None
-            if not (np.isfinite(lat) and np.isfinite(lon)
-                    and abs(lat) <= 90.0):
-                raise ValueError(f"{tag}: 'latlon' out of range: {ll!r}.")
+                lat, lon = _utl.geo_to_latlon(
+                    ent[keys[0]], keys[0],
+                    None if latlon_to_model_fn is None else utm_zone)
+            except ValueError as exc:
+                raise ValueError(f"{tag}: {exc}") from None
             if latlon_to_model_fn is None:
                 xy = None
             else:
@@ -5712,7 +5739,8 @@ def plot_model_slices(
             ``None`` there = on every section). The distance is measured
             to the marker's own position (x, y, depth).
 
-        A dict with ``"is_model_centre": True`` instead of ``"latlon"`` is
+        A dict with ``"is_model_centre": True`` instead of ``"latlon"`` /
+        ``"lonlat"`` is
         the model-centre marker (model-local x = 0, y = 0): it does not
         plot as a regular marker but sets the style, the panels (``kinds``,
         default ``"map"``), the depth and the legend ``name`` (if any) of
@@ -5750,8 +5778,9 @@ def plot_model_slices(
           n >= 2, rows ``[x, y(, z)]``; z = depth in m, positive down, and
           0 where missing. Plain = model-local m; or CRS-tagged like the
           ``point`` of a plane slice: ``(pts, "model")``, ``(pts, "utm")``
-          (E, N in UTM m) or ``(pts, "latlon")`` (``[lon, lat(, z)]``,
-          degrees, longitude first). ``"utm"`` / ``"latlon"`` use
+          (E, N in UTM m), ``(pts, "latlon")`` (``[lat, lon(, z)]``) or
+          ``(pts, "lonlat")`` (``[lon, lat(, z)]``), degrees. The UTM and
+          geographic tags use
           ``utm_origin_*`` / ``utm_zone`` / ``latlon_to_model_fn``. A bare
           array / tagged tuple instead of an entry dict is shorthand for
           ``dict(points=...)``.

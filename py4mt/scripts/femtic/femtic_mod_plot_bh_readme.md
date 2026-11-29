@@ -101,7 +101,7 @@ default to `templates/mesh.dat` and `templates/site.dat`.
 | Key | Default | Meaning |
 |---|---|---|
 | `name` | required | panel title / legend, key in the NPZ |
-| `x`, `y` | required | model-local km, or `(value, "utm")` (UTM km) / `(value, "latlon")` (x = longitude, y = latitude) |
+| `x`, `y` | required | model-local km, or `(value, "utm")` (UTM km) / `(value, "latlon")` or `(value, "lonlat")` (x = longitude, y = latitude with either tag) |
 | `z_top` | `"surface"` | km, positive down, or `"surface"` |
 | `z_bot` | `MOD_ZLIM[1]`, else 20 | km |
 | `dz` | `0.05` | km |
@@ -233,3 +233,4 @@ two), `numpy`, `matplotlib`; `scipy` for the mesh search.
 | 2026-11-26b | Claude Sonnet 5.5 (Anthropic) | Optional single-panel output (`MOD_SINGLE_PANELS`, default `False`): one figure per borehole. Needs `femtic_viz.py` of the same date. Tested on synthetic files only. AI-generated; review before production use. |
 | 2026-11-26c | Claude Sonnet 5.5 (Anthropic) | Defaults replaced by those of `femtic_ens_plot_bh.py` (paths in `templates/`, `RUN_PATHS = ["ann*/"]`, one panel per site to 4 km, black dashed reference, `MOD_CLIM` [0, 4], panel and font sizes). No change of the code. Tested on synthetic files only. AI-generated; review before production use. |
 | 2026-11-26d | Claude Sonnet 5.5 (Anthropic) | All user settings are km, UTM coordinates too: `MOD_UTM_ORIGIN_E / _N` and `(value, "utm")` borehole positions (before: metres). A value that looks like metres stops with an error (`fem.KmUnitError`); smaller values given in metres cannot be recognised and are read as km. Needs `femtic.py` of the same date. Tested on synthetic data only: same output as before for the same positions. AI-generated; review before production use. |
+| 2026-11-29 | Claude Sonnet 5.5 (Anthropic) | Borehole `x` / `y` may be tagged `"latlon"` or `"lonlat"` (x = longitude, y = latitude with either). Needs `femtic.py`, `femtic_viz.py`, `util.py` of the same date. Tested on synthetic files only. AI-generated; review before production use. |
