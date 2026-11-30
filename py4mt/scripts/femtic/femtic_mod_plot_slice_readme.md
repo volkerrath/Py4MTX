@@ -187,6 +187,19 @@ overlay".
 
 ## Layout, titles, colour bar
 
+### Panel alignment
+
+`MOD_PANEL_ALIGN` aligns the panels stacked in one grid column (`MOD_NCOLS`):
+`"center"` (default; frame centres in one line, as before with a joint colour
+bar), `"left"`, `"right"`, or `"point"`.
+With `"point"`, `MOD_ALIGN_POINT` -- `([lat, lon], "latlon")`,
+`([lon, lat], "lonlat")`, `([E, N], "utm")` in km, or `[x, y]` model-local km,
+default `None` -- sits at the same horizontal place in every panel (northing on
+N-S, easting on E-W sections and maps, distance along a plane / profile
+section). A geographic or UTM point needs the mesh-centre origin. Panel sizes
+and km scales do not change. No effect with `MOD_SINGLE_PANELS`. Needs the
+`femtic_viz.py` of 2026-11-30.
+
 ### One figure per slice (optional)
 
 | Setting | Default | Meaning |
@@ -280,3 +293,4 @@ two), `numpy`, `matplotlib`.
 | 2026-11-26c | Claude Sonnet 5.5 (Anthropic) | Defaults replaced by those of `femtic_ens_plot_slices.py` (paths in `templates/`, `RUN_PATHS = ["kra*/"]`, maps at 0-5 km, UTM display, sites on maps, region of interest from the sites, `jet_r` [0, 4], 3 x 3 layout, bottom colour bar). No change of the code. Tested on synthetic files only. AI-generated; review before production use. |
 | 2026-11-26d | Claude Sonnet 5.5 (Anthropic) | All user settings are km, UTM coordinates too: `MOD_UTM_ORIGIN_E / _N`, `"utm"` positions, profile `p1` / `p2` / `z_top` / `z_bot`, per-panel limits and polyline points (before: metres). A value that looks like metres stops with an error (`fem.KmUnitError`); smaller values given in metres cannot be recognised and are read as km. Needs `femtic.py` of the same date. Tested on synthetic data only: same output as before for the same positions. AI-generated; review before production use. |
 | 2026-11-29 | Claude Sonnet 5.5 (Anthropic) | `"latlon"` = `[lat, lon]`, new `"lonlat"` = `[lon, lat]`. **Breaking:** `[lon, lat]` pairs tagged `"latlon"` (`p1` / `p2`, plane `point`, polylines) need `"lonlat"`. Needs `femtic.py`, `femtic_viz.py`, `util.py` of the same date. Tested on synthetic files only. AI-generated; review before production use. |
+| 2026-11-30 | Claude Sonnet 5.5 (Anthropic) | New `MOD_PANEL_ALIGN` (`"center"` default, `"left"`, `"right"`, `"point"`) and `MOD_ALIGN_POINT`. Needs the `femtic_viz.py` of the same date. Tested on a synthetic mesh only. AI-generated; review before production use. |

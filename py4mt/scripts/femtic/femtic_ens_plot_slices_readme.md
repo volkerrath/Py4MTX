@@ -387,6 +387,19 @@ geometry: `femtic_viz_readme.md`, "Fault planes".
 Both groups need the `femtic_viz.py` of 2026-11-09. At their defaults the figures are unchanged. The colour-bar label of each figure is still set per statistic in `MOD_STATS_STYLE` (`label`).
 
 
+### Panel alignment
+
+| Variable | Default | Description |
+|---|---|---|
+| `MOD_PANEL_ALIGN` | `"center"` | Panels stacked in one grid column (`MOD_NCOLS`): `"center"` = frame centres in one line (as before with a joint colour bar), `"left"` / `"right"` = frames flush at that side, `"point"` = `MOD_ALIGN_POINT` at the same horizontal place in every panel. |
+| `MOD_ALIGN_POINT` | `([45.9383, 6.0883], "latlon")` | Used with `"point"` only (default: Epagny 1996 epicentre). `([lat, lon], "latlon")`, `([lon, lat], "lonlat")`, `([E, N], "utm")` in km, or `[x, y]` model-local km. |
+
+With `"point"` the position is the northing of the point on N-S sections, its
+easting on E-W sections and maps, and its distance along a plane / profile
+section. Stacking needs `MOD_NROWS > 1` (e.g. `MOD_NROWS = 3`, `MOD_NCOLS = 1`);
+panels side by side in a row are not moved. Panel sizes and km scales do not
+change. Needs the `femtic_viz.py` of 2026-11-30.
+
 ### Reference model (optional)
 
 A reference model shown against the ensemble on the slice
@@ -717,3 +730,4 @@ the file.
 | 2026-11-22 (b) | Claude Sonnet 5.5 (Anthropic) | **Contents of the results `.npz`.** The list of the arrays of `ENSEMBLE_RESULTS` (key, shape, type, meaning) is printed after reading (if `OUT`) and appended to `femtic_ens_plot_slices_summary.md` (`fem.print_results_contents()`, `fem.append_results_contents()`; the `femtic.py` of the same date). Nothing else changes. Tested on synthetic results files; not on your data. AI-generated; review before production use. |
 | 2026-11-26d | Claude Sonnet 5.5 (Anthropic) | All user settings are km, UTM coordinates too: `MOD_UTM_ORIGIN_E / _N`, `(value, "utm")` positions of `MOD_SLICES` and of plane points, profile `p1` / `p2` / `z_top` / `z_bot` / `xlim` / `ylim`, per-panel limits and `"utm"` polyline points (before: metres). Personal settings in metres must be converted; a value that looks like metres stops the run (`fem.KmUnitError`: lengths above 1000 km, axis limits above 5000 km, UTM easting / northing above 2000 / 20000 km). Smaller values given in metres cannot be recognised and are read as km. Coordinates read from files (`site.dat`) stay in metres. Needs `femtic.py` of the same date. Tested on synthetic data only: figures as before for the same positions. AI-generated; review before production use. |
 | 2026-11-29 | Claude Sonnet 5.5 (Anthropic) | **`"latlon"` and `"lonlat"`.** The tag now states the order: `"latlon"` = `[lat, lon]`, `"lonlat"` = `[lon, lat]`. The Vuache `p1` / `p2` entry (`[45.96, 6.03]`, `"latlon"`) is correct as written and the fault trace appears; before, it was read as `[lon, lat]` and lay outside the maps. An earlier change of the same date which swapped the numbers is withdrawn. **Breaking:** own `[lon, lat]` pairs need `"lonlat"`. Positions far outside the UTM zone raise `ValueError`. Needs `femtic.py`, `femtic_viz.py`, `util.py` of the same date. Tested on a synthetic mesh only. AI-generated; review before production use. |
+| 2026-11-30 | Claude Sonnet 5.5 (Anthropic) | New `MOD_PANEL_ALIGN` (`"center"` default, `"left"`, `"right"`, `"point"`) and `MOD_ALIGN_POINT`; section "Panel alignment". In `femtic_ens_plot_slices_profile.py` also: the profile entry of `MOD_SLICES` is replaced by the fault as trace only plus a vertical section rotated by 90 deg. Needs the `femtic_viz.py` of the same date. Tested on a synthetic mesh only. AI-generated; review before production use. |

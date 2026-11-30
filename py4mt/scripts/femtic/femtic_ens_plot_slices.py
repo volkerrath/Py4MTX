@@ -295,6 +295,14 @@ AI-generated code -- review before production use.
               written [lon, lat] need the tag "lonlat". Commented examples
               retagged. Tested on a synthetic mesh only. AI-generated;
               review before production use.
+
+2026-11-30  Claude Sonnet 5.5 (Anthropic)
+              New MOD_PANEL_ALIGN ("center" default, "left", "right",
+              "point"; None = no alignment step) and MOD_ALIGN_POINT (for "point"; here the Epagny 1996
+              epicentre): horizontal alignment of the panels stacked in one
+              grid column. Needs the femtic_viz.py of the same date. Tested on
+              a synthetic mesh only. AI-generated; review before production
+              use.
 """
 
 from __future__ import annotations
@@ -345,17 +353,17 @@ print(titstrng + "\n\n")
 # #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
 # ENSEMBLE_PREFIX = "ann_rto_hom_large"
 
-# ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_hom/"
-# ENSEMBLE_NAME = "ann_rto_hom"
-# #: Prefix used for .npz output keys and default file/figure names.
-# #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
-# ENSEMBLE_PREFIX = "ann_rto_hom"
-
-ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_dual/"
-ENSEMBLE_NAME = "ann_rto_dual"
+ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_hom/"
+ENSEMBLE_NAME = "ann_rto_hom"
 #: Prefix used for .npz output keys and default file/figure names.
 #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
-ENSEMBLE_PREFIX = "ann_rto_dual"
+ENSEMBLE_PREFIX = "ann_rto_hom"
+
+# ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_dual/"
+# ENSEMBLE_NAME = "ann_rto_dual"
+# #: Prefix used for .npz output keys and default file/figure names.
+# #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
+# ENSEMBLE_PREFIX = "ann_rto_dual"
 
 
 #: Where femtic_ens_post.py wrote its results, and where the figures and the
@@ -627,8 +635,8 @@ MOD_MAP_MARKERS = [
     # # Model centre (model-local x = y = 0): a black cross on the maps and, at
     # depth 0, on the sections that pass within max_dist of it. Without this
     # entry the centre is the default yellow star on the maps only.
-    dict(is_model_centre=True, marker="+", color="black", ms=16, mew=2.2,
-         kinds="all", depth=0.0, name="model centre"),
+    # dict(is_model_centre=True, marker="+", color="black", ms=16, mew=2.2,
+    #      kinds="all", depth=0.0, name="model centre"),
 ]
 #: Mark the model origin on every "map" panel whenever MOD_DISPLAY_COORDS
 #: is "utm"/"latlon" (no effect for "model"). Override style, panels and
@@ -654,15 +662,15 @@ MOD_SHOW_MODEL_CENTRE = True
 #     dict(kind="ew",  y0=(-16.299593, 'latlon')),    # km
 # ]
 MOD_SLICES = [
-    # # dict(kind="map", z0=-0.25),  # km
-    # dict(kind="map", z0=0.0),  # km
-    # # dict(kind="map", z0=0.5),  # km
-    # dict(kind="map", z0=1.0),  # km
-    # dict(kind="map", z0=2.0),  # km
-    # # dict(kind="map", z0=2.5),  # km
-    # dict(kind="map", z0=3.0),  # km
-    # dict(kind="map", z0=4.0),  # km
-    # dict(kind="map", z0=5.0),  # km
+    # dict(kind="map", z0=-0.25),  # km
+    dict(kind="map", z0=0.0),  # km
+    # dict(kind="map", z0=0.5),  # km
+    dict(kind="map", z0=1.0),  # km
+    dict(kind="map", z0=2.0),  # km
+    # dict(kind="map", z0=2.5),  # km
+    dict(kind="map", z0=3.0),  # km
+    dict(kind="map", z0=4.0),  # km
+    dict(kind="map", z0=5.0),  # km
     # dict(kind="plane", point=[0.0, 0.0], strike=45.0, dip=90.0),
     # dict(kind="ns", x0=0.0),  # km
     # dict(kind="ew", y0=0.0),  # km
@@ -730,8 +738,8 @@ MOD_SLICES = [
     # dict(kind="ew",  y0=(-16.299593, 'latlon')),    # km
     #: Sections through the MOD_MAP_MARKERS examples (uncomment): the Epagny
     #: epicentre (star, depth bar) and the model centre (black cross).
-    dict(kind="ns", x0=(6.0883, "latlon")),    # N-S through the epicentre
-    dict(kind="ew", y0=(45.9383, "latlon")),   # E-W through the epicentre
+    # dict(kind="ns", x0=(6.0883, "latlon")),    # N-S through the epicentre
+    # dict(kind="ew", y0=(45.9383, "latlon")),   # E-W through the epicentre
     # dict(kind="ns", x0=0.0),                   # N-S through the model centre
     # dict(kind="ew", y0=0.0),                   # E-W through the model centre
     dict(kind="profile",
@@ -978,7 +986,7 @@ MOD_HORIZ_KM = True
 #: 2x2 grid matching the 4 default MOD_SLICES panels (2 maps + ns + ew).
 #: Adjust to len(MOD_SLICES) if you change the number of panels; None/None
 #: falls back to a single row of len(MOD_SLICES) columns.
-MOD_NROWS = 1  # None = auto (1 row)
+MOD_NROWS = 3  # None = auto (1 row)
 MOD_NCOLS = 3  # None = auto (len(MOD_SLICES) cols)
 MOD_PANEL_HEIGHT = 20.0  # cm
 #: None = auto per-column width from each panel's own aspect ratio (needs
@@ -987,6 +995,20 @@ MOD_PANEL_HEIGHT = 20.0  # cm
 #: different widths instead of being forced square).
 MOD_PANEL_WIDTH = None  # cm; None = auto from aspect ratio
 MOD_FIGSIZE = None  # [w, h] cm; overrides auto when set
+
+#: Horizontal alignment of the panels stacked in one grid column (see
+#: MOD_NCOLS; panels side by side in a row are not moved against each other):
+#:   "center"  the centres of the panel frames in one line
+#:   "left"    the left edges of the panel frames in one line
+#:   "right"   the right edges of the panel frames in one line
+#:   "point"   the position MOD_ALIGN_POINT at the same place in every panel
+#:             (its northing on N-S sections, its easting on E-W sections and
+#:             maps, its distance along a plane / profile section)
+#: Panels keep their size and km scale; the figure gets wider if needed.
+MOD_PANEL_ALIGN = "center"
+#: Used with MOD_PANEL_ALIGN = "point" only: ([lat, lon], "latlon"),
+#: ([lon, lat], "lonlat"), ([E, N], "utm") UTM km or [x, y] model-local km.
+MOD_ALIGN_POINT = ([45.9383, 6.0883], "latlon")  # Epagny 1996 epicentre
 
 #: Axis annotation font sizes, passed through to fviz.plot_model_slices.
 #: Defaults match plot_model_slices' own defaults.
@@ -1230,6 +1252,9 @@ def _plot_slice(
             ),
             nrows=MOD_NROWS,
             ncols=MOD_NCOLS,
+            panel_align=MOD_PANEL_ALIGN,
+            align_point=fem.pos_km_to_m(MOD_ALIGN_POINT,
+                                        name="MOD_ALIGN_POINT"),
             tick_fontsize=MOD_TICK_FONTSIZE,
             label_fontsize=MOD_LABEL_FONTSIZE,
             figure_title_fontsize=MOD_TITLE_FONTSIZE,

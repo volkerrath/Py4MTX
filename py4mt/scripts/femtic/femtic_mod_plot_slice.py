@@ -321,6 +321,16 @@ Provenance
               examples retagged. Needs femtic.py, femtic_viz.py, util.py of
               the same date. Tested on synthetic files only. AI-generated;
               review before production use.
+
+    2026-11-30  Claude Sonnet 5.5 (Anthropic)
+                New MOD_PANEL_ALIGN ("center" default, "left", "right",
+                "point"; None = no alignment step) and MOD_ALIGN_POINT (position for "point", None by
+                default): horizontal alignment of the panels stacked in one
+                grid column (no effect with MOD_SINGLE_PANELS). A tagged
+                MOD_ALIGN_POINT is included in the origin check. Needs the
+                femtic_viz.py of the same date. Tested on a synthetic mesh
+                only.
+                AI-generated; review before production use.
 """
 
 from __future__ import annotations
@@ -704,6 +714,21 @@ MOD_PANEL_HEIGHT = 20.0    # cm
 MOD_PANEL_WIDTH = None     # cm; None = from the aspect ratio
 MOD_FIGSIZE = None         # [w, h] cm; overrides auto sizing
 
+#: Horizontal alignment of the panels stacked in one grid column (see
+#: MOD_NCOLS; panels side by side in a row are not moved against each other):
+#:   "center"  the centres of the panel frames in one line
+#:   "left"    the left edges of the panel frames in one line
+#:   "right"   the right edges of the panel frames in one line
+#:   "point"   the position MOD_ALIGN_POINT at the same place in every panel
+#:             (its northing on N-S sections, its easting on E-W sections and
+#:             maps, its distance along a plane / profile section)
+#: Panels keep their size and km scale; the figure gets wider if needed.
+#: No effect with MOD_SINGLE_PANELS.
+MOD_PANEL_ALIGN = "center"
+#: Used with MOD_PANEL_ALIGN = "point" only: ([lat, lon], "latlon"),
+#: ([lon, lat], "lonlat"), ([E, N], "utm") UTM km or [x, y] model-local km.
+MOD_ALIGN_POINT = None  # e.g. ([45.9383, 6.0883], "latlon")
+
 MOD_TICK_FONTSIZE = 16
 MOD_LABEL_FONTSIZE = 16
 MOD_TITLE_FONTSIZE = MOD_LABEL_FONTSIZE + 10  # None = plot_model_slices' default
@@ -785,6 +810,8 @@ def _crs_tags_used():
               for key in ("x0", "y0", "point", "p1", "p2")]
     values += [entry.get("points") if isinstance(entry, dict) else entry
                for entry in (MOD_POLYLINES or {}).values()]
+    if str(MOD_PANEL_ALIGN).strip().lower() == "point":
+        values.append(MOD_ALIGN_POINT)
     tags = {
         v[1].lower() for v in values
         if isinstance(v, (list, tuple)) and len(v) == 2
@@ -857,7 +884,8 @@ def _plot_model(model, work_dir, *, stem=None, catalog=None, show=False):
             tags & {"latlon", "lonlat"} and not have_geo):
         raise ValueError(
             f"{' / '.join(sorted(tags))} coordinates in MOD_SLICES, "
-            "MOD_POLYLINES or MOD_DISPLAY_COORDS need the mesh-centre origin: "
+            "MOD_POLYLINES, MOD_ALIGN_POINT or MOD_DISPLAY_COORDS need the "
+            "mesh-centre origin: "
             "give MOD_SITE_DAT (with MOD_ORIGIN_METHOD) or "
             "MOD_UTM_ORIGIN_E / _N / _LAT / _LON.")
     if OUT and have_utm:
@@ -973,6 +1001,9 @@ def _plot_model(model, work_dir, *, stem=None, catalog=None, show=False):
                  if MOD_FIGSIZE is not None else None),
         nrows=MOD_NROWS,
         ncols=MOD_NCOLS,
+        panel_align=MOD_PANEL_ALIGN,
+        align_point=fem.pos_km_to_m(MOD_ALIGN_POINT,
+                                    name="MOD_ALIGN_POINT"),
         tick_fontsize=MOD_TICK_FONTSIZE,
         label_fontsize=MOD_LABEL_FONTSIZE,
         figure_title=title,

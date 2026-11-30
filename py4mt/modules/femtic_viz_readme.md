@@ -419,6 +419,8 @@ fviz.plot_model_slices(
 | `cbar_location` | `None` | `None` / `"panel"` = one colour bar per panel (default, as before). `"right"`, `"left"`, `"top"`, `"bottom"` = **one joint colour bar** for the whole panel grid (borehole columns included); all panels share one colour scale. The bar lives in a strip taken out of the `tight_layout` rectangle, so the panel spacing is not squeezed, and sits next to the measured extent of the panel content. Label = `cbar_label`. Anything else raises `ValueError` |
 | `cbar_shrink` | `0.7` | Joint colour bar: its length as a fraction of the side of the panel grid (`0 < value <= 1`) |
 | `cbar_thickness` | `None` | Joint colour bar: thickness in inches; `None` = `1.5 * label_fontsize / 72` (at least 0.15) |
+| `panel_align` | `None` | Horizontal alignment of the panels stacked in one grid column: `None` (as before), `"center"`, `"left"`, `"right"`, `"point"` (see "Panel alignment") |
+| `align_point` | `None` | Position for `panel_align="point"`: `[x, y]` model-local m or tagged `"utm"` / `"latlon"` / `"lonlat"` |
 | `tick_fontsize` | `7` | Font size for axis tick labels and colourbar ticks |
 | `label_fontsize` | `8` | Font size for axis labels, panel titles, colourbar label |
 | `tick_decimals` | `None` | Decimal digits on depth / easting-northing (model or UTM) / lat-lon tick labels, all sharing one value. `None` = prior per-axis-type formatting unchanged (`:g` for depth, Matplotlib auto for easting/northing, `.3f` for lat/lon) |
@@ -431,6 +433,37 @@ fviz.plot_model_slices(
 Per-panel `invert_x` key in each slice dict (applies to `ns`, `ew`, `plane`
 kinds only): when `True`, calls `ax.invert_xaxis()` after rendering so the
 horizontal axis reads right-to-left.  Default `False`; no effect on `map` panels.
+
+### Panel alignment
+
+`panel_align` acts on the panels stacked in one grid column (`nrows > 1`);
+panels side by side in a row are not moved against each other.
+
+| `panel_align` | Result |
+|---|---|
+| `None` | layout as before (default): panels in the middle of their cell; with one colour bar per panel, flush against the bar |
+| `"center"` | centres of the panel frames in one line (same figure as `None` with a joint colour bar) |
+| `"left"` | left edges of the panel frames in one line |
+| `"right"` | right edges of the panel frames in one line |
+| `"point"` | `align_point` at the same horizontal figure position in every panel |
+
+For `"point"` the position of the point in a panel is its northing on `ns`,
+its easting on `ew` and `map`, and its along-strike distance on `plane` /
+`profile` sections (orthogonal projection; depth plays no role). Reversed
+axes (`invert_x`) are taken into account. A point outside a panel's range is
+aligned all the same and reported; more than one panel width outside raises
+`ValueError`.
+
+Panels keep their size, so km scales do not change. A panel's own colour bar
+moves with it. The figure is made wider if necessary (also when `figsize` was
+given).
+
+```python
+fviz.plot_model_slices(..., nrows=3, ncols=1, panel_align="point",
+                       align_point=([45.9383, 6.0883], "latlon"),
+                       latlon_to_model_fn=fem.latlon_to_model,
+                       utm_zone=32, utm_origin_e=e0, utm_origin_n=n0)
+```
 
 ### Plane slices (`kind="plane"`, any dip)
 
@@ -1413,3 +1446,4 @@ Author: Volker Rath (DIAS)
 | 2026-11-26 | Claude Sonnet 5.5 (Anthropic) | **Borehole figures for single models** (`femtic_mod_plot_bh.py`). `BoreholeFigureOptions`: new `shared`, `markers` (new `annotate_borehole_markers`), `key_labels`, `ref_follows_color`, `catalog`. Defaults draw as before. `plot_borehole_logs` is unchanged but no longer used by the mod script. AI-generated; review before use. |
 | 2026-11-26b | Claude Sonnet 5.5 (Anthropic) | Optional single-panel figures: new `single_panel_jobs`; `draw_borehole_figures(name_suffix=...)`, `BoreholeFigureOptions.depth_range`. Defaults draw as before. AI-generated code -- review before production use. |
 | 2026-11-29 | Claude Sonnet 5.5 (Anthropic) | Geographic CRS tags: `"latlon"` = `[lat, lon]`, new `"lonlat"` = `[lon, lat]` (`util.geo_to_latlon`). **Breaking:** polyline points tagged `"latlon"` were read as `[lon, lat]` before; write `"lonlat"` or reorder. `map_markers` take `latlon=` or `lonlat=`; borehole `x` / `y` accept both tags. Positions far outside the survey's UTM zone (usually lat / lon exchanged; not every exchange can be noticed) raise `ValueError`; for a polyline the median point is tested. Needs `util.py` and `femtic.py` of the same date. Tested on synthetic data only. AI-generated code -- review before production use. |
+| 2026-11-30 | Claude Sonnet 5.5 (Anthropic) | `plot_model_slices`: new `panel_align` (`None` default, `"center"`, `"left"`, `"right"`, `"point"`) and `align_point`: horizontal alignment of the panels stacked in one grid column (new `check_panel_align`, private `_resolve_align_point`, `_align_panels`). Default figures unchanged. Tested on a synthetic mesh only (Agg). AI-generated code -- review before production use. |

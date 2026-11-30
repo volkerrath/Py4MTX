@@ -954,6 +954,14 @@ Provenance:
                         polyline its median point). Needs util.py and
                         femtic.py of the same date. AI-generated code --
                         review before production use.
+    2026-11-30  Claude Sonnet 5.5 (Anthropic)
+                        plot_model_slices(): new keywords panel_align
+                        (None default, "center", "left", "right", "point")
+                        and align_point (position for "point", e.g. an
+                        epicentre) -- horizontal alignment of the panels that
+                        are stacked in one grid column. The default (None)
+                        draws as before. AI-generated code -- review before
+                        production use.
     """
 
 from __future__ import annotations
@@ -5546,6 +5554,259 @@ def add_colorbar(fig, mappable, ax, *, location=None, shrink=None,
     return cb
 
 
+# =============================================================================
+# Horizontal alignment of stacked slice panels (added 2026-11-30)
+# =============================================================================
+_PANEL_ALIGN = ("center", "left", "right", "point")
+
+
+def check_panel_align(align, *, name: str = "panel_align"):
+    """Normalise a panel-alignment setting.
+
+    ``None`` or ``""`` -> ``None`` (layout left as it is); ``"center"`` or
+    ``"centre"`` -> ``"center"``; ``"left"``, ``"right"`` or ``"point"``
+    (any case, surrounding blanks ignored) -> that string. Anything else
+    raises ``ValueError``.
+
+    Added 2026-11-30, Claude Sonnet 5.5 (Anthropic).
+    """
+    if align is None:
+        return None
+    key = str(align).strip().lower()
+    if not key:
+        return None
+    if key == "centre":
+        return "center"
+    if key not in _PANEL_ALIGN:
+        raise ValueError(
+            f"{name} must be 'center', 'left', 'right' or 'point', "
+            f"got {align!r}.")
+    return key
+
+
+def _resolve_align_point(raw, *, latlon_to_model_fn, utm_zone, utm_northern,
+                         utm_origin_e, utm_origin_n):
+    """``align_point`` -> model-local ``[x, y, 0]`` in metres.
+
+    ``[x, y(, z)]`` or ``(pt, "model")`` model-local m, ``(pt, "utm")``
+    ``[E, N(, z)]`` UTM m, ``(pt, "latlon")`` ``[lat, lon(, z)]``,
+    ``(pt, "lonlat")`` ``[lon, lat(, z)]`` (degrees). A depth is accepted and
+    ignored: the alignment is horizontal.
+
+    Added 2026-11-30, Claude Sonnet 5.5 (Anthropic).
+    """
+    pt, crs = raw, "model"
+    if (isinstance(raw, (list, tuple)) and len(raw) == 2
+            and isinstance(raw[1], str)):
+        pt, crs = raw
+    crs = str(crs).strip().lower()
+    try:
+        arr = np.asarray(pt, dtype=float)
+    except (TypeError, ValueError):
+        arr = np.empty(0)
+    if arr.ndim != 1 or arr.size not in (2, 3) or not np.all(np.isfinite(arr)):
+        raise ValueError(
+            f"align_point {raw!r}: expected [x, y] or [x, y, z] (finite "
+            "numbers), optionally tagged (pt, 'model' | 'utm' | 'latlon' | "
+            "'lonlat').")
+    if crs == "model":
+        x, y = arr[0], arr[1]
+    elif crs == "utm":
+        x, y = arr[0] - float(utm_origin_e), arr[1] - float(utm_origin_n)
+    elif crs in ("latlon", "lonlat"):
+        if latlon_to_model_fn is None:
+            raise ValueError(
+                f"align_point is tagged {crs!r} but latlon_to_model_fn was "
+                "not given.")
+        import util as _utl
+        try:
+            lat, lon = _utl.geo_to_latlon(arr[:2], crs, utm_zone)
+        except ValueError as exc:
+            raise ValueError(f"align_point: {exc}") from None
+        x, y = latlon_to_model_fn(lat, lon, utm_zone, utm_northern,
+                                  utm_origin_e, utm_origin_n)
+    else:
+        raise ValueError(
+            f"align_point: unknown CRS tag {crs!r}; choose 'model', 'utm', "
+            "'latlon' or 'lonlat'.")
+    return np.array([float(x), float(y), 0.0])
+
+
+def _align_panels(fig, panels, mode, rect, trailing=()):
+    """Align the panels of each grid column: centre, left, right or point.
+
+    To be called after ``fig.tight_layout``. Panels keep their size (hence
+    their km scale) and their height; only their horizontal position
+    changes. A panel's own colour bar follows it, at the same distance from
+    the frame for all panels of a column. The figure is made wider if the
+    moved panels (with their titles, tick labels and colour bars) would not
+    fit; the outer margins keep their width in inches.
+
+    Parameters
+    ----------
+    fig : matplotlib Figure
+    panels : list of dict
+        One per visible slice panel: ``ax``, ``col`` (grid column),
+        ``cbar`` (the panel's colour-bar axes or ``None``; it moves with the
+        panel), ``title``, and for ``mode="point"`` ``x`` = horizontal data
+        coordinate of the alignment point in that panel.
+    mode : ``"center"``, ``"left"``, ``"right"`` or ``"point"``
+        ``"center"`` puts all frames of a column on the vertical centre line
+        of its widest panel.
+    rect : [x0, y0, x1, y1]
+        Layout rectangle given to ``tight_layout`` (figure fractions).
+    trailing : sequence of Axes
+        Axes to the right of the panel grid (borehole columns); they are
+        only shifted if the panels need their space.
+
+    Returns
+    -------
+    list
+        ``rect`` in fractions of the (possibly wider) figure.
+
+    Raises
+    ------
+    ValueError
+        ``mode="point"`` and the point lies more than one panel width
+        outside a panel that is stacked with others (a panel alone in its
+        column is left where it is).
+
+    Added 2026-11-30, Claude Sonnet 5.5 (Anthropic).
+    """
+    cols = [p["col"] for p in panels]
+    if len(cols) == len(set(cols)):         # no two panels stacked: nothing
+        return list(rect)                   # to align, layout stays as it is
+
+    renderer = fig.canvas.get_renderer()
+    fw, _fh = fig.get_size_inches()
+    dpi = float(fig.dpi)
+
+    def measure(ax):
+        """Active box and x extent incl. decorations, both in inches."""
+        loc = ax.get_axes_locator()
+        ax.apply_aspect(loc(ax, renderer) if loc is not None else None)
+        box = ax.get_position(original=False).frozen()
+        x0, w = box.x0 * fw, box.width * fw
+        tb = ax.get_tightbbox(renderer)
+        lo = x0 if tb is None else min(x0, tb.x0 / dpi)
+        hi = x0 + w if tb is None else max(x0 + w, tb.x1 / dpi)
+        return dict(ax=ax, box=box, x0=x0, w=w, lo=lo, hi=hi)
+
+    columns: dict = {}
+    for p in panels:
+        c = measure(p["cbar"]) if p.get("cbar") is not None else None
+        columns.setdefault(p["col"], []).append(
+            dict(p, main=measure(p["ax"]), bar=c))
+
+    every = [q for col in columns.values() for q in col]
+    extra = [measure(ax) for ax in trailing]
+    boxes = ([q["main"] for q in every] + extra
+             + [q["bar"] for q in every if q["bar"] is not None])
+    old_lo = min(b["lo"] for b in boxes)
+    old_hi = max(b["hi"] for b in boxes)
+
+    # room each panel needs left and right of its frame
+    for members in columns.values():
+        gaps = [q["bar"]["x0"] - q["main"]["x0"] - q["main"]["w"]
+                for q in members if q["bar"] is not None]
+        for q in members:
+            m, c = q["main"], q["bar"]
+            q["pad_l"] = m["x0"] - m["lo"]
+            q["pad_r"] = m["hi"] - m["x0"] - m["w"]
+            if c is not None:
+                q["bar_gap"] = max(min(gaps), 0.0)
+                q["pad_r"] = max(q["pad_r"],
+                                 q["bar_gap"] + c["hi"] - c["x0"])
+
+    # -- new left edge of every panel (inches, before any widening) -----------
+    for members in columns.values():
+        if mode == "left":
+            x_ref = min(q["main"]["x0"] for q in members)
+            for q in members:
+                q["new_x0"] = x_ref
+        elif mode == "right":
+            x_ref = max(q["main"]["x0"] + q["main"]["w"] for q in members)
+            for q in members:
+                q["new_x0"] = x_ref - q["main"]["w"]
+        elif mode == "center":
+            wide = max(members, key=lambda q: q["main"]["w"])["main"]
+            x_ref = wide["x0"] + 0.5 * wide["w"]
+            for q in members:
+                q["new_x0"] = x_ref - 0.5 * q["main"]["w"]
+        else:                                   # "point"
+            if len(members) == 1:               # nothing to align with
+                members[0]["new_x0"] = members[0]["main"]["x0"]
+                continue
+            for q in members:
+                xl, xr = q["ax"].get_xlim()     # reversed on inverted axes
+                frac = (q["x"] - xl) / (xr - xl)
+                if not -1.0 <= frac <= 2.0:
+                    raise ValueError(
+                        f"align_point lies far outside panel "
+                        f"{q['title']!r}: its horizontal position there is "
+                        f"{q['x']:g}, the panel shows {xl:g} ... {xr:g}. "
+                        "Check the point and its CRS tag.")
+                if not 0.0 <= frac <= 1.0:
+                    print(f"  plot: align_point is outside the horizontal "
+                          f"range of panel {q['title']!r} (aligned anyway).")
+                q["off"] = frac * q["main"]["w"]
+            # centre the whole stack in the column
+            centre = float(np.mean([q["main"]["x0"] + 0.5 * q["main"]["w"]
+                                    for q in members]))
+            lo = min(-q["off"] for q in members)
+            hi = max(q["main"]["w"] - q["off"] for q in members)
+            x_ref = centre - 0.5 * (lo + hi)
+            for q in members:
+                q["new_x0"] = x_ref - q["off"]
+
+    # -- make room: push columns right where they would cross the left margin
+    # or run into their left neighbour ---------------------------------------
+    gap = 0.05
+    shift, edge = 0.0, old_lo
+    for key in sorted(columns):
+        members = columns[key]
+        lo = min(q["new_x0"] - q["pad_l"] for q in members)
+        hi = max(q["new_x0"] + q["main"]["w"] + q["pad_r"] for q in members)
+        shift = max(shift, edge - lo)
+        for q in members:
+            q["new_x0"] += shift
+        edge = hi + shift + gap
+    right = edge - gap
+    if extra:
+        t_shift = max(0.0, right + gap - min(e["lo"] for e in extra))
+        for e in extra:
+            e["new_x0"] = e["x0"] + t_shift
+        right = max(right, max(e["hi"] + t_shift for e in extra))
+    new_fw = max(fw, right + (fw - old_hi))
+
+    still = lambda a, b: abs(a - b) < 1e-3          # inches
+    if (still(new_fw, fw)
+            and all(still(q["new_x0"], q["main"]["x0"]) for q in every)
+            and all(still(q["new_x0"] + q["main"]["w"] + q["bar_gap"],
+                          q["bar"]["x0"])
+                    for q in every if q["bar"] is not None)
+            and all(still(e["new_x0"], e["x0"]) for e in extra)):
+        return list(rect)                   # nothing moves: layout untouched
+
+    # -- apply ----------------------------------------------------------------
+    def place(m, x0_in):
+        box = m["box"]
+        m["ax"].set_position([x0_in / new_fw, box.y0, m["w"] / new_fw,
+                              box.height])
+        m["ax"].set_in_layout(True)
+
+    if new_fw > fw:
+        fig.set_size_inches(new_fw, _fh)
+    for q in every:
+        place(q["main"], q["new_x0"])
+        if q["bar"] is not None:
+            place(q["bar"], q["new_x0"] + q["main"]["w"] + q["bar_gap"])
+    for e in extra:
+        place(e, e["new_x0"])
+    return [rect[0] * fw / new_fw, rect[1],
+            1.0 - (1.0 - rect[2]) * fw / new_fw, rect[3]]
+
+
 def plot_model_slices(
     model_file: Union[str, Path],
     mesh_file: Union[str, Path],
@@ -5616,6 +5877,8 @@ def plot_model_slices(
     reference_label: Optional[str] = "reference model",
     reference_ocean_value: Optional[float] = None,
     reference_air_log10_thresh: Optional[float] = None,
+    panel_align: Optional[str] = None,
+    align_point=None,
     show: bool = False,
     out: bool = True,
 ):
@@ -6015,6 +6278,27 @@ def plot_model_slices(
     cbar_thickness
         Joint colour bar only: its thickness [inch].  ``None`` ->
         ``1.5 * label_fontsize / 72`` (at least 0.15).
+    panel_align
+        Horizontal alignment of the panels stacked in one grid column (see
+        ``ncols``). ``None`` (default): layout as before -- every panel in the
+        middle of its cell, but with one colour bar per panel flush against
+        its bar. ``"center"``: the frame centres in one line (differs from
+        ``None`` only with one colour bar per panel). ``"left"`` /
+        ``"right"``: the panel frames start / end at the same place.
+        ``"point"``: ``align_point``
+        comes to the same horizontal figure position in every panel (on a
+        section: where the point projects onto the section's horizontal axis;
+        on a map: its easting). Panels keep their size and km scale; a
+        panel's own colour bar moves with it; the figure gets wider if
+        needed. Panels side by side in a row are not moved against each
+        other.
+    align_point
+        Used with ``panel_align="point"`` only: ``[x, y]`` model-local m, or
+        tagged ``(pt, "model")``, ``(pt, "utm")`` (E, N in UTM m),
+        ``(pt, "latlon")`` (``[lat, lon]``), ``(pt, "lonlat")``
+        (``[lon, lat]``); a third value (depth) is ignored. A point outside a
+        panel's range is aligned all the same (message), more than one panel
+        width outside raises ``ValueError``.
     show
         If True, also display the figure interactively via
         ``plt.show()`` -- in addition to saving, when ``plot_file`` is
@@ -6051,6 +6335,11 @@ def plot_model_slices(
         raise ValueError(
             f"plot_model_slices: cbar_shrink must be in (0, 1], "
             f"got {cbar_shrink!r}.")
+    _align = check_panel_align(panel_align,
+                               name="plot_model_slices: panel_align")
+    if _align == "point" and align_point is None:
+        raise ValueError(
+            "plot_model_slices: panel_align='point' needs align_point.")
 
     # Curtain/plane panels plot depth internally as -depth (z positive-
     # down; see polys_d in the "ns"/"ew" branches below), so that shallow
@@ -6414,6 +6703,13 @@ def plot_model_slices(
             return
         _dz = 1e-3 if depth_km else 1.0
         ax.set_aspect((h_sc / _dz) * _ve, adjustable="box")
+
+    _align_pt = None
+    if _align == "point":
+        _align_pt = _resolve_align_point(
+            align_point, latlon_to_model_fn=latlon_to_model_fn,
+            utm_zone=utm_zone, utm_northern=utm_northern,
+            utm_origin_e=utm_origin_e, utm_origin_n=utm_origin_n)
 
     # -- load model ------------------------------------------------------------
     if out:
@@ -6902,6 +7198,7 @@ def plot_model_slices(
 
     _site_xys = site_xys or []
     _joint_mappable = None       # set by the first panel that drew data
+    _al_panels = []              # panels to align (see panel_align)
 
     # -- render each panel -----------------------------------------------------
     for _pi, (ax, spec) in enumerate(zip(axes, slices)):
@@ -7267,6 +7564,17 @@ def plot_model_slices(
             print(f"  plot: unknown slice kind {kind!r} -- skipped.")
             continue
 
+        _al = dict(ax=ax, col=_pi % _ncols, cbar=None, x=None, title="")
+        if _align_pt is not None:
+            # horizontal data coordinate of the alignment point in this panel
+            if kind == "map":
+                _al["x"] = (_align_pt[0] + dE)*sc
+            else:
+                _u_h, _v_h, _to_h = _sec[2], _sec[3], _sec[4]
+                _al["x"] = float(_to_h(float(_align_pt @ _u_h),
+                                       float(_align_pt @ _v_h))[0])
+        _al_panels.append(_al)
+
         if mappable is not None:
             _joint_mappable = mappable
             if _cb_loc is None:
@@ -7277,6 +7585,7 @@ def plot_model_slices(
                     norm=mappable.norm, cmap=mappable.cmap)
                 cb = fig.colorbar(_cb_mappable, ax=ax,
                                   fraction=0.046, pad=0.04)
+                _al["cbar"] = cb.ax
                 cb.set_label(cbar_label if cbar_label is not None
                              else "log10(rho / Ohm*m)", fontsize=label_fontsize)
                 cb.ax.tick_params(labelsize=tick_fontsize)
@@ -7291,6 +7600,7 @@ def plot_model_slices(
                 _art.set_clip_on(not (_vx0 <= _mx <= _vx1
                                       and _vy0 <= _my <= _vy1))
 
+        _al["title"] = title
         if panel_titles:
             ax.set_title(title, fontsize=label_fontsize + 1)
         ax.tick_params(labelsize=tick_fontsize)
@@ -7434,6 +7744,12 @@ def plot_model_slices(
         else:
             _rect[1] += _strip
     fig.tight_layout(rect=tuple(_rect))
+
+    if _align is not None:
+        _rect = _align_panels(fig, _al_panels, _align, _rect,
+                              trailing=_bh_axes)
+        if _joint:
+            _fw, _fh = fig.get_size_inches()      # may have become wider
 
     if _joint:
         # The bar spans the grid of all visible panels (borehole columns
