@@ -419,6 +419,31 @@ Modified: 2026-11-29 by Claude Sonnet 5.5 (Anthropic) -- The geographic CRS
     docstrings. latlon_to_model(lat, lon, ...) is unchanged. Needs util.py
     and femtic_viz.py of the same date. Tested on synthetic files only.
     AI-generated; review before production use.
+Modified: 2026-12-02 by Claude Sonnet 5.5 (Anthropic) -- new borehole draw
+    key "isolines" in the MOD_BH "what" list: the density of the ensemble
+    (the histogram of the "heatmap") drawn as isolines instead of, or on top
+    of, the colour image. It uses the same histogram, so "heat_bins" and the
+    bin edges of the heat-map colour scale file apply to it as well, and
+    the .npz holds the same heat_<name> / heat_edges_<name> arrays.
+    Changed: BOREHOLE_DENSITY_KEYS (new), borehole_expand_what(),
+    borehole_second_source(), borehole_npz_entry() (new keyword
+    density_keys; the header "keys" list names the density items that were
+    drawn), sample_boreholes() (the histogram is computed for either key,
+    a failed histogram drops both), heat_scale_init() docstring. Without
+    "isolines" in "what" nothing changes. Needs femtic_viz.py of the same
+    date. Tested on synthetic data only. AI-generated; review before
+    production use.
+Modified: 2026-12-02 (b) by Claude Sonnet 5.5 (Anthropic) -- the log(pdf)
+    density plot. heat_scale_check() / heat_scale_defaults() accept the
+    colour-scale norm "pdf" (fraction per unit log10 rho; a display option,
+    the .npz still holds the fractions). sample_boreholes(): optional
+    log-spaced levels below z_top with the entry keys "per_decade" (int
+    levels per decade) and "z_first" (km, default 0.0001) instead of the
+    fixed dz; the profile dicts carry depth_top (m) for the logarithmic
+    depth axis of femtic_viz (depth_scale = "log"). Entries without
+    "per_decade" sample as before. Needs femtic_viz.py of the same date.
+    Tested on synthetic data only. AI-generated; review before production
+    use.
 """
 from __future__ import annotations
 
@@ -10597,14 +10622,18 @@ BOREHOLE_SIGMA_Q = {
     "sigma2_hi": 97.7250,
 }
 
+#: Draw keys that show the density of the ensemble (the per-depth histogram,
+#: borehole_heatmap()): the colour image and its isolines. Either one makes
+#: sample_boreholes() compute the histogram.
+BOREHOLE_DENSITY_KEYS = ("heatmap", "isolines")
+
 
 def borehole_expand_what(what, value_keys, percentiles):
     """Expand a MOD_BH "what" list to an ordered list of draw keys.
 
     "percentiles" -> one key per level of ``percentiles``; "avg", "med", single
-    percentile keys, "ensemble", "heatmap", "ref" and "best" pass through.
-    Unknown names are
-    reported and dropped.
+    percentile keys, "ensemble", "heatmap", "isolines", "ref" and "best" pass
+    through. Unknown names are reported and dropped.
     """
     pct_keys = [
         "p" + f"{_p:g}".replace(".", "_")
@@ -10617,13 +10646,15 @@ def borehole_expand_what(what, value_keys, percentiles):
             new = pct_keys
         elif w in ("sigma1", "sigma2"):
             new = [w + "_lo", w + "_hi"]
-        elif w in ("ensemble", "best", "ref", "heatmap") or w in value_keys:
+        elif (w in ("ensemble", "best", "ref") or w in BOREHOLE_DENSITY_KEYS
+              or w in value_keys):
             new = [w]
         else:
             print(
                 f"  MOD_BH: '{w}' is not available (use 'avg', 'med', "
                 f"'percentiles', a percentile key {pct_keys}, 'sigma1', "
-                f"'sigma2', 'ensemble', 'heatmap', 'best' or 'ref') - skipped."
+                f"'sigma2', 'ensemble', 'heatmap', 'isolines', 'best' or "
+                f"'ref') - skipped."
             )
             new = []
         keys += [k for k in new if k not in keys]
@@ -10771,7 +10802,7 @@ def borehole_second_source(
     """
     lines = {}
     for k in order:
-        if k in ("ensemble", "heatmap"):
+        if k == "ensemble" or k in BOREHOLE_DENSITY_KEYS:
             continue
         if k == "ref":
             lines[k] = lines_main[k]
@@ -10780,7 +10811,8 @@ def borehole_second_source(
             borehole_stat_vec(k, mat, best_i, percentiles), reg, fixed, fpos
         )
     heat = None
-    if "heatmap" in order and edges is not None and all_rho is not None:
+    if (any(k in BOREHOLE_DENSITY_KEYS for k in order)
+            and edges is not None and all_rho is not None):
         heat = borehole_heatmap(all_rho, edges)
     return dict(
         lines=lines,
@@ -10790,10 +10822,13 @@ def borehole_second_source(
     )
 
 
-def borehole_npz_entry(npz, hdr, hdr0, safe, depth, lines, ens, heat, heat_edges):
+def borehole_npz_entry(npz, hdr, hdr0, safe, depth, lines, ens, heat, heat_edges,
+                       density_keys=("heatmap",)):
     """Add one borehole's arrays to the .npz dict ``npz`` and its header entry
     to ``hdr`` (same layout as the main ensemble's; ``hdr0`` holds the common
-    header fields)."""
+    header fields). ``density_keys`` : the density draw keys of the borehole
+    ("heatmap" and / or "isolines"; BOREHOLE_DENSITY_KEYS) listed under
+    ``keys`` of the header entry when ``heat`` is not None."""
     npz[f"depth_{safe}"] = depth
     for k, v in lines.items():
         npz[f"{k}_{safe}"] = v
@@ -10807,7 +10842,7 @@ def borehole_npz_entry(npz, hdr, hdr0, safe, depth, lines, ens, heat, heat_edges
             hdr0,
             keys=list(lines)
             + (["ensemble"] if ens is not None else [])
-            + (["heatmap"] if heat is not None else []),
+            + (list(density_keys) if heat is not None else []),
             heat_bins=None if heat is None else int(heat.shape[1]),
         )
     )
@@ -10818,7 +10853,7 @@ def heat_scale_defaults(scale="linear", norm="fraction", vmin=None, vmax=None,
     """Colour-scale settings of the borehole heat maps as a dict.
 
     scale : "linear" | "sqrt" | "log"      (MOD_BH_HEAT_SCALE)
-    norm  : "fraction" | "row_max"         (MOD_BH_HEAT_NORM)
+    norm  : "fraction" | "row_max" | "pdf" (MOD_BH_HEAT_NORM)
     vmin, vmax : explicit colour limits or None = automatic
     cmap  : colour map name
     edges is always None here (= bins from the entries' own settings); a scale
@@ -10833,9 +10868,10 @@ def heat_scale_defaults(scale="linear", norm="fraction", vmin=None, vmax=None,
 def heat_scale_check(cs, where):
     """Validate colour-scale values (e.g. read from a scale file); ``where``
     names their origin in the message. Raises ValueError."""
-    if cs["norm"] not in ("fraction", "row_max"):
+    if cs["norm"] not in ("fraction", "row_max", "pdf"):
         raise ValueError(
-            f"{where}: norm={cs['norm']!r} -- must be 'fraction' or 'row_max'."
+            f"{where}: norm={cs['norm']!r} -- must be 'fraction', 'row_max' "
+            f"or 'pdf'."
         )
     if cs["scale"] not in ("linear", "sqrt", "log"):
         raise ValueError(
@@ -10927,10 +10963,11 @@ def heat_scale_init(defaults, scale_file, io_mode, wants_heatmap, *, out=True):
     defaults : heat_scale_defaults() of the configuration
     scale_file : path of the JSON scale file or None
     io_mode : "auto" | "read" | "write"   (MOD_BH_HEAT_SCALE_IO)
-    wants_heatmap : True if any borehole entry draws a heat map
+    wants_heatmap : True if any borehole entry draws the density, as a heat
+        map ("heatmap") or as isolines ("isolines")
 
     Returns ``(cs, io)``: ``cs`` = defaults, laid over by the scale file if it
-    is read; ``io`` = "read" | "write" | None (no file, or no heat map).
+    is read; ``io`` = "read" | "write" | None (no file, or no density).
     Called before the profiles are built, because the file's bin edges decide
     how they are binned.  Raises FileNotFoundError / ValueError for a file
     that is required (io_mode "read") but missing or unusable.
@@ -11055,8 +11092,14 @@ def sample_boreholes(
         "latlon" / "lonlat": x = longitude, y = latitude),
         z_top (km or "surface"), z_bot (km), dz (km), what (list of "avg",
         "med", "percentiles", a percentile key, "sigma1", "sigma2",
-        "ensemble", "heatmap", "best", "ref"), alpha, xlim, heat_bins, style,
-        ref.
+        "ensemble", "heatmap", "isolines", "best", "ref"), alpha, xlim,
+        heat_bins, style, ref; "iso_levels" / "iso_smooth" (per-entry
+        settings of "isolines") are read by femtic_viz.plot_boreholes().
+        "per_decade" (int) and "z_first" (km, default 0.0001): log-spaced
+        levels below z_top instead of the fixed ``dz`` (z_first .. z_bot,
+        for the logarithmic depth axis, femtic_viz depth_scale = "log").
+        "heatmap" and "isolines" show the same density (the per-depth
+        histogram of the members); either one makes it be computed.
     mesh : BoreholeMesh
     struct : dict
         Region structure of the template block file
@@ -11178,7 +11221,30 @@ def sample_boreholes(
             print(f"  borehole '{nm}': need z_bot > z_top and dz > 0 - skipped.")
             continue
 
-        depth = np.arange(zt, zb + 0.5 * dz, dz)
+        per_dec = spec.get("per_decade")
+        if per_dec is None:
+            depth = np.arange(zt, zb + 0.5 * dz, dz)
+        else:
+            # log-spaced levels below the top (for a logarithmic depth axis):
+            # per_decade levels per decade from z_first (km, default 1e-4 =
+            # 0.1 m) below z_top to z_bot; dz is then only the scan step of
+            # z_top = "surface"
+            try:
+                n_dec = int(per_dec)
+                z_first = km_to_m(spec.get("z_first", 1.0e-4),
+                                  name=f"borehole '{nm}' z_first")
+            except (TypeError, ValueError) as exc:
+                if isinstance(exc, KmUnitError):
+                    raise
+                print(f"  borehole '{nm}': per_decade must be an int >= 1 "
+                      f"({exc}) - skipped.")
+                continue
+            if n_dec < 1 or not z_first > 0.0 or zb - zt <= z_first:
+                print(f"  borehole '{nm}': per_decade needs an int >= 1 and "
+                      f"0 < z_first < z_bot - z_top - skipped.")
+                continue
+            n_lvl = int(np.ceil(np.log10((zb - zt) / z_first) * n_dec)) + 1
+            depth = zt + np.geomspace(z_first, zb - zt, max(n_lvl, 2))
         elem = mesh.locate(x_m, y_m, depth)
         reg = np.where(elem >= 0, er[np.maximum(elem, 0)], -1)
         n_hit = int(np.sum(reg > 0))
@@ -11201,7 +11267,7 @@ def sample_boreholes(
             order.append("ref")
         lines = {}
         for k in order:
-            if k in ("ensemble", "heatmap"):
+            if k == "ensemble" or k in BOREHOLE_DENSITY_KEYS:
                 continue
             if k == "ref":
                 lines[k] = np.where(
@@ -11216,8 +11282,9 @@ def sample_boreholes(
                 vec = stat_map[k][0]
             lines[k] = borehole_values(vec, reg, fixed, fpos)
         # all members along the borehole: needed for the "ensemble" lines and
-        # for the "heatmap" histogram
-        need_all = "ensemble" in order or "heatmap" in order
+        # for the histogram of the density items ("heatmap", "isolines")
+        want_dens = any(k in BOREHOLE_DENSITY_KEYS for k in order)
+        need_all = "ensemble" in order or want_dens
         ens_all = borehole_values(ens, reg, fixed, fpos) if need_all else None
         pert_all = (
             borehole_values(pert_mat, reg, fixed, fpos)
@@ -11226,7 +11293,7 @@ def sample_boreholes(
         )
         ens_lines = ens_all if "ensemble" in order else None
         heat = heat_edges = None
-        if "heatmap" in order:
+        if want_dens:
             try:
                 # one set of bins for both ensembles (bin width changes the
                 # fractions, so equal colours need equal bins)
@@ -11240,16 +11307,17 @@ def sample_boreholes(
                     glob_xlim=xlim,
                 )
                 if heat_edges is None:
-                    print(f"  borehole '{nm}': heat map - nothing to bin.")
+                    print(f"  borehole '{nm}': density - nothing to bin.")
             except ValueError as exc:
-                print(f"  {exc} - heat map skipped.")
+                print(f"  {exc} - density (heat map / isolines) skipped.")
             if heat_edges is None:
-                order = [k for k in order if k != "heatmap"]
+                order = [k for k in order if k not in BOREHOLE_DENSITY_KEYS]
             else:
                 heat = borehole_heatmap(ens_all, heat_edges)
+                _dk = [k for k in order if k in BOREHOLE_DENSITY_KEYS]
                 print(
-                    f"  {nm}: heat map, {heat.shape[1]} bins, "
-                    f"{cs['norm']} colour scale"
+                    f"  {nm}: density ({' + '.join(_dk)}), "
+                    f"{heat.shape[1]} bins, {cs['norm']} colour scale"
                 )
         pert_prof = None
         if pert_mat is not None:
@@ -11265,6 +11333,7 @@ def sample_boreholes(
                 ),
                 spec=spec,
                 depth=depth,
+                depth_top=float(zt),
                 order=order,
                 lines=lines,
                 ens=ens_lines,
@@ -11300,7 +11369,8 @@ def sample_boreholes(
                 hdr0,
                 keys=list(lines)
                 + (["ensemble"] if ens_lines is not None else [])
-                + (["heatmap"] if heat is not None else []),
+                + ([k for k in order if k in BOREHOLE_DENSITY_KEYS]
+                   if heat is not None else []),
                 heat_bins=None if heat is None else int(heat.shape[1]),
             )
         )
@@ -11308,6 +11378,7 @@ def sample_boreholes(
             borehole_npz_entry(
                 npz_p, hdr_p, hdr0, safe, depth, pert_prof["lines"],
                 pert_prof["ens"], pert_prof["heat"], pert_prof["heat_edges"],
+                density_keys=[k for k in order if k in BOREHOLE_DENSITY_KEYS],
             )
 
     return dict(

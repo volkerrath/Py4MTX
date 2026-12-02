@@ -560,6 +560,28 @@ the same seed gives the same constants). With `out=True` the drawn min / mean / 
 printed. The range is the user's choice: it sets how far from the data the inversions
 start.
 
+### Shift and scale of the starting model (`iter0_shift`, `iter0_scale`)
+
+Keyword-only, defaults `0.0` / `1.0` (no change). They act on the starting-model
+file only, never on the reference model.
+
+| Function | Starting model, log10(Ohm.m) | `base` / `ref` |
+|---|---|---|
+| `generate_rto_model_ensemble`, `method="add"` | `base + shift + scale * x` | template iter0 model (`perturb_iter0`) or template reference model (`start_from_perturbed`) |
+| `generate_rto_model_ensemble`, `method="replace"` | `shift + scale * x` | - |
+| `generate_gst_model_ensemble` | `clip(ref + shift + scale * (m_krig - ref))` | `ref_mod_file` |
+
+RTO: rejected with `iter0_const_range` and without `perturb_iter0` /
+`start_from_perturbed`; no additional random numbers are drawn; the printed prior
+diagnostics refer to the unscaled draws. GST: needs `output_target`
+`"resistivity_block"` or `"both"`; the clip limits are `log_rho_min` /
+`log_rho_max`. Both report starting values outside the region bounds of the block
+file with a `RuntimeWarning`.
+
+Member files that are symlinks are replaced by real copies before
+`generate_gst_model_ensemble` writes them (before 2026-12-01 a linked
+`referencemodel.dat` was written through to the template).
+
 ### Diagnostics printed with `out=True`
 
 ```
@@ -625,6 +647,7 @@ offset has not been checked against FEMTIC itself.
 | `start_from_perturbed` | `False` (shared starting model) or `True` (each member starts at its own draw) | `generate_rto_model_ensemble` |
 | `perturb_iter0` | `False`; `True`: starting model gets its own, independent draw (use with `remove_mean=True`) | `generate_rto_model_ensemble` |
 | `iter0_const_range` | `None`; `(lo, hi)` log10 Ohm.m: homogeneous starting model, constant drawn uniformly per member | `generate_rto_model_ensemble` |
+| `iter0_shift` / `iter0_scale` | `0` / `1` (no change); offset (log10) and factor for the perturbed starting model | `generate_rto_model_ensemble`, `generate_gst_model_ensemble` |
 | `n_sets` | `1`; `2` for two independent sets from one factorisation | `sample_rto_prior` |
 | `precond` | `"jacobi"` (ILU is not an SPD preconditioner) | `make_precision_solver` |
 | `maxiter` | default `max(5000, 2n)` | `sample_rto_prior` |
@@ -738,7 +761,16 @@ If CG does not converge (`RuntimeWarning` from `sample_rto_prior` or
 
 ## Version / provenance
 
-Updated: 2026-11-16 (`perturb_iter0`, `sample_rto_prior(n_sets)`, `put_files` re-link fix); 2026-10-23 (`pp_cache` / `pp_pos_offset` for `generate_gst_model_ensemble`); 2026-10-21 (RTO prior perturbation corrected: `sample_rto_prior`, required `alpha`); 2026-10-17 (streaming skewness/kurtosis); 2026-10-16 (streaming mean/variance, histogram quantiles); 2026-04-27 (GST); 2026-04-11 (consolidation); 2026-04-02 (cleanup)
+Updated: 2026-12-01 (`iter0_shift` / `iter0_scale`; GST symlink write-through fix); 2026-11-16 (`perturb_iter0`, `sample_rto_prior(n_sets)`, `put_files` re-link fix); 2026-10-23 (`pp_cache` / `pp_pos_offset` for `generate_gst_model_ensemble`); 2026-10-21 (RTO prior perturbation corrected: `sample_rto_prior`, required `alpha`); 2026-10-17 (streaming skewness/kurtosis); 2026-10-16 (streaming mean/variance, histogram quantiles); 2026-04-27 (GST); 2026-04-11 (consolidation); 2026-04-02 (cleanup)
+
+### Changelog (2026-12-01) -- shift and scale of the starting model
+Claude Sonnet 5.5 (Anthropic). AI-generated; review before production use.
+- `generate_rto_model_ensemble`, `generate_gst_model_ensemble`: new keyword-only
+  `iter0_shift` (default 0) and `iter0_scale` (default 1), see the section above.
+- Bug fix `generate_gst_model_ensemble`: symlinked member files are no longer
+  written through to the shared template (new helper `_materialize_link`).
+- Tested on a small synthetic mesh with a stand-in for gstools; not run on a real
+  FEMTIC mesh.
 
 ### Changelog (2026-11-16, second change) -- homogeneous random starting model
 Claude Sonnet 5.5 (Anthropic). AI-generated; review before production use.

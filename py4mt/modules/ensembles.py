@@ -372,6 +372,29 @@ Provenance
             start_from_perturbed; lo <= hi (lo == hi gives the same constant
             for all members); method does not apply (the constant is an
             absolute log10 value).
+2026-12-01  Claude Sonnet 5.5 (Anthropic)
+            Shift and scale of the perturbed starting model: new keyword-only
+            arguments iter0_shift (log10 Ohm.m, default 0) and iter0_scale
+            (>= 0, default 1) of generate_rto_model_ensemble and
+            generate_gst_model_ensemble.  Only the starting-model file is
+            changed, never the reference model.  RTO:
+            log10(rho0) = base + shift + scale * x (method="add"; base =
+            template model, x = prior draw) or shift + scale * x ("replace");
+            used with perturb_iter0 (its own draw) or start_from_perturbed
+            (the reference draw).  GST: log10(rho0) = ref + shift +
+            scale * (m_krig - ref), ref = template reference model, clipped
+            again to [log_rho_min, log_rho_max].  Defaults leave the output
+            unchanged.  New helpers _check_shift_scale, _free_region_bounds,
+            _shift_scale_stats, _report_shift_scale (warns if starting values
+            leave the region bounds of the block file).
+            Bug fix, generate_gst_model_ensemble: a member file that is a
+            symlink (referencemodel.dat in LINK_LIST with output_target
+            "both" / "referencemodel") was written THROUGH the link, i.e. the
+            shared template was overwritten and all members ended up with the
+            last member's model.  The link is now replaced by a real copy
+            before writing (new helper _materialize_link).
+            Tested on a small synthetic mesh with a stand-in for gstools; not
+            run on a real FEMTIC mesh.
 
 AI-generated; please review before production use.
 """
@@ -1142,6 +1165,100 @@ def put_files(
         os.symlink(src_lnk, dst)
 
 
+def _materialize_link(path: str) -> None:
+    """Replace the symlink ``path`` by a real copy of its target.
+
+    Call this before writing a member file: writing onto a symlink would
+    modify the shared template.  Anything that is not a symlink is left alone.
+    A broken link raises FileNotFoundError and is not removed.
+
+    Author: Claude (Anthropic), 2026-12-01.  AI-generated; review before use.
+    """
+    if not os.path.islink(path):
+        return
+    target = os.path.realpath(path)
+    if not os.path.isfile(target):
+        raise FileNotFoundError(f"_materialize_link: broken link {path} -> {target}")
+    os.remove(path)
+    shutil.copy2(target, path)
+
+
+def _check_shift_scale(shift, scale, caller: str) -> Tuple[float, float, bool]:
+    """Validate a starting-model shift / scale pair.
+
+    Returns ``(shift, scale, active)``; ``active`` is False for the neutral
+    values (0, 1).
+
+    Author: Claude (Anthropic), 2026-12-01.  AI-generated; review before use.
+    """
+    try:
+        s = float(shift)
+        c = float(scale)
+    except (TypeError, ValueError):
+        raise ValueError(
+            f"{caller}: iter0_shift and iter0_scale must be numbers; got "
+            f"{shift!r}, {scale!r}.") from None
+    if not (np.isfinite(s) and np.isfinite(c) and c >= 0.0):
+        raise ValueError(
+            f"{caller}: iter0_shift must be finite and iter0_scale finite and "
+            f">= 0; got shift={s!r}, scale={c!r}.")
+    return s, c, (s != 0.0 or c != 1.0)
+
+
+def _free_region_bounds(block_file: str) -> Tuple[np.ndarray, np.ndarray]:
+    """Resistivity bounds (lower, upper) [Ohm.m] of the free regions.
+
+    Free regions as in ``fem.insert_model``: not region 0 (air), flag != 1.
+
+    Author: Claude (Anthropic), 2026-12-01.  AI-generated; review before use.
+    """
+    blk = fem.read_resistivity_block(block_file)
+    free = np.asarray(blk["region_flag"]) != 1
+    free[0] = False
+    return blk["region_rho_lower"][free], blk["region_rho_upper"][free]
+
+
+def _shift_scale_stats(
+    model_log10: np.ndarray,
+    bounds: Tuple[np.ndarray, np.ndarray],
+) -> Tuple[float, float, int]:
+    """(min, max, number of free regions outside the bounds) of one model.
+
+    Author: Claude (Anthropic), 2026-12-01.  AI-generated; review before use.
+    """
+    m = np.asarray(model_log10, dtype=float)
+    lo, hi = bounds
+    rho = np.power(10.0, m)
+    n_out = int(np.count_nonzero((rho < lo) | (rho > hi))) if lo.size == m.size else 0
+    return float(m.min()), float(m.max()), n_out
+
+
+def _report_shift_scale(
+    stats: Sequence[Tuple[float, float, int]],
+    *,
+    shift: float,
+    scale: float,
+    out: bool = True,
+) -> None:
+    """Print the range of the shifted / scaled starting models; warn on bounds.
+
+    Author: Claude (Anthropic), 2026-12-01.  AI-generated; review before use.
+    """
+    if not stats:
+        return
+    if out:
+        print(f"iter0 shift/scale (shift={shift:g}, scale={scale:g}): starting models of "
+              f"{len(stats)} member(s), log10(rho) min {min(s[0] for s in stats):.3f}, "
+              f"max {max(s[1] for s in stats):.3f}.")
+    bad = [s[2] for s in stats if s[2] > 0]
+    if bad:
+        warnings.warn(
+            f"iter0 shift/scale: {len(bad)} of {len(stats)} starting model(s) have free "
+            f"regions outside the [lower, upper] bounds of the block file (up to {max(bad)} "
+            "regions per member). Check shift / scale before running FEMTIC.",
+            RuntimeWarning, stacklevel=3)
+
+
 def generate_rto_model_ensemble(
     alg: str = 'rto',
     dir_base: str = "./ens_",
@@ -1162,6 +1279,9 @@ def generate_rto_model_ensemble(
     out: bool = True,
     perturb_iter0: bool = False,
     iter0_const_range: Optional[Sequence[float]] = None,
+    *,
+    iter0_shift: float = 0.0,
+    iter0_scale: float = 1.0,
     **legacy,
 ) -> list[str]:
     """
@@ -1280,6 +1400,25 @@ def generate_rto_model_ensemble(
         ``<iter0_file>_orig.dat``; call ``generate_directories`` first).
         Mutually exclusive with ``perturb_iter0`` and ``start_from_perturbed``;
         ``iter0_file`` must differ from ``refmod``.  Default None (off).
+    iter0_shift : float, optional (keyword-only)
+        Constant added to the perturbed STARTING model, in log10(Ohm.m)
+        (+1 = ten times more resistive in every free region).  Default 0.
+    iter0_scale : float, optional (keyword-only)
+        Factor (>= 0) on the perturbation of the STARTING model.  Default 1.
+        With ``method="add"`` the starting model is
+        ``log10(rho0) = base + iter0_shift + iter0_scale * x``, where ``base``
+        is the template model and ``x`` the prior draw (after ``remove_mean``);
+        with ``method="replace"`` it is ``iter0_shift + iter0_scale * x``.
+        ``x`` is the independent second draw with ``perturb_iter0`` (base: the
+        template iter0 model) or the reference-model draw with
+        ``start_from_perturbed`` (base: the template reference model).  The
+        reference model ``refmod`` is never shifted or scaled, no extra random
+        numbers are drawn, and the printed prior diagnostics refer to the
+        unscaled draws.  Values outside the region bounds of the block file are
+        written as they are and reported by a RuntimeWarning.  Non-default
+        values need ``perturb_iter0`` or ``start_from_perturbed`` and
+        ``iter0_file`` different from ``refmod``; they are rejected with
+        ``iter0_const_range`` (choose the range instead).
     **legacy
         Removed arguments of the earlier randomized-SVD implementation
         (``n_eig``, ``n_oversampling``, ``n_power_iter``, ``sigma2_residual``,
@@ -1335,6 +1474,21 @@ def generate_rto_model_ensemble(
         raise ValueError(
             "generate_rto_model_ensemble: perturb_iter0 / iter0_const_range need iter0_file "
             f"different from refmod (both are {refmod!r}).")
+    iter0_shift, iter0_scale, use_ss = _check_shift_scale(
+        iter0_shift, iter0_scale, "generate_rto_model_ensemble")
+    if use_ss:
+        if const_iter0:
+            raise ValueError(
+                "generate_rto_model_ensemble: iter0_shift / iter0_scale do not apply to the "
+                "homogeneous starting model (iter0_const_range); change the range instead.")
+        if not (perturb_iter0 or start_from_perturbed):
+            raise ValueError(
+                "generate_rto_model_ensemble: iter0_shift / iter0_scale act on the perturbed "
+                "starting model; set perturb_iter0 or start_from_perturbed.")
+        if os.path.basename(str(iter0_file)) == os.path.basename(str(refmod)):
+            raise ValueError(
+                "generate_rto_model_ensemble: iter0_shift / iter0_scale need iter0_file "
+                f"different from refmod (both are {refmod!r}).")
 
     if legacy:
         warnings.warn(
@@ -1426,6 +1580,8 @@ def generate_rto_model_ensemble(
 
     mod_list: list[str] = []
     mod0_list: list[str] = []
+    ss_bounds = None                 # region bounds, read once (same template for all)
+    ss_stats: list[tuple[float, float, int]] = []
     for k, iens in enumerate(fromto_arr):
         sample = samples[k]
         file = f"{dir_base}{iens}/{refmod}"
@@ -1473,10 +1629,15 @@ def generate_rto_model_ensemble(
                         f"region vector of {iter0_orig} has {start_log10.size} entries; R rows/"
                         "columns must correspond to the free regions in region-index order."
                     )
+                # shift / scale act on the draw; (0, 1) changes nothing
                 if method.lower() == "add":
-                    model0_log10 = start_log10 + sample0
+                    model0_log10 = start_log10 + (iter0_shift + iter0_scale * sample0)
                 else:  # "replace"
-                    model0_log10 = sample0
+                    model0_log10 = iter0_shift + iter0_scale * sample0
+                if use_ss:
+                    if ss_bounds is None:
+                        ss_bounds = _free_region_bounds(iter0_orig)
+                    ss_stats.append(_shift_scale_stats(model0_log10, ss_bounds))
 
         fem.insert_model(
             template=orig_file,
@@ -1503,9 +1664,25 @@ def generate_rto_model_ensemble(
                 # onto it would write through the link and modify the template.
                 if os.path.islink(iter0) or os.path.exists(iter0):
                     os.remove(iter0)
-                shutil.copy2(file, iter0)
+                if use_ss:
+                    # same draw as the reference model, shifted / scaled
+                    base = ref_log10 if method.lower() == "add" else 0.0
+                    model0_log10 = base + (iter0_shift + iter0_scale * sample)
+                    fem.insert_model(
+                        template=orig_file,
+                        model=model0_log10,
+                        model_file=iter0,
+                        model_name=f"sample{iens}_iter0")
+                    if ss_bounds is None:
+                        ss_bounds = _free_region_bounds(orig_file)
+                    ss_stats.append(_shift_scale_stats(model0_log10, ss_bounds))
+                else:
+                    shutil.copy2(file, iter0)
 
         mod_list.append(file)
+
+    if use_ss:
+        _report_shift_scale(ss_stats, shift=iter0_shift, scale=iter0_scale, out=out)
 
     if out:
         print("\nlist of perturbed model files:")
@@ -1657,6 +1834,10 @@ def generate_gst_model_ensemble(
     save_pilot_points: bool = False,
     pilot_points_file: Optional[str] = None,
     seed: Optional[int] = None,
+    # --- shift / scale of the starting model ---
+    *,
+    iter0_shift: float = 0.0,
+    iter0_scale: float = 1.0,
 ) -> list[str]:
     """Generate a geostatistical initial-model ensemble via pilot-point Kriging.
 
@@ -1856,6 +2037,21 @@ def generate_gst_model_ensemble(
         Filename for the initial model (default ``resistivity_block_iter0.dat``).
     reference_file : str
         Filename for the prior / reference model (default ``referencemodel.dat``).
+        A member file that is a symlink (to the shared template) is replaced by
+        a real copy before it is written.
+    iter0_shift : float, optional (keyword-only)
+        Constant added to the STARTING model ``resistivity_file``, in
+        log10(Ohm.m).  Default 0.
+    iter0_scale : float, optional (keyword-only)
+        Factor (>= 0) on the departure of the Kriged field from the template
+        reference model ``ref_mod_file``.  Default 1.  The starting model is
+        ``log10(rho0) = ref + iter0_shift + iter0_scale * (m_krig - ref)``,
+        clipped again to [log_rho_min, log_rho_max] (the number of clipped
+        values is printed).  This definition is the same for both
+        ``pp_value_mode`` settings.  ``reference_file`` receives the unchanged
+        Kriged field ``m_krig``, so with ``output_target="both"`` the two files
+        differ if shift / scale are not (0, 1).  Non-default values need
+        ``output_target`` "resistivity_block" or "both" (ValueError otherwise).
     rng : numpy.random.Generator, optional
         Shared random generator.  If None, uses ``np.random.default_rng()``.
         Pass a generator seeded by the caller (e.g.
@@ -1915,6 +2111,19 @@ def generate_gst_model_ensemble(
     Author: Volker Rath (DIAS)
     Created with the help of Claude Sonnet 4.6 (Anthropic), 2026-04-27.
     """
+    iter0_shift, iter0_scale, use_ss = _check_shift_scale(
+        iter0_shift, iter0_scale, "generate_gst_model_ensemble")
+    if use_ss:
+        if output_target not in ("resistivity_block", "both"):
+            raise ValueError(
+                "generate_gst_model_ensemble: iter0_shift / iter0_scale act on the starting "
+                "model; output_target must be 'resistivity_block' or 'both', got "
+                f"{output_target!r}.")
+        if os.path.basename(resistivity_file) == os.path.basename(reference_file):
+            raise ValueError(
+                "generate_gst_model_ensemble: iter0_shift / iter0_scale need resistivity_file "
+                f"different from reference_file (both are {reference_file!r}).")
+
     try:
         import gstools as gs
     except ImportError:
@@ -2199,6 +2408,12 @@ def generate_gst_model_ensemble(
 
     mod_list: list[str] = []
 
+    # Starting-model shift / scale bookkeeping (only used if active).
+    ss_bounds = (rblock["region_rho_lower"][free_idx],
+                 rblock["region_rho_upper"][free_idx])
+    ss_stats: list[tuple[float, float, int]] = []
+    ss_nclip: list[int] = []
+
     # Accumulators for the optional pilot-point archive (save_pilot_points).
     # Lists of (n_pp_total,) arrays, one entry appended per member; stacked
     # into (n_members, n_pp_total) after the loop. n_pp_total is constant
@@ -2268,9 +2483,19 @@ def generate_gst_model_ensemble(
 
         if output_target in ("resistivity_block", "both"):
             out_path = member_dir + resistivity_file
+            if use_ss:
+                start_field = ref_log_rho_free + (
+                    iter0_shift + iter0_scale * (krig_field - ref_log_rho_free))
+                ss_nclip.append(int(np.count_nonzero(
+                    (start_field < log_rho_min) | (start_field > log_rho_max))))
+                start_field = np.clip(start_field, log_rho_min, log_rho_max)
+                ss_stats.append(_shift_scale_stats(start_field, ss_bounds))
+            else:
+                start_field = krig_field
+            _materialize_link(out_path)      # never write through to the template
             fem.insert_model(
                 template=template_path,
-                model=krig_field,
+                model=start_field,
                 model_file=out_path,
                 model_name=f"gst_sample{iens}",
             )
@@ -2278,6 +2503,7 @@ def generate_gst_model_ensemble(
 
         if output_target in ("referencemodel", "both"):
             out_path = member_dir + reference_file
+            _materialize_link(out_path)      # never write through to the template
             fem.insert_model(
                 template=template_path,
                 model=krig_field,
@@ -2290,6 +2516,13 @@ def generate_gst_model_ensemble(
         if out and ((iens - fromto_arr[0] + 1) % 10 == 0
                     or iens == fromto_arr[-1]):
             print(f"  member {iens + 1:>4d}/{fromto_arr[-1] + 1} done.")
+
+    if use_ss:
+        _report_shift_scale(ss_stats, shift=iter0_shift, scale=iter0_scale, out=out)
+        if out and ss_nclip:
+            print(f"iter0 shift/scale: clipped to [{log_rho_min:g}, {log_rho_max:g}]: "
+                  f"up to {max(ss_nclip)} of {n_cells} free regions per member "
+                  f"({sum(ss_nclip) / (n_cells * len(ss_nclip)):.1%} on average).")
 
     if out:
         print("\nlist of written model files:")

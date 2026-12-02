@@ -353,11 +353,11 @@ print(titstrng + "\n\n")
 # #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
 # ENSEMBLE_PREFIX = "ann_rto_hom_large"
 
-ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_hom/"
-ENSEMBLE_NAME = "ann_rto_hom"
-#: Prefix used for .npz output keys and default file/figure names.
-#: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
-ENSEMBLE_PREFIX = "ann_rto_hom"
+# ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_hom/"
+# ENSEMBLE_NAME = "ann_rto_hom"
+# #: Prefix used for .npz output keys and default file/figure names.
+# #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
+# ENSEMBLE_PREFIX = "ann_rto_hom"
 
 # ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_dual/"
 # ENSEMBLE_NAME = "ann_rto_dual"
@@ -365,6 +365,11 @@ ENSEMBLE_PREFIX = "ann_rto_hom"
 # #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
 # ENSEMBLE_PREFIX = "ann_rto_dual"
 
+ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/sabancaya2026/saba_rto/"
+ENSEMBLE_NAME = "sab_rto_"
+#: Prefix used for .npz output keys and default file/figure names.
+#: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
+ENSEMBLE_PREFIX = "sab_rto"
 
 #: Where femtic_ens_post.py wrote its results, and where the figures and the
 #: panels' block files go (MOD_STATS_DIR below).
@@ -520,7 +525,7 @@ MOD_STATS_WHAT = (
 #: statistic both peak at 0 and a threshold of MOD_ALPHA_SOURCE is
 #: "within N decades of that statistic's own maximum" for either kind; the
 #: native ranges are in the results file (res["sens_ranges"]).
-MOD_SENS_KIND = "volume_normalised"
+MOD_SENS_KIND = "both"
 
 #: Extension-less base path for the "best" panel; _plot_slice() appends
 #: ".<fmt>" per MOD_PLOT_FORMAT entry. None = MOD_STATS_DIR/<prefix>_best.
@@ -629,14 +634,14 @@ MOD_MAP_MARKERS = [
     # star on every map; on a section through it (or within max_dist) at 2 km
     # depth with a bar from 1 to 3 km. The Vuache fault plane (panel=True
     # below) passes ~0.2 km from it at 2 km depth, so it shows on that panel.
-    dict(latlon=[45.9383, 6.0883], marker="*", color="black",
-         markerfacecolor="yellow", markeredgecolor="black", ms=24, mew=1.0,
-         zorder=14, depth=2.0, depth_err=1.0, name="Epagny 1996 (2 +- 1 km)"),
+    # dict(latlon=[45.9383, 6.0883], marker="*", color="black",
+         # markerfacecolor="yellow", markeredgecolor="black", ms=24, mew=1.0,
+         # zorder=14, depth=2.0, depth_err=1.0, name="Epagny 1996 (2 +- 1 km)"),
     # # Model centre (model-local x = y = 0): a black cross on the maps and, at
     # depth 0, on the sections that pass within max_dist of it. Without this
     # entry the centre is the default yellow star on the maps only.
-    # dict(is_model_centre=True, marker="+", color="black", ms=16, mew=2.2,
-    #      kinds="all", depth=0.0, name="model centre"),
+    dict(is_model_centre=True, marker="+", color="black", ms=16, mew=2.2,
+         kinds="all", depth=0.0, name="model centre"),
 ]
 #: Mark the model origin on every "map" panel whenever MOD_DISPLAY_COORDS
 #: is "utm"/"latlon" (no effect for "model"). Override style, panels and
@@ -663,14 +668,14 @@ MOD_SHOW_MODEL_CENTRE = True
 # ]
 MOD_SLICES = [
     # dict(kind="map", z0=-0.25),  # km
-    dict(kind="map", z0=0.0),  # km
+    dict(kind="map", z0=-2.0),  # km
     # dict(kind="map", z0=0.5),  # km
-    dict(kind="map", z0=1.0),  # km
-    dict(kind="map", z0=2.0),  # km
-    # dict(kind="map", z0=2.5),  # km
-    dict(kind="map", z0=3.0),  # km
-    dict(kind="map", z0=4.0),  # km
+    dict(kind="map", z0=0.0),  # km
     dict(kind="map", z0=5.0),  # km
+    # dict(kind="map", z0=2.5),  # km
+    dict(kind="map", z0=10.0),  # km
+    dict(kind="map", z0=20.0),  # km
+    dict(kind="map", z0=50.0),  # km
     # dict(kind="plane", point=[0.0, 0.0], strike=45.0, dip=90.0),
     # dict(kind="ns", x0=0.0),  # km
     # dict(kind="ew", y0=0.0),  # km
@@ -742,15 +747,15 @@ MOD_SLICES = [
     # dict(kind="ew", y0=(45.9383, "latlon")),   # E-W through the epicentre
     # dict(kind="ns", x0=0.0),                   # N-S through the model centre
     # dict(kind="ew", y0=0.0),                   # E-W through the model centre
-    dict(kind="profile",
-     p1=([45.962166, 6.030869], "latlon"),   # [lat, lon]
-     p2=([45.910655, 6.115936], "latlon"),
-     dip=110.0, z_top=0.0, z_bot=20.0,
-     overlay=dict(color="magenta", linestyle=":", linewidth=10.0, alpha=0.9),
-     title="Vuache fault",
-     limit_km=0.0, alpha_outside=0.1,   # p1 ... p2 as given, then fading
-     fade_km=2.0,                        # ... to 25 % over 2 km (0 = abrupt)
-     panel=False)
+    # dict(kind="profile",
+    #  p1=([45.962166, 6.030869], "latlon"),   # [lat, lon]
+    #  p2=([45.910655, 6.115936], "latlon"),
+    #  dip=110.0, z_top=0.0, z_bot=20.0,
+    #  overlay=dict(color="magenta", linestyle=":", linewidth=10.0, alpha=0.9),
+    #  title="Vuache fault",
+    #  limit_km=0.0, alpha_outside=0.1,   # p1 ... p2 as given, then fading
+    #  fade_km=2.0,                        # ... to 25 % over 2 km (0 = abrupt)
+    #  panel=False)
 ]
 #: Epagny 1996 epicentre (45.9383, 6.0883) and the model centre: MOD_MAP_MARKERS.
 # --- Polylines (optional) -----------------------------------------------------
@@ -838,7 +843,7 @@ MOD_ZLIM = None  # [zmin, zmax] model-local km; None = auto
 #: exist in femtic_rto_prep.py and femtic_gst_prep.py, so the plot extent
 #: is identical between prep-time and post-time figures.
 MOD_ROI_AUTO = True
-MOD_ROI_PAD_XY = 2.0  # km of padding around the site bbox
+MOD_ROI_PAD_XY = 10.0  # km of padding around the site bbox
 MOD_ROI_ZLIM = [-1.0, 6.0]
 #: depth range (km, positive-down) for ns/ew/plane panels; None = leave MOD_ZLIM as-is
 #: Lower bound is negative (above the z=0 datum) to give ~1 km of headroom
@@ -951,7 +956,7 @@ MOD_STATS_STYLE["abs_diff_prior"] = dict(
 # MOD_ALPHA_FADE_WIDTH = 0.05
 # MOD_ALPHA_EXCLUDE = ("sens_", "simrc_", "diff_prior", "abs_diff_prior")
 
-MOD_ALPHA_SOURCE = "sens_median_vn > -5."
+MOD_ALPHA_SOURCE = "sens_median_vn > -7."
 #: "blank" -- failing cells are removed (hard cut).
 #: "fade"  -- failing cells fade linearly from opaque at the threshold to
 #:            fully transparent MOD_ALPHA_FADE_WIDTH beyond it (same units

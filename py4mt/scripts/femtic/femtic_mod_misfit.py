@@ -181,9 +181,9 @@ print(titstrng + "\n\n")
 # run dirs, results files, or globs (overridden by argv)
 
 RUN_PATHS: List[str] = [
-    # "/media/vrath/LargeBack/Ensembles/annecy2026/ensemble_gst_2/annecy_rnd_2_59/",
-    # "/media/vrath/LargeBack/Ensembles/annecy2026/ensemble_gst_2/annecy_rnd_2_60/",
-    r"/media/vrath/LargeBack/Ensembles/sabancaya2026/initial_nodist_restart/ini*/"]        
+    "/media/vrath/LargeBack/Ensembles/annecy2026/ann_rto_dual/",
+    "/media/vrath/LargeBack/Ensembles/annecy2026/ensemble_gst_2/annecy_rnd_2_60/",
+    "/media/vrath/LargeBack/Ensembles/sabancaya2026/initial_nodist_restart/ini*/"]        
 
 
 ITERATION: Union[str, int] = "best"      # "best" | "last" | integer

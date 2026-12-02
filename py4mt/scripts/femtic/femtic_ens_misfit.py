@@ -214,19 +214,24 @@ import femtic_misfit as fm  # noqa: E402
 # the current directory. -w / --work-dir DIR on the command line replaces it.
 # WORK_DIR: Optional[str] = r"/media/vrath/LargeBack/Ensembles/krafla2026/krafla_fine/krafla_ens_fine_paired/"
 # WORK_DIR: Optional[str] = r"/media/vrath/LargeBack/Ensembles/krafla2026/krafla_fine/krafla_ens_fine/"
-WORK_DIR: Optional[str] = r"/media/vrath/LargeBack/Ensembles/krafla2026/krafla_ens/"
-                                # the ensemble directory: the parent of the members
+# WORK_DIR: Optional[str] = r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_dual/"
+# WORK_DIR: Optional[str] = r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_hom/"
+# WORK_DIR: Optional[str] = r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_hom_large/"
+# WORK_DIR: Optional[str] = r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_orig-err/"
+# the ensemble directory: the parent of the members
+WORK_DIR: Optional[str] =  r"/media/vrath/LargeBack/Ensembles/sabancaya2026/saba_rto/"
 
 # --- what to run ---
 # All entries of RUN_PATHS together form ONE ensemble: the chosen iteration of
 # every run is one member (members must share the same data rows).
 RUN_PATHS: List[str] = [
-    r"kra*/"
+    r"sab_rto_*/"
     ]        # run dirs, results files, or globs, relative to WORK_DIR (overridden by argv)
 
 ITERATION: Union[str, int] = "best"      # "best" | "last" | integer
 ITER_PATTERN: str = "results_iter*.h5"   # searched in each run directory
-METHODS: Tuple[str, ...] = ("crossplot", "histogram", "qq", "curves", "nrms", )
+METHODS: Tuple[str, ...] = ("histogram", "curves", "nrms", "outliers")
+# METHODS: Tuple[str, ...] = ("crossplot", "histogram", "qq", "curves", "nrms", 
 #   "curves" and "outliers" are optional; "nrms" needs NRMS_RESULTS or NRMS_CSV
 #   (see below)
 
@@ -264,7 +269,7 @@ OUT_DIR: Optional[str] = (
                                    # or a path (relative to WORK_DIR), used as
                                    # given (as here: no OUT_PREFIX sub-directory;
                                    # set None to get it)
-OUT_PREFIX: Optional[str] = "KraflaMisfits"  # None -> derived from the ensemble
+OUT_PREFIX: Optional[str] = "SabancayaMisfits"  # None -> derived from the ensemble
                                    # (ensemble_M<M>); also the name of the
                                    
                                    # output directory while OUT_DIR is None
@@ -370,7 +375,7 @@ QQ_PANEL_SIZE: float = 7.62       # [cm] side of one panel
 # RUN_MODE / RUN_PATHS are not used by this method. Output: <OUT_DIR or the
 # directory of NRMS_RESULTS>/<OUT_PREFIX or the ensemble prefix>_nrms_hist.<ext>
 # (figure directory: PLOT_DIR; formats and DPI: PLOT_FORMATS, PLOT_DPI).
-NRMS_RESULTS: Optional[str] ="results/krafla_rto_ref_results.npz" # e.g. "results/<name>.npz"
+NRMS_RESULTS: Optional[str] ="results/sab_rto_results.npz" # e.g. "results/<name>.npz"
     # results .npz of femtic_ens_post.py (holds the nRMS table of ALL scanned
     # members, <P>_nrms_table); relative to WORK_DIR; None = use NRMS_CSV only
     # (with both None the method "nrms" is skipped, with a message)

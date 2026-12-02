@@ -104,6 +104,40 @@ AI-generated code -- review before production use.
               _N and (value, 'utm') borehole positions. Needs femtic.py of
               the same date. Tested on synthetic files only. AI-generated;
               review before production use.
+
+2026-12-02  Claude Sonnet 5.5 (Anthropic)
+              New "what" item "isolines": the density of the ensemble drawn
+              as contour lines -- an alternative to the colour image
+              ("heatmap") and to the member curves ("ensemble"), or on top of
+              the image. It uses the same per-depth histogram, so MOD_BH_HEAT_BINS,
+              "heat_bins", the colour scale (MOD_BH_HEAT_NORM / _SCALE / _VMIN /
+              _VMAX, the scale file) and the .npz arrays heat_<name> are shared.
+              New settings MOD_BH_ISO_LEVELS (number of levels or the levels;
+              entry key "iso_levels"), MOD_BH_ISO_CMAP (lines coloured by
+              level, with the colour bar, or None = black), MOD_BH_ISO_SMOOTH
+              (entry key "iso_smooth"), MOD_BH_ISO_LABELS, MOD_BH_ISO_LABEL_FMT;
+              line style: MOD_BH_STYLE["isolines"] (contour() keywords). Needs
+              femtic.py and femtic_viz.py of the same date. Without "isolines"
+              in "what" the results are unchanged. Tested on synthetic data
+              only. AI-generated; review before production use.
+
+2026-12-02b Claude Sonnet 5.5 (Anthropic)
+              The density plot as a log(pdf) colour image (after a figure of
+              the user): MOD_BH_HEAT_NORM = "pdf" (fraction per unit log10 rho,
+              independent of the bin width), MOD_BH_HEAT_FLOOR (empty bins in
+              the lowest colour, log scale), MOD_BH_HEAT_CBAR_LOG10 (colour bar
+              ticks -2.5 ... 0 and the label "log(pdf)"), MOD_BH_X_LOG10
+              (resistivity axis labelled 0, 1, 2 ... = log10 rho) and the
+              optional MOD_BH_DEPTH_SCALE = "log" (depth below the top on a log
+              axis; log-spaced profiles with the entry keys "per_decade" and
+              "z_first"). The default line styles are now black (median) and
+              red (sigma pairs), as in that figure: MOD_BH_STYLE "med",
+              "sigma1", "sigma2" CHANGED -- set the old values (crimson, navy
+              dashed, steelblue dotted) to get the earlier colours. Everything
+              else keeps its default, so figures with "avg" / "percentiles" /
+              "ensemble" / "heatmap" are unchanged. Needs femtic.py and
+              femtic_viz.py of the same date. Tested on synthetic data only.
+              AI-generated; review before production use.
 """
 
 from __future__ import annotations
@@ -372,6 +406,19 @@ ENS_PERTURBED_SUFFIX = "_perturbed"
 #:                              top of it), "med", "sigma1", ... Put it
 #:                              anywhere in "what" -- it is always drawn at
 #:                              the bottom.
+#:               "isolines"     the same density as isolines instead of the
+#:                              colour image: contour lines at the levels
+#:                              MOD_BH_ISO_LEVELS (entry key "iso_levels") in
+#:                              the units of the heat map (fraction of the
+#:                              members per bin). Same histogram, bins and
+#:                              colour scale as "heatmap" (MOD_BH_HEAT_*), so
+#:                              equal levels mean equal fractions. Lines are
+#:                              coloured by level with a colour bar
+#:                              (MOD_BH_ISO_CMAP) unless the same panel also
+#:                              has a "heatmap" (then black). An alternative
+#:                              to "heatmap" and to "ensemble"; it may also
+#:                              be combined with either. Drawn in the order
+#:                              of "what", above the image.
 #:               "ref"          the reference model (MOD_REF_FILE); added
 #:                              automatically (drawn last, on top) when
 #:                              MOD_REF_BH is True; list it here to choose its
@@ -382,10 +429,17 @@ ENS_PERTURBED_SUFFIX = "_perturbed"
 #:             True. Default True.
 #:   "alpha" : opacity of the "ensemble" lines, 0..1. Default MOD_BH_ALPHA.
 #:   "xlim"  : [rho_min, rho_max] in Ohm.m for this panel (default MOD_BH_XLIM).
-#:   "heat_bins" : bins of the "heatmap" for this entry: an int (number of
-#:             equal bins in log10(rho) across the panel's xlim) or an
-#:             increasing list of log10(rho) bin edges. Default
+#:   "heat_bins" : bins of the "heatmap" (and "isolines") for this entry: an
+#:             int (number of equal bins in log10(rho) across the panel's
+#:             xlim) or an increasing list of log10(rho) bin edges. Default
 #:             MOD_BH_HEAT_BINS.
+#:   "iso_levels", "iso_smooth" : the levels / smoothing of the "isolines" of
+#:             this entry. Default MOD_BH_ISO_LEVELS / MOD_BH_ISO_SMOOTH.
+#:   "per_decade", "z_first" : log-spaced sampling for a logarithmic depth axis
+#:             (MOD_BH_DEPTH_SCALE = "log"): per_decade = int levels per decade
+#:             of depth below "z_top", starting z_first km below it (default
+#:             0.0001 = 0.1 m) down to "z_bot". Replaces the fixed "dz" for
+#:             this entry (dz is then only the scan step of z_top="surface").
 #:   "style" : dict of per-entry style overrides, keyed like MOD_BH_STYLE.
 #: Air and out-of-mesh levels are left as gaps.
 MOD_BH = [
@@ -406,6 +460,9 @@ MOD_BH = [
     dict(sites="all", z_top="surface", z_bot=4.0, dz=0.05,   # one panel per site
              what=["heatmap", "med", "sigma1", "sigma2",],  # ensemble first = underneath
              alpha=0.4, xlim=[1., 10000.],),
+    # dict(sites="all", z_top="surface", z_bot=4.0, dz=0.05,   # density as isolines
+    #          what=["isolines", "med", "sigma1"], xlim=[1., 10000.],
+    #          iso_levels=[0.05, 0.1, 0.2, 0.4]),
     # dict(sites=["SITE01", "SITE07"], z_bot=5.0, what=["med", "best"]),
     # dict(name="SV-108",
     #      x=(6.053423 , "latlon"), y=(45.92574, "latlon"),
@@ -443,7 +500,8 @@ MOD_BH_PER_FIG = 10
 MOD_BH_SHARE_DEPTH = True
 #: Matplotlib legend location per panel; None = no legend.
 MOD_BH_LEGEND_LOC = "best"
-#: Heat map ("heatmap" in a MOD_BH entry's "what"): number of bins in
+#: Heat map ("heatmap" in a MOD_BH entry's "what", and the "isolines", which
+#: contour the same histogram): number of bins in
 #: log10(rho) across the panel's resistivity range (the entry's "xlim", else
 #: MOD_BH_XLIM, else 10**MOD_CLIM; if all are None, the range of the
 #: members' values at that borehole). May also be a list of log10(rho) bin
@@ -460,7 +518,13 @@ MOD_BH_HEAT_BINS = 40
 #:   "row_max"  : every depth level scaled to its own maximum (1 = most
 #:                populated bin) -- shows the shape of the distribution
 #:                even where it is broad (small fractions).
-#: The .npz always holds the fractions; "row_max" is a display option only.
+#:   "pdf"      : probability density per unit log10(rho): the fraction divided
+#:                by the bin width in log10(rho). Independent of the bin width
+#:                (comparable between "heat_bins" settings) and integrates to 1
+#:                over a depth level whose members are all inside the range; the
+#:                natural unit for "log(pdf)" plots (MOD_BH_HEAT_SCALE = "log").
+#: The .npz always holds the fractions; "row_max" and "pdf" are display options
+#: only.
 MOD_BH_HEAT_NORM = "fraction"
 #: Colormap of the heat map (any Matplotlib name; light = few members). A
 #: single-hue light-to-dark map ("Greys", "Blues", "Purples", ...) keeps the
@@ -499,6 +563,59 @@ MOD_BH_HEAT_CBAR_LOCATION = None
 MOD_BH_HEAT_CBAR_SHRINK = 0.6
 #: Thickness of the colour bar in cm; None = automatic (as before).
 MOD_BH_HEAT_CBAR_THICKNESS = None
+#: Log colour scale only (MOD_BH_HEAT_SCALE = "log"): empty bins (density 0)
+#: take the lowest colour of the scale instead of staying blank, so the
+#: whole panel is filled (air / outside the mesh stays blank). A linear scale
+#: colours empty bins anyway.
+MOD_BH_HEAT_FLOOR = False
+#: Log colour scale only: label the colour bar with log10 of the values (ticks
+#: -2.5, -2, ... 0 instead of 0.01, 0.1, 1; label "log(pdf)" with
+#: MOD_BH_HEAT_NORM = "pdf"). The colours do not change, only the labels.
+MOD_BH_HEAT_CBAR_LOG10 = False
+#: Resistivity axis labelled in log10 units: 0, 1, 2 ... for 1, 10, 100 Ohm.m,
+#: label "log10 resistivity (Ohm.m)" (the axis itself stays logarithmic, so
+#: MOD_BH_XLIM, "xlim" and the markers remain in Ohm.m).
+MOD_BH_X_LOG10 = False
+#: Depth axis: "linear" (default) = depth in the model datum as before; "log" =
+#: depth BELOW THE TOP of each profile on a logarithmic axis (the level at the
+#: top itself cannot be shown; marker depths become depths below the top). Use
+#: it with log-spaced profiles: the entry keys "per_decade" / "z_first".
+MOD_BH_DEPTH_SCALE = "linear"
+#: A log(pdf) density plot in viridis with red / black lines, e.g.:
+#:   MOD_BH_HEAT_NORM = "pdf";  MOD_BH_HEAT_SCALE = "log"
+#:   MOD_BH_HEAT_CMAP = "viridis";  MOD_BH_HEAT_FLOOR = True
+#:   MOD_BH_HEAT_CBAR_LOG10 = True;  MOD_BH_X_LOG10 = True
+#:   MOD_BH_HEAT_BINS = 60;  MOD_BH_NCOLS = 1;  what=["heatmap", "med", "sigma1"]
+#: (add MOD_BH_DEPTH_SCALE = "log" with "per_decade" = 10, MOD_DEPTH_KM = False
+#: for depth in metres on a log axis).
+
+# --- Isolines of the density ("isolines" in "what") --------------------------
+#: The isolines contour the heat map's histogram (MOD_BH_HEAT_BINS bins per
+#: depth level; values = MOD_BH_HEAT_NORM units, scale = MOD_BH_HEAT_SCALE /
+#: _VMIN / _VMAX), so the levels are read in the same units as the colour bar
+#: of the heat map. An entry's "iso_levels" / "iso_smooth" override these.
+#: Levels: None = 5 levels equally spaced on the colour scale (rounded to two
+#: significant figures; a log scale gives log-spaced levels); an int N = N such
+#: levels; a list = these levels, e.g. [0.05, 0.1, 0.2, 0.4] (fraction of the
+#: members per bin; with MOD_BH_HEAT_NORM = "row_max": fractions of the
+#: per-depth maximum, 0..1). A level above the largest density of a panel
+#: draws nothing there (a note says so).
+MOD_BH_ISO_LEVELS = None
+#: Colormap that colours the lines by level (the colour bar of the figure then
+#: shows the same scale; it is drawn if MOD_BH_HEAT_CBAR). None = black lines
+#: (give the levels away with MOD_BH_ISO_LABELS). In a panel that also draws a
+#: "heatmap" the lines are black unless MOD_BH_STYLE["isolines"] names a
+#: "cmap" or a "color".
+MOD_BH_ISO_CMAP = "viridis"
+#: Gaussian smoothing of the density before it is contoured, in cells: a
+#: number (both directions) or (depth, resistivity), e.g. (0, 1) = one bin
+#: along resistivity. 0 = none. The histogram of a small ensemble is rough;
+#: smoothing lowers the peaks, so levels then refer to the smoothed density.
+#: The heat map and the .npz always hold the raw histogram. Needs scipy.
+MOD_BH_ISO_SMOOTH = 0.0
+#: Write the level on the lines, and its format.
+MOD_BH_ISO_LABELS = False
+MOD_BH_ISO_LABEL_FMT = "%.2g"
 
 # --- Sharing the heat-map colour scale ---------------------------------------
 #: Colours of two heat maps are only comparable if the bin edges (bin width
@@ -541,22 +658,31 @@ MOD_BH_HEAT_SCALE_IO = "auto"
 #: colormap. Per-entry "style" dicts override these.
 MOD_BH_STYLE = {
     "avg": dict(color="black", lw=2.0, ls="-"),
-    "med": dict(color="crimson", lw=2.0, ls="-"),
+    "med": dict(color="black", lw=1.2, ls="-"),
     "best": dict(color="tab:orange", lw=1.6, ls="-"),
     "ensemble": dict(color="0.5", lw=0.7, ls="-"),
     "percentiles": dict(cmap="viridis", lw=1.2, ls="--"),
-    "sigma1": dict(color="navy", lw=1.6, ls="--"),
-    "sigma2": dict(color="steelblue", lw=1.2, ls=":"),
+    "sigma1": dict(color="red", lw=2.0, ls="-"),
+    "sigma2": dict(color="red", lw=1.2, ls="--"),
     "ref": dict(color="black", lw=2.2, ls="--"),
     # heat map: any pcolormesh keyword, and "cmap" to override
     # MOD_BH_HEAT_CMAP (the colour scale itself: MOD_BH_HEAT_SCALE / _VMIN /
     # _VMAX; the colour bar uses the cmap of the first panel with a heat map)
     "heatmap": dict(rasterized=True),
+    # isolines: any Axes.contour keyword (lw / ls / color are accepted for
+    # linewidths / linestyles / colors); "cmap" or "color" here replace
+    # MOD_BH_ISO_CMAP
+    "isolines": dict(lw=1.0),
 }
-if MOD_BH_HEAT_NORM not in ("fraction", "row_max"):
+if MOD_BH_HEAT_NORM not in ("fraction", "row_max", "pdf"):
     raise ValueError(
-        f"MOD_BH_HEAT_NORM must be 'fraction' or 'row_max', "
+        f"MOD_BH_HEAT_NORM must be 'fraction', 'row_max' or 'pdf', "
         f"got {MOD_BH_HEAT_NORM!r}."
+    )
+if MOD_BH_DEPTH_SCALE not in ("linear", "log"):
+    raise ValueError(
+        f"MOD_BH_DEPTH_SCALE must be 'linear' or 'log', "
+        f"got {MOD_BH_DEPTH_SCALE!r}."
     )
 if MOD_BH_HEAT_SCALE not in ("linear", "sqrt", "log"):
     raise ValueError(
@@ -568,6 +694,22 @@ if MOD_BH_HEAT_VMIN is not None and MOD_BH_HEAT_VMIN < 0:
 if MOD_BH_HEAT_SCALE == "log" and MOD_BH_HEAT_VMIN is not None:
     if MOD_BH_HEAT_VMIN <= 0:
         raise ValueError("MOD_BH_HEAT_SCALE='log' needs MOD_BH_HEAT_VMIN > 0.")
+if MOD_BH_ISO_LEVELS is not None:
+    try:  # a positive number of levels, or a list of positive levels
+        _iso_ok = (int(MOD_BH_ISO_LEVELS) >= 1 if np.ndim(MOD_BH_ISO_LEVELS) == 0
+                   else bool(np.all(np.asarray(MOD_BH_ISO_LEVELS, dtype=float) > 0)))
+    except (TypeError, ValueError):
+        _iso_ok = False
+    if not _iso_ok:
+        raise ValueError(
+            f"MOD_BH_ISO_LEVELS must be None, a number of levels >= 1 or a "
+            f"list of levels > 0, got {MOD_BH_ISO_LEVELS!r}."
+        )
+if np.any(np.asarray(MOD_BH_ISO_SMOOTH, dtype=float) < 0):
+    raise ValueError(
+        f"MOD_BH_ISO_SMOOTH must be >= 0 (number or (depth, rho)), "
+        f"got {MOD_BH_ISO_SMOOTH!r}."
+    )
 if MOD_BH_HEAT_FIGURE not in ("combined", "separate"):
     raise ValueError(
         f"MOD_BH_HEAT_FIGURE must be 'combined' or 'separate', "
@@ -706,7 +848,8 @@ try:
         ),
         MOD_BH_HEAT_SCALE_FILE,
         MOD_BH_HEAT_SCALE_IO,
-        any("heatmap" in (_t.get("what") or ()) for _t in MOD_BH),
+        any(_k in (_t.get("what") or ())
+            for _t in MOD_BH for _k in fem.BOREHOLE_DENSITY_KEYS),
         out=OUT,
     )
 except (FileNotFoundError, ValueError) as _exc:
@@ -830,6 +973,15 @@ _opts = fviz.BoreholeFigureOptions(
     heat_cbar_shrink=MOD_BH_HEAT_CBAR_SHRINK,
     heat_cbar_thickness=(MOD_BH_HEAT_CBAR_THICKNESS / 2.54
                          if MOD_BH_HEAT_CBAR_THICKNESS is not None else None),
+    iso_levels=MOD_BH_ISO_LEVELS,
+    iso_cmap=MOD_BH_ISO_CMAP,
+    iso_smooth=MOD_BH_ISO_SMOOTH,
+    iso_labels=bool(MOD_BH_ISO_LABELS),
+    iso_label_fmt=MOD_BH_ISO_LABEL_FMT,
+    heat_floor=bool(MOD_BH_HEAT_FLOOR),
+    heat_cbar_log10=bool(MOD_BH_HEAT_CBAR_LOG10),
+    x_log10=bool(MOD_BH_X_LOG10),
+    depth_scale=MOD_BH_DEPTH_SCALE,
     panel_titles=bool(MOD_PANEL_TITLES),
     depth_km=MOD_DEPTH_KM,
     tick_fontsize=MOD_TICK_FONTSIZE,

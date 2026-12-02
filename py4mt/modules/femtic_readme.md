@@ -581,7 +581,7 @@ drawing is `femtic_viz.plan_borehole_figures()` / `draw_borehole_figures()`.
 | `BoreholeMesh(...)` | Mesh arrays for the point search, read once. `column(x, y)`, `locate(x, y, depths, cand=None)` (barycentric point-in-tet search, once per borehole), `surface_m(...)`. |
 | `expand_site_templates(specs, site_dat, utm_e, *, out=True)` | Expand `MOD_BH` entries with `sites=` (all / named / `n_random` with `seed`) to one entry per site; the new positions are `(value, "utm")` in UTM km. |
 | `sample_boreholes(specs, *, mesh, struct, ens, stat_map, value_keys, best_i, percentiles, utm, cs, pert=None, ref_el=None, ...)` | Profiles of all statistics, members, best member, reference and heat maps along the boreholes (and of `pert` the same way). Returns `dict(profiles, npz, hdr, npz_pert, hdr_pert)`. |
-| `borehole_resolve_xy`, `borehole_pos_str`, `borehole_expand_what`, `borehole_values`, `borehole_global_xlim`, `borehole_edges`, `borehole_heatmap`, `borehole_stat_vec`, `borehole_second_source`, `borehole_npz_entry`, `BOREHOLE_SIGMA_Q` | Building blocks of `sample_boreholes()`. `borehole_resolve_xy` takes `(value, "utm")` in UTM km and returns metres. |
+| `borehole_resolve_xy`, `borehole_pos_str`, `borehole_expand_what`, `borehole_values`, `borehole_global_xlim`, `borehole_edges`, `borehole_heatmap`, `borehole_stat_vec`, `borehole_second_source`, `borehole_npz_entry`, `BOREHOLE_SIGMA_Q`, `BOREHOLE_DENSITY_KEYS` (`"heatmap"`, `"isolines"`) | Building blocks of `sample_boreholes()`. `borehole_resolve_xy` takes `(value, "utm")` in UTM km and returns metres. |
 | `heat_scale_defaults`, `heat_scale_check`, `heat_scale_read`, `heat_scale_write`, `heat_scale_init` | Heat-map colour-scale settings, and saving / reusing them as a JSON file across runs (same format as `femtic_ens_plot.py`). |
 
 ### Models of a single-model script
@@ -683,7 +683,32 @@ Optional for visualisation and export:
 
 ## Version / provenance
 
-Updated: 2026-11-26
+Updated: 2026-12-02
+
+### Changelog (2026-12-02, b) --- log(pdf) density plot of the boreholes
+- `heat_scale_check()` / `heat_scale_defaults()` accept the colour-scale norm
+  `"pdf"` (fraction per unit log10 rho; a display option, the `.npz` keeps the
+  fractions). `sample_boreholes()`: optional log-spaced levels below `z_top` with
+  the entry keys `per_decade` (int levels per decade) and `z_first` (km, default
+  0.0001) instead of the fixed `dz`; the profile dicts carry `depth_top` (m) for
+  the logarithmic depth axis (`femtic_viz` `depth_scale = "log"`). Entries
+  without `per_decade` sample as before. Needs `femtic_viz.py` of the same date.
+  Tested on synthetic data only. AI-generated; review before production use.
+
+### Changelog (2026-12-02) --- density isolines in the borehole figures
+- New borehole draw key `"isolines"` (`MOD_BH` `what` list of
+  `femtic_ens_plot_bh.py`): the ensemble density drawn as contour lines, an
+  alternative to the heat map (`"heatmap"`) and the member curves
+  (`"ensemble"`). Either density key makes `sample_boreholes()` compute the
+  per-depth histogram; the `.npz` arrays (`heat_<name>`, `heat_edges_<name>`) are
+  the same, and the header `keys` of the borehole list the density items drawn.
+- New `BOREHOLE_DENSITY_KEYS`. Changed: `borehole_expand_what()`,
+  `borehole_second_source()`, `borehole_npz_entry()` (new keyword
+  `density_keys`, default `("heatmap",)`), `sample_boreholes()` (a failed
+  histogram drops both density keys), docstring of `heat_scale_init()`.
+  Entries without `"isolines"` behave as before. Needs `femtic_viz.py` of the
+  same date. Tested on synthetic data only. AI-generated; review before
+  production use.
 
 ### Changelog (2026-11-26, b) --- script settings in km
 - All user settings of the scripts are km, UTM coordinates too; the library API

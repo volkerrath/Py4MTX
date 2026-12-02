@@ -1155,11 +1155,17 @@ print(titstrng + "\n\n")
 # #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
 # ENSEMBLE_PREFIX = "ann_rto_dual"
 
-ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_hom/"
-ENSEMBLE_NAME = "ann_rto_hom"
+# ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_hom/"
+# ENSEMBLE_NAME = "ann_rto_hom"
+# #: Prefix used for .npz output keys and default file/figure names.
+# #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
+# ENSEMBLE_PREFIX = "ann_rto_hom"
+
+ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/sabancaya2026/saba_rto/"
+ENSEMBLE_NAME = "sab_rto_"
 #: Prefix used for .npz output keys and default file/figure names.
 #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
-ENSEMBLE_PREFIX = "ann_rto_hom"
+ENSEMBLE_PREFIX = "sab_rto"
 
 #: Expected member numbers as (first, last), inclusive, e.g. (0, 255) for 256
 #: members named <ENSEMBLE_NAME>0 ... <ENSEMBLE_NAME>255. Only used by the

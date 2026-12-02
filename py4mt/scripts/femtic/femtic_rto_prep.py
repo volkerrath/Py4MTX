@@ -463,6 +463,20 @@ Provenance:
               "latlon" in MOD_SLICES / ENS_SLICES need "lonlat". Comments
               only here; needs femtic.py, femtic_viz.py, util.py of the same
               date. AI-generated; review before production use.
+
+2026-12-01  Claude Sonnet 5.5 (Anthropic)
+              Shift and scale of the perturbed starting model: new
+              MOD_ITER0_SHIFT (log10 Ohm.m, default 0.0) and MOD_ITER0_SCALE
+              (>= 0, default 1.0), passed to
+              ens.generate_rto_model_ensemble(iter0_shift=..., iter0_scale=...).
+              log10(rho0) = template + shift + scale * draw. Used with
+              MOD_PERTURB_ITER0 or MOD_START_FROM_PERTURBED; referencemodel.dat
+              is not changed. Non-default values with MOD_ITER0_HOMOGENEOUS, or
+              without a perturbed starting model, stop the script before any
+              directory is touched. Defaults leave the output unchanged. Needs
+              the ensembles.py of the same date. Library tested on synthetic
+              files; this script was not run end to end. AI-generated; review
+              before production use.
 """
 
 import os
@@ -673,6 +687,21 @@ if PERTURB_MOD:
     MOD_ITER0_HOMOGENEOUS = False
     MOD_ITER0_RANGE = [1.0, 3.0]
 
+    # Shift and scale of the PERTURBED starting model (MOD_ITER0_FILE only):
+    #       log10(rho0) = template + MOD_ITER0_SHIFT + MOD_ITER0_SCALE * x
+    #       (MOD_METHOD = "add"; "replace": without the template term).
+    # x is the independent draw with MOD_PERTURB_ITER0, or the draw of referencemodel.dat
+    # with MOD_START_FROM_PERTURBED. referencemodel.dat itself is never shifted or scaled.
+    # SHIFT [log10 Ohm.m]: constant offset (+1 = factor 10 in rho).
+    # SCALE [-], >= 0    : amplitude of the perturbation (0 = shifted template only,
+    #                      1 = as drawn). It also scales the global offset of the draw
+    #                      (see MOD_REMOVE_MEAN).
+    # Defaults (0.0, 1.0) change nothing. Other values need MOD_PERTURB_ITER0 or
+    # MOD_START_FROM_PERTURBED; not for MOD_ITER0_HOMOGENEOUS (change MOD_ITER0_RANGE).
+    # The QC / model plots show referencemodel.dat, so they do not show this change.
+    MOD_ITER0_SHIFT = 0.0
+    MOD_ITER0_SCALE = 1.0
+
     # True: subtract each draw's global mean. The constant mode of R^T R carries a variance
     # set by the arbitrary shift lam (per-cell std ~ 1/sqrt(n*alpha*lam)); |R x|^2 and
     # hence the member inversion do not see it (if FEMTIC's objective depends on the
@@ -723,6 +752,28 @@ if PERTURB_MOD:
                      "directories will not contain it." % MOD_ITER0_FILE)
         if not os.path.isfile(TEMPLATES + MOD_ITER0_FILE):
             sys.exit(" %s: %s does not exist." % (_opt, TEMPLATES + MOD_ITER0_FILE))
+    try:
+        MOD_ITER0_SHIFT = float(MOD_ITER0_SHIFT)
+        MOD_ITER0_SCALE = float(MOD_ITER0_SCALE)
+    except (TypeError, ValueError):
+        sys.exit(" MOD_ITER0_SHIFT and MOD_ITER0_SCALE must be numbers; got %r, %r."
+                 % (MOD_ITER0_SHIFT, MOD_ITER0_SCALE))
+    if not (np.isfinite(MOD_ITER0_SHIFT) and np.isfinite(MOD_ITER0_SCALE)
+            and MOD_ITER0_SCALE >= 0.0):
+        sys.exit(" MOD_ITER0_SHIFT must be finite, MOD_ITER0_SCALE finite and >= 0; got %r, %r."
+                 % (MOD_ITER0_SHIFT, MOD_ITER0_SCALE))
+    if MOD_ITER0_SHIFT != 0.0 or MOD_ITER0_SCALE != 1.0:
+        if MOD_ITER0_HOMOGENEOUS:
+            sys.exit(" MOD_ITER0_SHIFT / MOD_ITER0_SCALE do not apply to MOD_ITER0_HOMOGENEOUS: "
+                     "change MOD_ITER0_RANGE instead, or reset them to 0.0 / 1.0.")
+        if not (MOD_PERTURB_ITER0 or MOD_START_FROM_PERTURBED):
+            sys.exit(" MOD_ITER0_SHIFT / MOD_ITER0_SCALE act on the perturbed starting model: "
+                     "set MOD_PERTURB_ITER0 or MOD_START_FROM_PERTURBED, or reset them to "
+                     "0.0 / 1.0.")
+        if os.path.basename(MOD_ITER0_FILE) == MOD_REF_BASE:
+            sys.exit(" MOD_ITER0_FILE must differ from the reference model file (%s)." % MOD_REF_BASE)
+        print(f"Starting model: shift = {MOD_ITER0_SHIFT:g} (log10 Ohm.m), "
+              f"scale = {MOD_ITER0_SCALE:g}, applied to {MOD_ITER0_FILE} only.")
     if MOD_PERTURB_ITER0:
         print(f"MOD_PERTURB_ITER0: {MOD_ITER0_FILE} of every member gets its own RTO prior draw, "
               f"independent of the draw for {MOD_REF_BASE} (same alpha = {MOD_ALPHA:g}).")
@@ -748,6 +799,8 @@ else:
     MOD_ITER0_FILE = "resistivity_block_iter0.dat"
     MOD_ITER0_HOMOGENEOUS = False
     MOD_ITER0_RANGE = None
+    MOD_ITER0_SHIFT = 0.0
+    MOD_ITER0_SCALE = 1.0
 
 """
 Set up mode of data perturbations.
@@ -1210,6 +1263,8 @@ ens.sample_rto_prior (exact draws from N(0, (MOD_ALPHA R^T R)^-1), no rank trunc
 With MOD_PERTURB_ITER0 a second, independent set of draws perturbs the starting model
 resistivity_block_iter0.dat (same procedure); with MOD_ITER0_HOMOGENEOUS the starting
 model is instead replaced by a homogeneous constant, uniform in log10(rho) in MOD_ITER0_RANGE.
+MOD_ITER0_SHIFT / MOD_ITER0_SCALE shift and scale the perturbed starting model (not the
+reference model): log10(rho0) = template + shift + scale * draw.
 """
 if PERTURB_MOD:
     R = scs.load_npz(R_FILE + ".npz")
@@ -1232,6 +1287,8 @@ if PERTURB_MOD:
         perturb_iter0=MOD_PERTURB_ITER0,   # independent second draw for the iter0 file
         iter0_const_range=(MOD_ITER0_RANGE if MOD_ITER0_HOMOGENEOUS else None),  # homogeneous random iter0
         iter0_file=MOD_ITER0_FILE,
+        iter0_shift=MOD_ITER0_SHIFT,       # offset of the starting model, log10(Ohm.m)
+        iter0_scale=MOD_ITER0_SCALE,       # factor on its perturbation
         remove_mean=MOD_REMOVE_MEAN,
         rng=rng,
         out=True,

@@ -962,6 +962,44 @@ Provenance:
                         are stacked in one grid column. The default (None)
                         draws as before. AI-generated code -- review before
                         production use.
+    2026-12-02  Claude Sonnet 5.5 (Anthropic)
+                        plot_boreholes(): new draw key "isolines" -- isolines
+                        of the ensemble density as an alternative to (or on
+                        top of) the colour image of "heatmap" and the member
+                        curves of "ensemble". It contours the same per-depth
+                        histogram as the heat map, in the same units and on
+                        the same colour scale (the colour bar then belongs to
+                        the isolines when the figure has no heat map).
+                        BoreholeFigureOptions: new iso_levels, iso_cmap,
+                        iso_smooth, iso_labels, iso_label_fmt (per-entry
+                        "iso_levels" / "iso_smooth" win); MOD_BH_STYLE key
+                        "isolines" takes contour() keywords. New helpers
+                        DENSITY_KEYS, has_density, isoline_levels,
+                        smooth_density, isoline_style, draw_isolines.
+                        plan_borehole_figures(): panels with isolines count
+                        for the colour scale. Without "isolines" in "what"
+                        the figures are unchanged. Needs femtic.py of the
+                        same date. Tested on synthetic data only.
+                        AI-generated code -- review before production use.
+    2026-12-02b Claude Sonnet 5.5 (Anthropic)
+                        The log(pdf) density plot of the borehole figures.
+                        heat_display(frac, cs, edges=None): new colour-scale
+                        norm "pdf" (fraction / bin width in log10 rho; needs
+                        the edges). BoreholeFigureOptions: new heat_floor
+                        (empty bins in the lowest colour on a log scale),
+                        heat_cbar_log10 (colour bar ticks and label in log10
+                        of the values, "log(pdf)" for the norm "pdf"),
+                        x_log10 (resistivity axis labelled 0, 1, 2 ...),
+                        depth_scale ("linear" default | "log": depth below
+                        the top of the profile on a log axis). New
+                        rel_depth_view(); depth_edges(depth, log=False).
+                        Isolines are now coloured level by level (no log
+                        norm is passed to contour(), which masks z <= 0).
+                        Defaults draw as before (figures without the new
+                        options are byte-identical to the previous version,
+                        checked on five synthetic cases). Needs femtic.py of
+                        the same date. Tested on synthetic data only.
+                        AI-generated code -- review before production use.
     """
 
 from __future__ import annotations
@@ -9846,9 +9884,14 @@ def plot_nrms_histogram(
     plt.close(fig)
 
 
-def depth_edges(depth):
-    """Cell edges (n + 1) for the depth levels (cell centres), z-down."""
+def depth_edges(depth, log=False):
+    """Cell edges (n + 1) for the depth levels (cell centres), z-down.
+
+    ``log=True`` (a logarithmic depth axis, all depths > 0): the edges lie
+    half-way between the levels in log10(depth)."""
     d = np.asarray(depth, dtype=float)
+    if log:
+        return 10.0 ** depth_edges(np.log10(d))
     if d.size == 1:
         return np.array([d[0] - 0.5, d[0] + 0.5])
     mid = 0.5 * (d[1:] + d[:-1])
@@ -9857,9 +9900,44 @@ def depth_edges(depth):
     return np.concatenate(([first], mid, [last]))
 
 
-def heat_display(frac, cs):
-    """Heat map values as shown (``cs["norm"]``: "fraction" or "row_max") from
-    the fractions."""
+def rel_depth_view(pr):
+    """Profile view for a logarithmic depth axis: depth below the top of the
+    profile.
+
+    ``pr`` : profile dict (femtic.sample_boreholes()) or borehole_view().
+    The depth levels become ``depth - depth_top`` (m; ``depth_top`` = the
+    first level of the profile if the profile does not carry it); levels at
+    or above the top (depth 0 cannot be shown on a log axis) are dropped
+    from the depth, the lines, the member curves and the histogram. Returns
+    a new dict; ``pr`` is not changed.
+    """
+    top = pr.get("depth_top")
+    d = np.asarray(pr["depth"], dtype=float)
+    rel = d - (d[0] if top is None else float(top))
+    keep = rel > 0.0
+    q = dict(pr)
+    q["depth"] = rel[keep]
+    q["lines"] = {k: np.asarray(v)[keep] for k, v in pr["lines"].items()}
+    if pr.get("ens") is not None:
+        q["ens"] = np.asarray(pr["ens"])[:, keep]
+    if pr.get("heat") is not None:
+        q["heat"] = np.asarray(pr["heat"])[keep, :]
+    return q
+
+
+def heat_display(frac, cs, edges=None):
+    """Heat map values as shown (``cs["norm"]``: "fraction", "row_max" or
+    "pdf") from the fractions.
+
+    "pdf" = the fraction divided by the bin width in log10(rho) (``edges``,
+    the log10(Ohm.m) bin edges of the profile, are required): the probability
+    density per unit log10(rho), which does not depend on the bin width and
+    integrates to 1 over a depth level whose members are all inside the
+    range."""
+    if cs["norm"] == "pdf":
+        if edges is None:
+            raise ValueError("heat_display: norm 'pdf' needs the bin edges.")
+        return frac / np.diff(np.asarray(edges, dtype=float))[None, :]
     if cs["norm"] == "row_max":
         import warnings
 
@@ -9936,6 +10014,168 @@ def heat_norm(heats, cs):
     else:
         norm = colors.Normalize(vmin=vmin, vmax=vmax)
     return norm, extend
+
+
+#: Draw keys that show the ensemble density (the per-depth histogram of the
+#: members): the colour image "heatmap" and the contour lines "isolines".
+#: Repeated from femtic.BOREHOLE_DENSITY_KEYS because this module has to stay
+#: importable without femtic.
+DENSITY_KEYS = ("heatmap", "isolines")
+
+
+def has_density(view):
+    """True if the profile view ``view`` (a profile dict or borehole_view())
+    draws a density item ("heatmap" and / or "isolines") and holds the
+    histogram."""
+    return (any(k in DENSITY_KEYS for k in view["order"])
+            and view.get("heat") is not None)
+
+
+def isoline_levels(norm, levels=None, *, n_default=5, name="isolines"):
+    """Density levels (displayed units, increasing) of the isolines.
+
+    ``norm`` : the colour scale of the figure (heat_norm()).
+    ``levels`` : None = ``n_default`` levels; an int N = N levels; a list =
+    exactly these levels (> 0). The N automatic levels divide the colour
+    scale into N + 1 equal parts (a linear, square-root or logarithmic scale
+    as chosen), rounded to two significant figures.
+    Raises ValueError for unusable values; ``name`` appears in the message.
+    """
+    if levels is None:
+        n = int(n_default)
+    elif np.ndim(levels) == 0:
+        n = int(levels)
+    else:
+        n = None
+    if n is not None:
+        if n < 1:
+            raise ValueError(
+                f"{name}: iso_levels must be a number of levels >= 1 or a "
+                f"list of levels, got {levels!r}.")
+        inner = np.linspace(0.0, 1.0, n + 2)[1:-1]
+        vals = np.asarray(norm.inverse(inner), dtype=float)
+        vals = np.array([float(f"{v:.2g}") for v in vals])
+    else:
+        vals = np.asarray(levels, dtype=float)
+        if vals.ndim != 1 or not np.all(np.isfinite(vals)) or np.any(vals <= 0):
+            raise ValueError(
+                f"{name}: iso_levels must be positive numbers, got "
+                f"{levels!r}.")
+    return np.unique(vals)
+
+
+def smooth_density(z, sigma):
+    """Gaussian smoothing of a density array (the isolines' ``iso_smooth``).
+
+    ``z`` : (n_lvl, n_bins) displayed density, NaN = air / outside the mesh.
+    ``sigma`` : width in cells -- a number (both directions) or
+    (depth, resistivity). 0 = no smoothing (``z`` is returned as it is).
+    NaN cells are left out of the weights (normalised convolution), so the
+    density does not fade towards the air or the edges of the bins. Needs
+    scipy (only when sigma > 0).
+    """
+    sig = np.broadcast_to(np.asarray(sigma, dtype=float), (2,))
+    if np.any(sig < 0) or not np.all(np.isfinite(sig)):
+        raise ValueError(f"iso_smooth must be >= 0 (number or "
+                         f"(depth, rho) pair), got {sigma!r}.")
+    if not np.any(sig > 0):
+        return z
+    from scipy.ndimage import gaussian_filter
+
+    valid = np.isfinite(z)
+    num = gaussian_filter(np.where(valid, z, 0.0), sig, mode="constant")
+    den = gaussian_filter(valid.astype(float), sig, mode="constant")
+    out = np.full(z.shape, np.nan)
+    ok = valid & (den > 1.0e-12)
+    out[ok] = num[ok] / den[ok]
+    return out
+
+
+#: Short Line2D names -> the names Axes.contour() knows (MOD_BH_STYLE["isolines"]).
+_ISO_ALIASES = {"lw": "linewidths", "linewidth": "linewidths",
+                "ls": "linestyles", "linestyle": "linestyles",
+                "color": "colors", "c": "colors"}
+
+
+def isoline_style(spec, line_style, *, with_heat, cmap):
+    """Keywords of Axes.contour() for the isolines of one panel.
+
+    ``line_style["isolines"]`` (MOD_BH_STYLE) < the entry's own
+    ``style["isolines"]``; "color" / "lw" / "ls" are accepted for "colors" /
+    "linewidths" / "linestyles". Colours: ``colors`` in the style = one
+    colour for all levels. Else ``cmap`` (the style's, else ``cmap`` =
+    BoreholeFigureOptions.iso_cmap) colours the lines by level on the colour
+    scale of the figure; where the panel also draws a heat map (its colour
+    bar) and the style names no colour, the lines are black instead, and so
+    they are for ``cmap`` None.
+    """
+    st = {}
+    for layer in (line_style, spec.get("style", {})):
+        for k, v in dict(layer.get("isolines", {})).items():
+            st[_ISO_ALIASES.get(k, k)] = v
+    if "colors" in st:
+        st.pop("cmap", None)
+    else:
+        cm = st.pop("cmap", None)
+        if cm is None and not with_heat:
+            cm = cmap
+        if cm is None:
+            st["colors"] = "k"
+        else:
+            st["cmap"] = cm
+    st.setdefault("linewidths", 0.9)
+    st.setdefault("zorder", 1)
+    return st
+
+
+def draw_isolines(ax, pr, spec, depth, cs, norm, opts, *, with_heat):
+    """Isolines of the density of one profile on ``ax`` (draw key "isolines").
+
+    ``pr`` : profile view with ``heat`` (n_lvl, n_bins) and ``heat_edges``
+    (log10 rho); ``depth`` : the levels in the axis unit; ``cs`` / ``norm`` :
+    colour scale; ``opts`` : BoreholeFigureOptions; ``with_heat`` : the panel
+    also draws the heat map.
+    Returns (contour set, levels drawn, colormap that colours the levels or
+    None for one colour) or None when nothing was drawn (a note says why).
+    """
+    nm = pr["name"]
+    z = heat_display(pr["heat"], cs, pr["heat_edges"])
+    if z.shape[0] < 2 or z.shape[1] < 2:
+        print(f"  borehole '{nm}': isolines need at least 2 depth levels and "
+              f"2 bins - not drawn.")
+        return None
+    z = np.ma.masked_invalid(
+        smooth_density(z, spec.get("iso_smooth", opts.iso_smooth)))
+    if not z.count():
+        return None
+    lev = isoline_levels(norm, spec.get("iso_levels", opts.iso_levels),
+                         name=f"borehole '{nm}'")
+    zmin, zmax = float(z.min()), float(z.max())
+    lev = lev[(lev > zmin) & (lev < zmax)]
+    if lev.size == 0:
+        print(f"  borehole '{nm}': no isoline level inside the density range "
+              f"({zmin:.3g} .. {zmax:.3g}) - isolines not drawn (set "
+              f"iso_levels).")
+        return None
+    kw = isoline_style(spec, opts.line_style, with_heat=with_heat,
+                       cmap=opts.iso_cmap)
+    cmap = None
+    if "cmap" in kw:
+        # colour every level on the colour scale of the figure ourselves:
+        # contour() masks z <= 0 when it is given a log norm, which would
+        # leave gaps in the lines next to empty bins
+        import matplotlib.pyplot as plt
+
+        cm = kw.pop("cmap")
+        cmap = plt.get_cmap(cm) if isinstance(cm, str) else cm
+        kw["colors"] = [cmap(float(norm(v))) for v in lev]
+    edges = np.asarray(pr["heat_edges"], dtype=float)
+    xc = 10.0 ** (0.5 * (edges[:-1] + edges[1:]))
+    cset = ax.contour(xc, depth, z, levels=lev, **kw)
+    if opts.iso_labels:
+        ax.clabel(cset, fmt=opts.iso_label_fmt,
+                  fontsize=max(opts.tick_fontsize - 2, 5), inline=True)
+    return cset, lev, cmap
 
 
 def borehole_line_style(key, spec, base_style, n_pct_index=None, n_pct=None):
@@ -10038,6 +10278,44 @@ class BoreholeFigureOptions:
     #: Depth range (min, max) in m used for the panels with a common depth
     #: axis; None = from the profiles of the figure.
     depth_range: Optional[Sequence[float]] = None
+    #: Isolines of the density (draw key "isolines"; added 2026-12-02):
+    #: number of levels (int) or the levels themselves, in the units of the
+    #: heat map (fraction of the members per bin; with norm "row_max" the
+    #: fraction of the per-depth maximum). None = 5 levels equally spaced on
+    #: the colour scale. An entry's "iso_levels" wins (MOD_BH_ISO_LEVELS).
+    iso_levels: Union[int, Sequence[float], None] = None
+    #: Colormap that colours the isolines by level on the colour scale of the
+    #: figure (the colour bar then belongs to them if there is no heat map);
+    #: None = black lines. Panels with a heat map draw black lines unless the
+    #: style of "isolines" names a colour or cmap (MOD_BH_ISO_CMAP).
+    iso_cmap: Optional[str] = "viridis"
+    #: Gaussian smoothing of the density before it is contoured, in cells:
+    #: a number or (depth, resistivity); 0 = none. An entry's "iso_smooth"
+    #: wins (MOD_BH_ISO_SMOOTH).
+    iso_smooth: Union[float, Sequence[float]] = 0.0
+    #: Write the level on the isolines.
+    iso_labels: bool = False
+    #: Format of those labels.
+    iso_label_fmt: str = "%.2g"
+    #: Empty bins (density 0) in the colour of the lowest value of the colour
+    #: scale instead of blank; only matters for a log colour scale (a linear
+    #: one colours them anyway). Air / outside the mesh stays blank
+    #: (MOD_BH_HEAT_FLOOR; added 2026-12-02).
+    heat_floor: bool = False
+    #: Colour bar of a log colour scale labelled with log10 of the values
+    #: (ticks -2.5, -2, ... instead of 0.01, 0.1, ...; label "log(pdf)" with
+    #: norm "pdf") (MOD_BH_HEAT_CBAR_LOG10).
+    heat_cbar_log10: bool = False
+    #: Resistivity axis in log10 units: tick labels 0, 1, 2 ... instead of
+    #: 10^0, 10^1 ... and the label "log10 resistivity (Ohm.m)"; the data and
+    #: the markers stay in Ohm.m (MOD_BH_X_LOG10).
+    x_log10: bool = False
+    #: "linear" (default) = the depth axis shows the depth in the model
+    #: datum; "log" = depth BELOW THE TOP of each profile on a logarithmic
+    #: axis (the level at the top itself is not shown; marker depths are
+    #: then depths below the top). Pair it with log-spaced profiles
+    #: (borehole entry keys "per_decade", "z_first") (MOD_BH_DEPTH_SCALE).
+    depth_scale: str = "linear"
 
 
 def annotate_borehole_markers(panels, markers, *, depth_km=True):
@@ -10105,8 +10383,12 @@ def plot_boreholes(groups, plot_base, cs, norm, extend, opts):
     z-down), order, lines {key: rho(n_lvl)}, ens (n_mem, n_lvl) or None, heat
     (n_lvl, n_bins) fractions and heat_edges (log10 rho) or None. ``cs`` =
     colour-scale settings, ``norm`` / ``extend`` the colour scale of the
-    figure (heat_norm) or None without a heat map; ``opts`` : a
-    BoreholeFigureOptions.
+    figure (heat_norm) or None without a density (heat map / isolines);
+    ``opts`` : a BoreholeFigureOptions.
+    The density of the members is drawn as a colour image ("heatmap"), as
+    isolines ("isolines": levels ``opts.iso_levels``, see draw_isolines()),
+    or both; the member curves ("ensemble") are a third way and combine with
+    either.
     The figure is built once and saved once per ``opts.formats`` entry.
     With ``opts.shared`` all profiles of a source are drawn on one axes.
     """
@@ -10133,9 +10415,16 @@ def plot_boreholes(groups, plot_base, cs, norm, extend, opts):
     )
     scale = 1000.0 if opts.depth_km else 1.0
     tick_fs, label_fs = opts.tick_fontsize, opts.label_fontsize
+    if opts.depth_scale not in ("linear", "log"):
+        raise ValueError(
+            f"plot_boreholes: depth_scale must be 'linear' or 'log', got "
+            f"{opts.depth_scale!r}.")
+    log_depth = opts.depth_scale == "log"
 
     glob_xlim = opts.xlim
     heat_mesh = None
+    iso_cmap = None  # colormap of the first isolines coloured by level
+    iso_used = []  # levels of every panel with isolines (colour-bar ticks)
     panels = []  # (axes, profile) of every drawn panel
 
     for gi, (src, profiles) in enumerate(groups):
@@ -10143,6 +10432,8 @@ def plot_boreholes(groups, plot_base, cs, norm, extend, opts):
         for k, pr in enumerate(profiles):
             ax = (axs[0, gi] if shared
                   else axs[k // ncols_b, (k % ncols_b) * n_src + gi])
+            if log_depth:  # depth below the top of the profile, > 0
+                pr = rel_depth_view(pr)
             panels.append((ax, pr))
             spec, depth = pr["spec"], pr["depth"] / scale
             pct_keys = [q for q in pr["lines"] if q.startswith("p")]
@@ -10155,19 +10446,32 @@ def plot_boreholes(groups, plot_base, cs, norm, extend, opts):
             # "what"
             has_heat = (not shared and "heatmap" in pr["order"]
                         and pr.get("heat") is not None)
+            # isolines of the same density, drawn in the order of "what"
+            has_iso = (not shared and "isolines" in pr["order"]
+                       and pr.get("heat") is not None)
             if has_heat:
                 hcmap, hkw = heat_style(spec, cs, opts.line_style)
                 hkw.setdefault("shading", "flat")
-                hval = heat_display(pr["heat"], cs)
-                # NaN (air) is always blank; on a log scale so are the empty
-                # bins
-                hval = np.ma.masked_where(
-                    ~(hval > 0) if cs["scale"] == "log" else ~np.isfinite(hval),
-                    hval,
-                )
+                hval = heat_display(pr["heat"], cs, pr["heat_edges"])
+                if opts.heat_floor and cs["scale"] == "log":
+                    # empty bins take the lowest colour (half the lower
+                    # limit is below the scale: the colormap's "under"
+                    # colour); air / outside the mesh (NaN) stays blank
+                    fin = np.isfinite(hval)
+                    hval = np.where(fin & (hval > 0.0), hval,
+                                    np.where(fin, 0.5 * norm.vmin, np.nan))
+                    hval = np.ma.masked_invalid(hval)
+                else:
+                    # NaN (air) is always blank; on a log scale so are the
+                    # empty bins
+                    hval = np.ma.masked_where(
+                        ~(hval > 0) if cs["scale"] == "log"
+                        else ~np.isfinite(hval),
+                        hval,
+                    )
                 mesh = ax.pcolormesh(
                     10.0 ** pr["heat_edges"],
-                    depth_edges(depth),
+                    depth_edges(depth, log=log_depth),
                     hval,
                     cmap=hcmap,
                     norm=norm,
@@ -10179,6 +10483,32 @@ def plot_boreholes(groups, plot_base, cs, norm, extend, opts):
             # draw in the order given by "what"
             for key in pr["order"]:
                 if key == "heatmap":
+                    continue
+                if key == "isolines":
+                    if not has_iso:
+                        continue
+                    drawn = draw_isolines(ax, pr, spec, depth, cs, norm, opts,
+                                          with_heat=has_heat)
+                    if drawn is None:
+                        continue
+                    cset, lev, _cm = drawn
+                    iso_used.append(lev)
+                    if _cm is not None:
+                        if iso_cmap is None:
+                            iso_cmap = _cm
+                    else:
+                        # one colour: the legend names it (levels coloured by
+                        # value are explained by the colour bar)
+                        _col = cset.get_edgecolor()
+                        handles.append(
+                            Line2D(
+                                [],
+                                [],
+                                color=_col[0] if len(_col) else "k",
+                                lw=float(np.atleast_1d(cset.get_linewidth())[0]),
+                                label="density isolines",
+                            )
+                        )
                     continue
                 if key == "ensemble":
                     ens = pr["ens"]
@@ -10243,8 +10573,18 @@ def plot_boreholes(groups, plot_base, cs, norm, extend, opts):
                     handles.append(ln)
 
             ax.set_xscale("log")
+            if opts.x_log10:
+                from matplotlib import ticker
+
+                # decades labelled by their exponent (the axis stays log)
+                ax.xaxis.set_major_formatter(ticker.FuncFormatter(
+                    lambda v, _p: f"{np.log10(v) + 0.0:g}"))
+                ax.xaxis.set_minor_formatter(ticker.NullFormatter())
+            if log_depth:
+                ax.set_yscale("log")
             xl = spec.get("xlim", glob_xlim)
-            if xl is None and has_heat:  # auto range: the heat map's own range
+            if xl is None and (has_heat or has_iso):
+                # auto range: the bins' own range
                 xl = [10.0 ** pr["heat_edges"][0], 10.0 ** pr["heat_edges"][-1]]
             if shared:
                 shared_handles += handles
@@ -10260,10 +10600,15 @@ def plot_boreholes(groups, plot_base, cs, norm, extend, opts):
             if opts.panel_titles:
                 ax.set_title(head if shared else f"{head}\n{pr['pos_str']}",
                              fontsize=tick_fs - 2)
-            ax.set_xlabel("resistivity (Ohm.m)", fontsize=label_fs)
+            ax.set_xlabel(
+                "log10 resistivity (Ohm.m)" if opts.x_log10
+                else "resistivity (Ohm.m)",
+                fontsize=label_fs)
             if k % ncols_b == 0 and gi == 0:
+                _unit = "km" if opts.depth_km else "m"
                 ax.set_ylabel(
-                    "depth (km)" if opts.depth_km else "depth (m)",
+                    f"depth below top ({_unit})" if log_depth
+                    else f"depth ({_unit})",
                     fontsize=label_fs,
                 )
             ax.tick_params(labelsize=tick_fs)
@@ -10315,6 +10660,8 @@ def plot_boreholes(groups, plot_base, cs, norm, extend, opts):
             else:
                 lo = min(opts.depth_range) / scale
                 hi = max(opts.depth_range) / scale
+        if log_depth and not lo > 0.0:
+            lo = min(r[0] for r in ranges if r[0] > 0.0)  # log axis: > 0
         ax.set_ylim(hi, lo)
     if opts.markers:
         annotate_borehole_markers(
@@ -10335,7 +10682,15 @@ def plot_boreholes(groups, plot_base, cs, norm, extend, opts):
     # what remains and the rows are not squeezed afterwards; the bar is then
     # put into the strip (as in plot_model_slices).
     _rect = [0.0, 0.0, 1.0, 0.94]
-    _bar = heat_mesh is not None and opts.heat_cbar
+    # the bar belongs to the heat map; without one, to isolines that are
+    # coloured by level (a ScalarMappable of the same scale and colormap)
+    _mappable = heat_mesh
+    if _mappable is None and iso_cmap is not None and norm is not None:
+        from matplotlib.cm import ScalarMappable
+
+        _mappable = ScalarMappable(norm=norm, cmap=iso_cmap)
+        _mappable.set_array([])
+    _bar = _mappable is not None and opts.heat_cbar
     _hloc = None
     _joint = False
     if _bar:
@@ -10353,15 +10708,23 @@ def plot_boreholes(groups, plot_base, cs, norm, extend, opts):
                 rect=_rect)
     fig.tight_layout(rect=tuple(_rect))
     if _bar:
-        _cb_label = (
-            "fraction of ensemble members per bin"
-            if cs["norm"] == "fraction"
-            else "fraction of the per-depth maximum"
-        )
+        _l10 = bool(opts.heat_cbar_log10)
+        if _l10 and cs["scale"] != "log":
+            if opts.out:
+                print("  heat_cbar_log10 needs the log colour scale "
+                      f"(scale is {cs['scale']!r}) - ticks as usual.")
+            _l10 = False
+        _cb_label = {
+            "fraction": ("fraction of ensemble members per bin",
+                         "log10(fraction of members per bin)"),
+            "row_max": ("fraction of the per-depth maximum",
+                        "log10(fraction of the per-depth maximum)"),
+            "pdf": ("pdf (per unit log10 rho)", "log(pdf)"),
+        }[cs["norm"]][int(_l10)]
         if _joint:
             (cb,) = _place_joint_colorbars(
                 fig,
-                [dict(norm=norm, cmap=heat_mesh.cmap, label=_cb_label,
+                [dict(norm=norm, cmap=_mappable.cmap, label=_cb_label,
                       axes=[a for a, _ in panels], span=(0, 0),
                       extend=extend)],
                 _hloc or "right", _rect, shrink=float(opts.heat_cbar_shrink),
@@ -10370,7 +10733,7 @@ def plot_boreholes(groups, plot_base, cs, norm, extend, opts):
         else:
             # the placement of earlier versions (shrink 0.6 unless set)
             cb = fig.colorbar(
-                heat_mesh,
+                _mappable,
                 ax=[a for a, _ in panels],
                 location="right",
                 fraction=0.03,
@@ -10381,7 +10744,31 @@ def plot_boreholes(groups, plot_base, cs, norm, extend, opts):
         _hvert = _hloc in (None, "right", "left")
         cb.set_label(_cb_label, fontsize=label_fs)
         cb.ax.tick_params(labelsize=tick_fs)
-        if cs["scale"] == "log" and heat_log_ticks(norm) is not None:
+        if (heat_mesh is None and iso_used
+                and all(np.array_equal(iso_used[0], v) for v in iso_used)):
+            # isolines only, the same levels everywhere: ticks at the levels
+            from matplotlib import ticker
+
+            cb.set_ticks(iso_used[0])
+            if _l10:
+                cb.set_ticklabels(
+                    [f"{np.log10(v) + 0.0:.2g}" for v in iso_used[0]])
+            else:
+                (cb.ax.yaxis if _hvert else cb.ax.xaxis).set_major_formatter(
+                    ticker.FormatStrFormatter("%g"))
+            cb.ax.minorticks_off()
+        elif _l10:
+            # log10 of the values: a tick every 0.5 (1 / 2 for a wide scale)
+            span = float(np.log10(norm.vmax / norm.vmin))
+            step = 0.5 if span <= 4.0 else (1.0 if span <= 8.0 else 2.0)
+            t = np.arange(np.ceil(np.log10(norm.vmin) / step - 1e-9),
+                          np.floor(np.log10(norm.vmax) / step + 1e-9) + 1.0
+                          ) * step
+            if t.size >= 2:
+                cb.set_ticks(10.0 ** t)
+                cb.set_ticklabels([f"{x + 0.0:g}" for x in np.round(t, 6)])
+                cb.ax.minorticks_off()
+        elif cs["scale"] == "log" and heat_log_ticks(norm) is not None:
             from matplotlib import ticker
 
             cb.set_ticks(heat_log_ticks(norm))
@@ -10444,16 +10831,17 @@ def plan_borehole_figures(
     layout = layout if multi else "combined"
     common = bool(share_scale or io == "read")
 
-    panels = []  # per chunk: the heat panels (profile views) of all sources
+    panels = []  # per chunk: the density panels (profile views) of all sources
     for ch in chunks:
         pv = []
         for p in ch:
             for s in sources:
                 v = borehole_view(p, s)
-                if "heatmap" in v["order"] and v.get("heat") is not None:
+                if has_density(v):  # "heatmap" and / or "isolines"
                     pv.append(v)
         panels.append(pv)
-    disp = [[heat_display(v["heat"], cs) for v in pv] for pv in panels]
+    disp = [[heat_display(v["heat"], cs, v["heat_edges"]) for v in pv]
+            for pv in panels]
     if common:
         flat = [h for hs in disp for h in hs]
         nx = heat_norm(flat, cs) if flat else (None, "neither")

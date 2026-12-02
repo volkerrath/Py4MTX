@@ -360,6 +360,19 @@ Provenance:
               now checked in the same way. Needs femtic.py of the same date.
               Tested on synthetic files only. AI-generated; review before
               production use.
+
+2026-12-01  Claude Sonnet 5.5 (Anthropic)
+              Shift and scale of the initial model: new MOD_ITER0_SHIFT
+              (log10 Ohm.m, default 0.0) and MOD_ITER0_SCALE (>= 0, default
+              1.0), passed to ens.generate_gst_model_ensemble(iter0_shift=...,
+              iter0_scale=...). log10(rho0) = ref + shift + scale *
+              (m_krig - ref), clipped to [MOD_LOG_RHO_MIN, MOD_LOG_RHO_MAX];
+              applied to MOD_RESISTIVITY_FILE only. Defaults leave the output
+              unchanged. Needs the ensembles.py of the same date, which also
+              stops linked member files (referencemodel.dat in LINK_LIST) from
+              being written through to the template. Library tested on
+              synthetic files with a stand-in for gstools; this script was not
+              run end to end. AI-generated; review before production use.
 """
 
 import os
@@ -748,6 +761,42 @@ if PERTURB_MOD:
     #: MOD_OUTPUT_TARGET (which controls what generate_gst_model_ensemble
     #: writes) stays local to this block.
     MOD_OUTPUT_TARGET    = "both"
+
+    # ------------------------------------------------------------------
+    # Shift and scale of the initial model (MOD_RESISTIVITY_FILE only)
+    # ------------------------------------------------------------------
+    #   log10(rho0) = ref + MOD_ITER0_SHIFT + MOD_ITER0_SCALE * (m_krig - ref)
+    # ref    : template reference model (MOD_REF), per free region;
+    # m_krig : Kriged field of the member.
+    # The result is clipped again to [MOD_LOG_RHO_MIN, MOD_LOG_RHO_MAX].
+    # SHIFT [log10 Ohm.m]: constant offset (+1 = factor 10 in rho).
+    # SCALE [-], >= 0    : amplitude of the departure from ref (0 = shifted
+    #                      reference only, 1 = as Kriged).
+    # MOD_REFERENCE_FILE always receives the unchanged m_krig, so with
+    # MOD_OUTPUT_TARGET = "both" the two files differ for other than the
+    # defaults (0.0, 1.0), which change nothing. Needs MOD_OUTPUT_TARGET
+    # "resistivity_block" or "both".
+    MOD_ITER0_SHIFT = 0.0
+    MOD_ITER0_SCALE = 1.0
+
+    # --- check now (fail before any directory is touched) -------------
+    try:
+        MOD_ITER0_SHIFT = float(MOD_ITER0_SHIFT)
+        MOD_ITER0_SCALE = float(MOD_ITER0_SCALE)
+    except (TypeError, ValueError):
+        sys.exit(" MOD_ITER0_SHIFT and MOD_ITER0_SCALE must be numbers; got %r, %r."
+                 % (MOD_ITER0_SHIFT, MOD_ITER0_SCALE))
+    if not (np.isfinite(MOD_ITER0_SHIFT) and np.isfinite(MOD_ITER0_SCALE)
+            and MOD_ITER0_SCALE >= 0.0):
+        sys.exit(" MOD_ITER0_SHIFT must be finite, MOD_ITER0_SCALE finite and >= 0; got %r, %r."
+                 % (MOD_ITER0_SHIFT, MOD_ITER0_SCALE))
+    if MOD_ITER0_SHIFT != 0.0 or MOD_ITER0_SCALE != 1.0:
+        if MOD_OUTPUT_TARGET not in ("resistivity_block", "both"):
+            sys.exit(" MOD_ITER0_SHIFT / MOD_ITER0_SCALE act on the initial model: set "
+                     "MOD_OUTPUT_TARGET to 'resistivity_block' or 'both', or reset them "
+                     "to 0.0 / 1.0.")
+        print(f"Initial model: shift = {MOD_ITER0_SHIFT:g} (log10 Ohm.m), "
+              f"scale = {MOD_ITER0_SCALE:g}, applied to {MOD_RESISTIVITY_FILE} only.")
 
     # ------------------------------------------------------------------
     # Pilot-point coordinates and perturbations — optional .npz export
@@ -1206,6 +1255,8 @@ if PERTURB_MOD:
         output_target=MOD_OUTPUT_TARGET,
         resistivity_file=MOD_RESISTIVITY_FILE,
         reference_file=MOD_REFERENCE_FILE,
+        iter0_shift=MOD_ITER0_SHIFT,       # offset of the initial model, log10(Ohm.m)
+        iter0_scale=MOD_ITER0_SCALE,       # factor on its departure from the reference
         rng=rng,
         out=True,
         save_pilot_points=MOD_SAVE_PILOT_POINTS,

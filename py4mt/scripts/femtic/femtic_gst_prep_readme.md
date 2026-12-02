@@ -249,6 +249,21 @@ three spatial dimensions (easting, northing, depth) are handled natively.
 | `MOD_REFERENCE_FILE`  | Filename for the reference / prior model (default: `referencemodel.dat`).|
 | `MOD_REF`             | Full path to the template reference model — read once to obtain mesh cell-centre coordinates. |
 
+#### Shift and scale of the initial model
+
+| Variable          | Default | Description |
+|-------------------|---------|-------------|
+| `MOD_ITER0_SHIFT` | `0.0`   | Constant offset of the initial model, log10(Ohm.m). |
+| `MOD_ITER0_SCALE` | `1.0`   | Factor (`>= 0`) on the departure of the Kriged field from the template reference model. |
+
+`log10(rho0) = ref + shift + scale * (m_krig - ref)`, clipped again to
+`[MOD_LOG_RHO_MIN, MOD_LOG_RHO_MAX]` (the number of clipped values is printed).
+Only `MOD_RESISTIVITY_FILE` is changed; `MOD_REFERENCE_FILE` receives the
+unchanged Kriged field, so with `MOD_OUTPUT_TARGET = "both"` the two files differ
+for non-default values. These need target `"resistivity_block"` or `"both"`. The
+QC, per-member and ensemble slice plots read `MOD_RESISTIVITY_FILE` and so show
+the shifted / scaled model.
+
 #### Pilot-point export (`MOD_SAVE_PILOT_POINTS`)
 
 | Variable                | Default | Description                                                              |
@@ -525,6 +540,7 @@ Added 2026-11-11 (Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
 | 2026-11-12 | Claude Sonnet 5.5 (Anthropic) | Fault trace in the slice figures. `ENS_SLICES` / `MOD_SLICES` may contain a fault from two surface points (`kind="profile"` with `p1`, `p2`, `dip`; `overlay=True`, optionally `panel=False` for the trace without a fault panel). `ENS_SLICES` are resolved with `fem.resolve_slice_positions()` for `plot_ensemble_slices` only when an entry is a `"profile"` or has `overlay` / `panel=False` (otherwise unchanged). Needs `femtic.py` / `femtic_viz.py` of the same date; see `femtic_viz_readme.md`, "Fault planes". Script not run here (syntax check and a synthetic-mesh test of the plot function). AI-generated; review before production use. |
 | 2026-11-20 | Claude Sonnet 5.5 (Anthropic) | Phase curves of the data plots that leave the +-180 deg window are interrupted and the two points joined by a dotted line: new `DAT_PHASE_WRAP_MODE` / `DAT_PHASE_WRAP_STYLE`, passed to `fviz.plot_data_ensemble`. Needs `femtic_viz.py` / `data_viz.py` of the same date. AI-generated; review before use. |
 | 2026-11-26 | Claude Sonnet 5.5 (Anthropic) | All user settings are km, UTM coordinates too: `MOD_UTM_ORIGIN_E / _N`, `"utm"` positions, profiles and per-panel limits of `MOD_SLICES` / `ENS_SLICES` (before: metres). The local converter is replaced by `fem.slices_km_to_m`, which also converts a plane `point` and profile entries (before: left in km). Pilot-point box / coordinates, variogram range and plot limits were km already and are now checked too. A value that looks like metres stops with an error (`fem.KmUnitError`); smaller values given in metres cannot be recognised and are read as km. Needs `femtic.py` of the same date. Tested on synthetic data only. AI-generated; review before production use. |
+| 2026-12-01 | Claude Sonnet 5.5 (Anthropic) | New `MOD_ITER0_SHIFT` / `MOD_ITER0_SCALE` (defaults `0.0` / `1.0`): shift and scale of the initial model, see "Shift and scale of the initial model". Needs the `ensembles.py` of the same date, which also fixes member files that are symlinks (`referencemodel.dat` in `LINK_LIST`, target `"both"`) being written through to the template. Library tested on synthetic files with a stand-in for gstools; the script was not run end to end. AI-generated; review before production use. |
 
 ## Author
 
