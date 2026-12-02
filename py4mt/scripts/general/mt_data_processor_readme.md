@@ -17,6 +17,8 @@ Batch MT station processing script.
 | Modified | 2026-06-12 — `correct_ft_convention` imported from `data_proc`; Claude Sonnet 4.6 (Anthropic) |
 | Modified | 2026-06-13 — `compute_zavg` added to `INVARS` block (`Zavg`, `Zavg_err`); Claude Sonnet 4.6 (Anthropic) |
 | Modified | 2026-11-20 — one preset frequency grid for all stations (`freq_range`, `anchor`, `extrap_decades`), each station on the part of it that its band covers, interpolation first; `MANUFACTURER = "auto"` (FT convention detected from the data); `observe` token in `OUT_FILES` (FEMTIC `observe.dat` with dummy VTF stations); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use |
+| Modified | 2026-12-02 -- new stage `EDIT_DATA`: delete sites / frequencies / data types, given as lists, from an existing FEMTIC `observe.dat` or ModEM data file (new module `data_edit.py`); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use |
+| Modified | 2026-12-02 (b) -- `EDIT_DUMMY_VTF = "add" | "remove"`: add the dummy VTF stations of the FEMTIC manual to an `observe.dat` or remove them (engine of `femtic_add_dummy_vtf.py`, now in `data_edit.py`); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use |
 
 ## Purpose
 
@@ -44,6 +46,10 @@ saved at the end.
 5. **Export** each station in one or more formats (EDI, NPZ, HDF, MAT), and, with
    the token `observe`, one FEMTIC `observe.dat` for all stations.
 6. **Save** a collection NPZ containing all stations.
+7. **Edit a data file** (`EDIT_DATA = True`): delete sites, frequencies or data types from a
+   FEMTIC `observe.dat` or a ModEM data file, add or remove the dummy VTF stations of a
+   FEMTIC file (see below).  With `EDIT_ONLY = True` this is
+   the only thing the script does; no EDI files are read.
 
 ## Configuration constants
 
@@ -241,6 +247,68 @@ invalid at all frequencies (e.g. both diagonals) is set to 0 on loading and is
 written as `0.0` with variance `0.0`, not as 1e32.  With `DROP_INVALID = False`
 the markers are kept, and the phase tensor of those rows is NaN (written as 1e32).
 
+### Editing a data file: deleting sites / frequencies / data types, dummy VTF stations (`EDIT_DATA`)
+
+Reads an existing FEMTIC `observe.dat` or ModEM data file, deletes what is listed (and, for FEMTIC, adds or removes
+the dummy VTF stations) and writes the result under a new name; the input file is never changed.  `EDIT_DATA = False` (default):
+nothing happens.  The work is done by `data_edit.py` (see `data_edit_readme.md`).
+
+```python
+EDIT_DATA = True
+EDIT_ONLY = True                 # True: only this stage, no EDI files needed
+                                 # False: runs after the EDI processing; EDIT_FILE_IN = None
+                                 #        then means the observe.dat written there
+EDIT_FILE_IN = "observe.dat"     # relative paths: to WORK_DIR
+EDIT_FILE_OUT = None             # None: observe_reduced.dat next to the input
+EDIT_FORMAT = "auto"             # "auto" (from the content), "femtic", "modem"
+EDIT_DROP_SITES = [12, 17, "AB*"]
+EDIT_DROP_FREQ = [0.0125, 0.01]  # Hz (EDIT_FREQ_UNIT = "s": periods)
+EDIT_DROP_BANDS = [(100.0, 1000.0)]
+EDIT_FREQ_UNIT = "Hz"
+EDIT_FREQ_RTOL = 1.0e-3          # relative tolerance of the frequency match
+EDIT_DROP_TYPES = ["ZXX", "ZYY"]
+EDIT_ID_MAP = "auto"             # FEMTIC: observe_ids.csv next to the input, None, or a path
+EDIT_DROP_PARTNERS = True        # FEMTIC: a removed station takes its dummy VTF station
+EDIT_DROP_EMPTY = True           # FEMTIC: a station without frequencies left is removed
+EDIT_INVALID_SE = -1.0           # FEMTIC: error of a removed impedance component (< 0)
+EDIT_DUMMY_VTF = None            # FEMTIC: None, "add" or "remove" (after the deletions)
+EDIT_SITE_TYPE = "land"          # add: "land" (MT owner 0, H owner 1) or "seafloor" (1, 0)
+EDIT_DUMMY_ID_OFFSET = 1000      # add: dummy ID = MT ID + offset (must be free)
+EDIT_DUMMY_REUSE = True          # add: a VTF / HTF station at the MT station is used, no dummy
+EDIT_DUMMY_RENUMBER = True       # add: a used station gets the ID MT ID + offset
+EDIT_DUMMY_IMPROVE_ALL = True    # add: all VTF / HTF stations get the H-field owner type
+EDIT_DUMMY_MATCH_TOL_KM = 1.0e-3 # add: "same place" tolerance [km]
+EDIT_OWNER_COLUMN = "keep"       # remove: "keep" (OWNER_ELEMENT -1) or "drop" the owner column
+EDIT_HAS_OWNER = None            # layout of the input (owner / E-type column); None = detect
+EDIT_HAS_ELEC = None
+```
+
+| What | FEMTIC `observe.dat` | ModEM data file |
+|------|----------------------|-----------------|
+| sites | station IDs (integers); names with `EDIT_ID_MAP`; `* ? [..]` allowed | site codes of the data lines; `* ? [..]` allowed |
+| frequencies | rows of every station | lines with that period |
+| data types | `"MT"`, `"VTF"`, `"PT"`: block removed; `"ZXX"`, `"ZXY"`, `"ZYX"`, `"ZYY"`: error of the component set to `EDIT_INVALID_SE` (rows have a fixed layout, FEMTIC does not use data with a negative error) | DataType of a block (`"Full_Vertical_Components"`, `"Phase_Tensor"`, ...): block removed; component code (`"ZXX"`, `"TY"`, ...): those lines removed |
+
+- Case does not matter.  The report lists what was removed and every entry that matched
+  nothing (`NOT FOUND`).
+- FEMTIC: station IDs are not renumbered, so `observe_ids.csv` stays valid.  Removing an MT
+  station removes its dummy VTF station too (unless another station uses it as H-ID); removing
+  the VTF block leaves the H-IDs of the MT stations dangling, which the report warns about.
+- ModEM: lines that stay are copied unchanged; the `nPeriods nSites` line of each block is updated.
+- **Dummy VTF stations** (`EDIT_DUMMY_VTF`, FEMTIC only; manual slides 55-58, `OWNER_ELEMENT -1` in
+  `control.dat`).  `"add"`: every MT station gets a dummy VTF station (no data) at its place, ID = MT ID +
+  `EDIT_DUMMY_ID_OFFSET`, and its H-ID set to it; a VTF / HTF station that is already there is used instead
+  (`EDIT_DUMMY_REUSE`).  The owner types follow `EDIT_SITE_TYPE`.  This is what
+  `scripts/femtic/femtic_add_dummy_vtf.py` does (same output for the same input and settings).
+  `"remove"`: the VTF / HTF stations without data are deleted, and the H-IDs that pointed to them are the
+  station's own ID again; `EDIT_OWNER_COLUMN = "drop"` also removes the owner column (the report gives the
+  value for `OWNER_ELEMENT`).  Station lines are read for the layout (owner / E-type column), numbers are
+  copied as text, the output is read again and compared with the input.  With a deletion list given too,
+  the deletions are done first.  The output name is `<name>_dummyVTF<ext>` / `<name>_nodummy<ext>` when
+  only this is requested.  (`OBS_DUMMY_VTF` in the `observe` block makes them while the file is written from the EDIs.)
+- The script stops with a message if nothing is to be done, the input is missing, the output
+  would overwrite the input, or nothing would be left.
+
 ## Diagnostic plots (when `PLOT = True`)
 
 A 3×2 subplot figure is generated per station (4×2 when `DPLUS = True`) showing:
@@ -276,7 +344,7 @@ Empty axes are removed. Plots are saved in all formats listed in `PLOT_FORMAT`
 
 ## Dependencies
 
-`numpy`, `matplotlib`; py4mt: `data_proc` (`load_edi`, `compute_rhoplus`, …), `data_viz` (`add_rhoplus`, …), `util`, `version`.
+`numpy`, `matplotlib`; py4mt: `data_proc` (`load_edi`, `compute_rhoplus`, …), `data_viz` (`add_rhoplus`, …), `util`, `version`.  With `EDIT_DATA`: `data_edit` (and `femtic` for FEMTIC files; both imported only then).
 
 ## Changes 2026-11-11 (titles)
 
@@ -335,3 +403,27 @@ Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.  New settings of
 block: `FIG_SIZE = (20.32, 35.56)` [cm] (width, height of a figure with three rows
 of panels) and `FIG_ROW_HEIGHT = 10.16` [cm] (added for each further row).
 Before, these were fixed in the code in inch; the defaults give the same figures.
+
+## Changes 2026-12-02 (delete sites / frequencies / data types)
+
+Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.  New stage `EDIT_DATA` (settings
+`EDIT_*`, see *Deleting sites / frequencies / data types from a data file*) and new module
+`data_edit.py` (+ `data_edit_readme.md`).  The script only gained the settings, the function
+`run_edit_stage()` and two calls; with `EDIT_DATA = False` (default) nothing else changed.
+Tests: `test_data_edit.py` (97 checks, synthetic FEMTIC and ModEM files).  The script was run in
+`EDIT_ONLY` mode on a synthetic FEMTIC and a synthetic ModEM file (with stand-ins for `h5py`
+and `pyproj`, which were not installed where this was written), and on an empty EDI folder
+with `EDIT_DATA = False`, where its output is the same as before.  `run_edit_stage()` was
+also called with `EDIT_ONLY = False` (the file `OBSERVE_FILE`), but the complete EDI
+pipeline followed by the stage was not run.  Not tried on your data.
+
+## Changes 2026-12-02 (b) (dummy VTF stations)
+
+Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.  `EDIT_DUMMY_VTF = "add" | "remove"` and the
+settings `EDIT_SITE_TYPE`, `EDIT_DUMMY_ID_OFFSET`, `EDIT_DUMMY_REUSE`, `EDIT_DUMMY_RENUMBER`,
+`EDIT_DUMMY_IMPROVE_ALL`, `EDIT_DUMMY_MATCH_TOL_KM`, `EDIT_OWNER_COLUMN`, `EDIT_HAS_OWNER`, `EDIT_HAS_ELEC` (see
+*Editing a data file*).  The adding is the engine of `femtic_add_dummy_vtf.py`, ported into `data_edit.py`
+(that script is unchanged); the removing is new.  Tests: `test_data_edit_dummy.py` (1587 checks; the output of
+"add" equals that of the script in 512 combinations), `test_data_edit.py` (97).  Run through the script in
+`EDIT_ONLY` mode on a synthetic file: add (seafloor), add together with a deleted site and frequency, remove;
+a ModEM file with `EDIT_DUMMY_VTF` stops with a message.  Not tried on your data.

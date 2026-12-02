@@ -26,6 +26,19 @@ A collection NPZ file with all stations is saved at the end.
 @modified:  2026-11-27 -- new plot settings FIG_SIZE and FIG_ROW_HEIGHT [cm] (before: fixed in the
             code, in inch; the defaults give the same figures);
             Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
+@modified:  2026-12-02 -- new stage EDIT_DATA: delete sites / frequencies (single values or bands) /
+            data types, given as lists, from an existing FEMTIC observe.dat or ModEM data file and
+            write the reduced file under a new name (the input is not changed); new module
+            data_edit.py; EDIT_ONLY runs the stage alone (no EDI files needed), otherwise it runs
+            after the EDI processing (default input: the observe.dat written there); with
+            EDIT_DATA = False nothing changes;
+            Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
+@modified:  2026-12-02 (b) -- EDIT_DATA stage: EDIT_DUMMY_VTF = "add" | "remove" adds the dummy VTF
+            stations of the FEMTIC manual (slides 55-58; the engine of femtic_add_dummy_vtf.py,
+            now in data_edit.py) to an observe.dat or removes them again (after the deletions);
+            settings EDIT_SITE_TYPE, EDIT_DUMMY_ID_OFFSET, EDIT_DUMMY_REUSE, EDIT_DUMMY_RENUMBER,
+            EDIT_DUMMY_IMPROVE_ALL, EDIT_DUMMY_MATCH_TOL_KM, EDIT_OWNER_COLUMN, EDIT_HAS_OWNER,
+            EDIT_HAS_ELEC; Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
 """
 
 import os
@@ -245,6 +258,120 @@ if OBSERVE:
     #   frequencies (zeroed on reading, error 0) are handled in both cases.
     OBS_INVALID = "drop"
     OBS_INVALID_SE = -1.0          # must be negative
+
+# --- Delete sites / frequencies / data types from an existing data file ------
+# Reads a FEMTIC observe.dat or a ModEM data file, deletes what is listed below
+# and writes the reduced file under a new name; the input is never changed
+# (module data_edit.py, see data_edit_readme.md).
+EDIT_DATA = False
+if EDIT_DATA:
+    # True : only this stage, no EDI files are read (or needed)
+    # False: the stage runs after the EDI processing; EDIT_FILE_IN = None then means
+    #        the observe.dat written above (token "observe" in OUT_FILES)
+    EDIT_ONLY = True
+    EDIT_FILE_IN = None            # observe.dat / ModEM .dat (relative: to WORK_DIR)
+    EDIT_FILE_OUT = None           # None: <name>_reduced<ext> next to the input
+    EDIT_FORMAT = "auto"           # "auto" (from the content), "femtic" or "modem"
+    # Sites. ModEM: site codes of the data lines. FEMTIC: station IDs (integers) and,
+    # with EDIT_ID_MAP, site names. Names may contain * ? [..]; case does not matter.
+    EDIT_DROP_SITES = []           # e.g. [12, 17, "AB*"]
+    # Frequencies [Hz] (EDIT_FREQ_UNIT = "s": periods [s]) and bands (low, high),
+    # limits included; a frequency matches within the relative tolerance
+    EDIT_DROP_FREQ = []            # e.g. [0.01, 0.0125]
+    EDIT_DROP_BANDS = []           # e.g. [(100.0, 1000.0)]
+    EDIT_FREQ_UNIT = "Hz"
+    EDIT_FREQ_RTOL = 1.0e-3
+    # Data types.
+    #   ModEM : DataType of a block ("Full_Vertical_Components", "Phase_Tensor", ...):
+    #           the block goes; component codes ("ZXX", "ZYY", "TX", ...): those lines go
+    #   FEMTIC: "MT", "VTF", "PT": the block goes; "ZXX", "ZXY", "ZYX", "ZYY": the rows
+    #           have a fixed layout, so the error of the component is set to
+    #           EDIT_INVALID_SE (< 0), which FEMTIC does not use
+    EDIT_DROP_TYPES = []           # e.g. ["VTF"] or ["ZXX", "ZYY"]
+    # FEMTIC only
+    EDIT_ID_MAP = "auto"           # id <-> name table (CSV id,name,...): "auto" = <name>_ids.csv
+                                   # next to the input if it exists, None = no names, or a path
+    EDIT_DROP_PARTNERS = True      # a removed station takes its dummy VTF station with it
+    EDIT_DROP_EMPTY = True         # a station without frequencies left is removed
+    EDIT_INVALID_SE = -1.0
+    # Dummy VTF stations (FEMTIC only; manual slides 55-58; control.dat: OWNER_ELEMENT -1),
+    # done after the deletions above.  The output name is <name>_dummyVTF<ext> (add) or
+    # <name>_nodummy<ext> (remove) if no deletion is given and EDIT_FILE_OUT is None.
+    #   None    : leave the dummy stations as they are
+    #   "add"   : every MT station gets a dummy VTF station at its place (ID = MT ID +
+    #             EDIT_DUMMY_ID_OFFSET, 0 frequencies) and its H-ID set to it, as
+    #             femtic_add_dummy_vtf.py does; set OWNER_ELEMENT -1 in control.dat
+    #   "remove": delete the dummy stations (VTF / HTF stations without data); the H-ID of
+    #             an MT station that used one is its own ID again
+    EDIT_DUMMY_VTF = None
+    EDIT_SITE_TYPE = "land"        # add: "land" (MT owner 0, H owner 1) or "seafloor" (1, 0)
+    EDIT_DUMMY_ID_OFFSET = 1000    # add: dummy ID = MT ID + offset (must be free)
+    EDIT_DUMMY_REUSE = True        # add: a VTF / HTF station at the MT station is used, no dummy
+    EDIT_DUMMY_RENUMBER = True     # add: a used station gets the ID MT ID + offset
+    EDIT_DUMMY_IMPROVE_ALL = True  # add: all VTF / HTF stations get the H-field owner type
+    EDIT_DUMMY_MATCH_TOL_KM = 1.0e-3   # add: "same place" = |dX|, |dY| <= this [km]
+    EDIT_OWNER_COLUMN = "keep"     # remove: "keep" (OWNER_ELEMENT -1) or "drop" the owner column
+    EDIT_HAS_OWNER = None          # layout of the input: owner column? None = detect
+    EDIT_HAS_ELEC = None           # layout of the input: E-type column? None = detect
+
+
+def run_edit_stage():
+    """Stage EDIT_DATA: delete sites / frequencies / data types from a data file."""
+    import data_edit
+
+    src = EDIT_FILE_IN
+    if src is None:
+        if "OBSERVE_FILE" in globals() and not EDIT_ONLY:
+            src = OBSERVE_FILE
+        else:
+            sys.exit(" EDIT_DATA: give EDIT_FILE_IN! Exit.")
+    src = str(src)
+    if not os.path.isabs(src):
+        src = os.path.join(WORK_DIR, src)
+    if not os.path.isfile(src):
+        sys.exit(" EDIT_DATA: file %s not found! Exit." % src)
+    dst = EDIT_FILE_OUT
+    if dst is not None and not os.path.isabs(str(dst)):
+        dst = os.path.join(WORK_DIR, str(dst))
+
+    kw = dict(
+        drop_sites=EDIT_DROP_SITES, drop_freq=EDIT_DROP_FREQ,
+        drop_freq_bands=EDIT_DROP_BANDS, drop_types=EDIT_DROP_TYPES,
+        freq_unit=EDIT_FREQ_UNIT, freq_rtol=EDIT_FREQ_RTOL, verbose=True,
+    )
+    _fmt = str(EDIT_FORMAT).lower()
+    if _fmt == "auto":
+        try:
+            _fmt = data_edit.detect_format(src)
+        except ValueError as e:
+            sys.exit(" EDIT_DATA: %s Exit." % e)
+    if _fmt == "femtic":
+        # the deletion keywords only matter if something is to be deleted
+        _lists = EDIT_DROP_SITES or EDIT_DROP_FREQ or EDIT_DROP_BANDS or EDIT_DROP_TYPES
+        if _lists or EDIT_DUMMY_VTF is None:
+            kw.update(id_map=EDIT_ID_MAP, drop_dummy_partners=EDIT_DROP_PARTNERS,
+                      drop_empty_sites=EDIT_DROP_EMPTY, invalid_se=EDIT_INVALID_SE)
+        if EDIT_DUMMY_VTF is not None:
+            kw.update(
+                dummy_vtf=EDIT_DUMMY_VTF, site_type=EDIT_SITE_TYPE,
+                dummy_id_offset=EDIT_DUMMY_ID_OFFSET, dummy_reuse=EDIT_DUMMY_REUSE,
+                dummy_renumber=EDIT_DUMMY_RENUMBER, dummy_improve_all=EDIT_DUMMY_IMPROVE_ALL,
+                dummy_match_tol_km=EDIT_DUMMY_MATCH_TOL_KM, owner_column=EDIT_OWNER_COLUMN,
+                has_owner=EDIT_HAS_OWNER, has_elec=EDIT_HAS_ELEC)
+            if not _lists:     # only the dummy stations: the deletion keywords do not apply
+                for _k in ("freq_unit", "freq_rtol"):
+                    kw.pop(_k, None)
+    elif EDIT_DUMMY_VTF is not None:
+        kw["dummy_vtf"] = EDIT_DUMMY_VTF          # data_edit stops: only FEMTIC files have them
+    try:
+        data_edit.filter_data_file(src, dst, fmt=_fmt, **kw)
+    except (ValueError, FileNotFoundError, RuntimeError) as e:
+        sys.exit(" EDIT_DATA: %s Exit." % e)
+
+
+if EDIT_DATA and EDIT_ONLY:
+    run_edit_stage()
+    sys.exit(0)
 
 PLOT = True
 if PLOT:
@@ -712,3 +839,9 @@ if OBSERVE:
           % (_zone, "N" if _north else "S", _e0, _n0))
     if OBS_DUMMY_VTF:
         print("   set  OWNER_ELEMENT  -1  in control.dat (site type: %s)" % OBS_SITE_TYPE)
+
+# =============================================================================
+#  Delete sites / frequencies / data types from a data file (EDIT_DATA, EDIT_ONLY = False)
+# =============================================================================
+if EDIT_DATA:
+    run_edit_stage()
