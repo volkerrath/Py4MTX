@@ -239,4 +239,5 @@ _[15] S. Boyd, L. Vandenberghe (2004) "Convex Optimization", Cambridge Universit
 
 _[16] G. Romero-Beltran, S. Byrdina, M. Unsworth, Y. Antayhua, H. Tavera, M. Ortega, J.L. Torres, V. Rath, M. Rivera, J. Ledo, D. Ramos, B. Ccallata, R. Ccacyancco (2026) "Magnetotelluric images of the hydrothermal and magmatic system beneath Volcan Misti (Peru)", Journal of Volcanology and Geothermal Research, 475, doi:10.1016/j.jvolgeores.2026.108625_
  
-
+_[7] Riba-Pereyra, C., S. Byrdina,  A. Martí, C. Castro, J. Charroy, W. Kong, V. Rath, A. Junge, L. Metral, J.-L. Got (2026). Addressing anthropogenic noise and electrical anisotropy hints in magnetotelluric data from the Annecy area (French Pre-Alps). Earth, Planets and Space, 78, 195. doi:10.1186/s40623-026-02523-7_
+ 
