@@ -27,6 +27,54 @@ Optional diagnostic plots:
 - **QC slices**: `fviz.plot_model_slices` per member after perturbation.
 - **Ensemble slices**: `fviz.plot_ensemble_slices` joint figure.
 
+All plots can be re-made from the member files already on disk, without
+touching them: see *Plot-only mode* below.
+
+---
+
+## Plot-only mode (`PLOT_ONLY`)
+
+Set `PLOT_ONLY = True` to skip both ensemble-generation steps entirely --
+perturbed models (`PERTURB_MOD`) and perturbed data (`PERTURB_DAT`) -- and
+jump straight to `PLOT_DATA` / `PLOT_MODEL` / `PLOT_SLICES_QC` /
+`PLOT_SLICES_ENS`, which then re-plot the member files already on disk.
+Use it to retune the plot styling (colormap, slices, site overlay, stat
+rows, ...) without drawing the ensemble again. Same option and behaviour as
+in `femtic_gst_prep.py` (since 2026-08-24). Default `False`: the script runs
+as before.
+
+- `PERTURB_MOD` and `PERTURB_DAT` are forced to `False` when
+  `PLOT_ONLY = True`, however they are set (a note is printed if either was
+  `True`). The checks inside the `PERTURB_MOD` block (`MOD_ALPHA` /
+  `MOD_ALPHA_CNV`, `R_FILE`, starting-model options) are not run then, so
+  no regularisation weight or roughness matrix is needed to re-plot.
+- `generate_directories()` is **not called**: it re-copies `COPY_LIST`
+  (`referencemodel.dat`, `observe.dat`) from `TEMPLATES` into every member
+  directory, which would overwrite exactly the perturbed files that are to
+  be re-plotted.
+- Set `ENSEMBLE_DIR`, `ENSEMBLE_NAME`, `N_SAMPLES` and `ENS_LIST` as in the
+  generating run; the script prints how many of the active member
+  directories exist (and warns if none does).
+- Members to plot: the draw of `VIZ_SAMPLES` is the first use of the random
+  generator, so with the `RANDOM_SEED` of the generating run (and the same
+  `VIZ_N_SAMPLES`, `N_SAMPLES`, `ENS_LIST`) the same members are plotted;
+  with `RANDOM_SEED = None` a new random subset is drawn each run.
+- What is plotted: `observe.dat` (`PLOT_DATA`) and `MOD_REF_BASE`
+  (`PLOT_MODEL`, `PLOT_SLICES_QC`, `PLOT_SLICES_ENS`) of each member, as in
+  a normal run (the starting-model file `MOD_ITER0_FILE` is not plotted).
+- Missing member files are warned about and skipped, one at a time, never
+  a hard error: `observe.dat` (data plot), `MOD_REF_BASE` (QC and model
+  plots) and, for the joint ensemble figure, the members whose model file
+  is missing are left out (no figure if none is left). The same checks
+  apply in a normal run; before, a missing `observe.dat` stopped the data
+  plot and a missing model file stopped the joint figure with an error.
+- `PLOT_ONLY = True` with all four plot switches `False` does nothing and
+  says so.
+
+The settings that are only needed for generation (`MOD_ALPHA`, `R_FILE`,
+`MOD_ITER0_*`, `DAT_PDF`, `ERRORS`, ...) are not read in a plot-only run;
+the plot settings (`DAT_*`, `MOD_*`, `ENS_*`) are unchanged.
+
 ---
 
 ## Key configuration variables
@@ -88,7 +136,6 @@ makes the *entire* ensemble (data + model perturbation, plus the
 | `MOD_ITER0_FILE` | `"resistivity_block_iter0.dat"`. File changed by `MOD_PERTURB_ITER0` / `MOD_ITER0_HOMOGENEOUS`. |
 | `MOD_ITER0_HOMOGENEOUS` | `False` (default). `True`: fill `MOD_ITER0_FILE` of every member with **one homogeneous constant** (all free regions; air / ocean / fixed regions kept), drawn independently for each member, uniformly in log10(rho) in `MOD_ITER0_RANGE`. File handling as for `MOD_PERTURB_ITER0` (real file replaces the symlink, template untouched, backup `<name>_orig.dat`); the draws for `referencemodel.dat` do not depend on it for a given `RANDOM_SEED`. Exclusive with `MOD_PERTURB_ITER0` and `MOD_START_FROM_PERTURBED = True`; the script exits before touching any directory if both are set, if `MOD_ITER0_RANGE` is not two finite numbers with `lo <= hi`, or for the file checks listed under `MOD_PERTURB_ITER0`. |
 | `MOD_ITER0_RANGE` | `[1.0, 3.0]`. `[lo, hi]` in log10(Ohm.m) for `MOD_ITER0_HOMOGENEOUS` (10 ... 1000 Ohm.m); `lo == hi` gives the same constant for all members. Choose it yourself: it sets how far from the data the inversions start. |
-| `MOD_ITER0_SHIFT` / `MOD_ITER0_SCALE` | `0.0` / `1.0` (defaults: no change). Shift (log10 Ohm.m) and scale (`>= 0`) of the **perturbed starting model** `MOD_ITER0_FILE`: `log10(rho0) = template + shift + scale * x` (`MOD_METHOD = "add"`; with `"replace"` without the template term). `x` is the independent draw (`MOD_PERTURB_ITER0`) or the reference draw (`MOD_START_FROM_PERTURBED`). `referencemodel.dat` is never changed. Values outside the region bounds of the block file are written and reported by a warning. Other than default values need one of the two options and are rejected with `MOD_ITER0_HOMOGENEOUS`; checked before any directory is touched. The QC / model plots show `MOD_REF_BASE` and therefore not this change. |
 | `MOD_REMOVE_MEAN` | `False` (default). `True`: subtract each draw's global mean (offset set by the arbitrary shift `lam`, invisible to `R`). **Recommended together with `MOD_PERTURB_ITER0`**: the offset does not matter for the reference model but shifts the whole starting model. |
 
 Removed (2026-10-21): `MOD_MU`, `MOD_PDF` (never passed on; implied alpha = 1),
@@ -98,6 +145,7 @@ Removed (2026-10-21): `MOD_MU`, `MOD_PDF` (never passed on; implied alpha = 1),
 ### Visualization
 | Variable | Description |
 |---|---|
+| `PLOT_ONLY` | `False` (default). `True`: no generation (`PERTURB_MOD` / `PERTURB_DAT` forced off, `generate_directories()` skipped), only re-plot the existing member files (see *Plot-only mode*). |
 | `PLOT_DATA` | Enable data ensemble plot |
 | `PLOT_MODEL` | Enable model ensemble plot |
 | `DAT_PHASE_WRAP_MODE` / `DAT_PHASE_WRAP_STYLE` | Data plots, phase panels: a phase curve that jumps by more than 180 deg between two periods (it leaves the +-180 deg window) is interrupted and the two points joined by a separate line. Mode `"direct"` (default, straight line), `"short"` (through the window edge), `"off"` (as before); style = dict of Matplotlib line properties over the dotted default (`None` = dotted, `False` = gap only). Passed to `fviz.plot_data_ensemble`. |
@@ -273,8 +321,4 @@ The same rule applies to `p1` / `p2` of `kind="profile"` (z optional).
 - **2026-11-20 (Claude Sonnet 5.5 (Anthropic)):** Phase curves of the data plots that leave the +-180 deg window are interrupted and the two points joined by a dotted line: new `DAT_PHASE_WRAP_MODE` / `DAT_PHASE_WRAP_STYLE`, passed to `fviz.plot_data_ensemble`. Needs `femtic_viz.py` / `data_viz.py` of the same date. AI-generated; review before use.
 - **2026-11-26 (Claude Sonnet 5.5 (Anthropic)):** All user settings are km, UTM coordinates too: `MOD_UTM_ORIGIN_E / _N`, `"utm"` positions, profiles and per-panel limits of `MOD_SLICES` / `ENS_SLICES` (plane panels included; before: metres). The local slice converter is replaced by `fem.slices_km_to_m`; the default slices give the same specs as before. Plot limits and projection distance were km already and are now checked too. A value that looks like metres stops with an error (`fem.KmUnitError`); smaller values given in metres cannot be recognised and are read as km. Needs `femtic.py` of the same date. Tested on synthetic data only. AI-generated; review before production use.
 - **2026-11-29 (Claude Sonnet 5.5 (Anthropic)):** `"latlon"` = `[lat, lon]`, new `"lonlat"` = `[lon, lat]`. **Breaking:** `[lon, lat]` pairs tagged `"latlon"` in `MOD_SLICES` / `ENS_SLICES` need `"lonlat"`. Needs `femtic.py`, `femtic_viz.py`, `util.py` of the same date. AI-generated; review before production use.
-- **2026-12-01 (Claude Sonnet 5.5 (Anthropic)):** Shift and scale of the
-  perturbed starting model: new `MOD_ITER0_SHIFT` (default `0.0`) and
-  `MOD_ITER0_SCALE` (default `1.0`), see the model perturbation table. Needs the
-  `ensembles.py` of the same date. Library tested on synthetic files; the script
-  was not run end to end. AI-generated; review before production use.
+- **2026-12-02 (Claude Sonnet 5.5 (Anthropic)):** Added `PLOT_ONLY` (default `False`), as in `femtic_gst_prep.py`: forces `PERTURB_MOD` / `PERTURB_DAT` off, skips `generate_directories()` (it would overwrite the perturbed member files with the template copies) and re-plots the member files on disk; see *Plot-only mode*. Missing member files are now warned about and skipped in the data plot (`observe.dat`) and in the joint ensemble figure (members left out), which used to stop with an error. With `PLOT_ONLY = False` and all member files present the script behaves as before. Tested on a synthetic ensemble (tests/test_rto_plot_only.py, 55 checks: whole script, original vs modified, default run identical in member files, plot calls and output; plot-only run leaves all member files untouched and plots the same members for the same `RANDOM_SEED`; missing files; no members; all plots off), with `femtic_viz` replaced by a recording stub and no real mesh; the plot functions themselves were not run here. AI-generated; review before production use.

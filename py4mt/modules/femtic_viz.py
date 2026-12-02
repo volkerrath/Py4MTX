@@ -1000,6 +1000,30 @@ Provenance:
                         checked on five synthetic cases). Needs femtic.py of
                         the same date. Tested on synthetic data only.
                         AI-generated code -- review before production use.
+    2026-12-02c Claude Sonnet 5.5 (Anthropic)
+                        BoreholeFigureOptions: new heat_white_bg. On ANY
+                        colour scale (log, linear, sqrt) the empty bins and
+                        the bins below the lower end of the colour scale
+                        are left blank, so the (white) axes background
+                        shows. Before, a linear / sqrt scale drew the empty
+                        bins in the lowest colour, and on every scale the
+                        bins below vmin got the lowest colour; heat_floor
+                        had no effect on a linear scale. Takes precedence
+                        over heat_floor. Default False: figures are
+                        unchanged. Tested on synthetic data only.
+                        AI-generated code -- review before production use.
+    2026-12-02d Claude Sonnet 5.5 (Anthropic)
+                        Colour-scale norm "count" (members per bin).
+                        heat_display(frac, cs, edges=None, n=None): "count"
+                        = fraction x n, rounded (n = number of members, the
+                        profile key n_ens of femtic.sample_boreholes();
+                        ValueError without it). The colour bar is labelled
+                        "members per bin" ("log10(members per bin)" with
+                        heat_cbar_log10) and, on a linear / sqrt scale,
+                        has integer ticks. Other norms and all defaults
+                        are unchanged. Needs femtic.py of the same date.
+                        Tested on synthetic data only.
+                        AI-generated code -- review before production use.
     """
 
 from __future__ import annotations
@@ -9925,9 +9949,13 @@ def rel_depth_view(pr):
     return q
 
 
-def heat_display(frac, cs, edges=None):
-    """Heat map values as shown (``cs["norm"]``: "fraction", "row_max" or
-    "pdf") from the fractions.
+def heat_display(frac, cs, edges=None, n=None):
+    """Heat map values as shown (``cs["norm"]``: "fraction", "row_max",
+    "pdf" or "count") from the fractions.
+
+    "count" = the number of members per bin: the fraction times ``n``, the
+    number of members of the histogram (profile key ``n_ens``; required),
+    rounded to whole members.
 
     "pdf" = the fraction divided by the bin width in log10(rho) (``edges``,
     the log10(Ohm.m) bin edges of the profile, are required): the probability
@@ -9938,6 +9966,12 @@ def heat_display(frac, cs, edges=None):
         if edges is None:
             raise ValueError("heat_display: norm 'pdf' needs the bin edges.")
         return frac / np.diff(np.asarray(edges, dtype=float))[None, :]
+    if cs["norm"] == "count":
+        if n is None:
+            raise ValueError(
+                "heat_display: norm 'count' needs the number of members "
+                "(profile key 'n_ens', set by femtic.sample_boreholes()).")
+        return np.rint(frac * float(n))
     if cs["norm"] == "row_max":
         import warnings
 
@@ -10139,7 +10173,7 @@ def draw_isolines(ax, pr, spec, depth, cs, norm, opts, *, with_heat):
     None for one colour) or None when nothing was drawn (a note says why).
     """
     nm = pr["name"]
-    z = heat_display(pr["heat"], cs, pr["heat_edges"])
+    z = heat_display(pr["heat"], cs, pr["heat_edges"], pr.get("n_ens"))
     if z.shape[0] < 2 or z.shape[1] < 2:
         print(f"  borehole '{nm}': isolines need at least 2 depth levels and "
               f"2 bins - not drawn.")
@@ -10281,7 +10315,8 @@ class BoreholeFigureOptions:
     #: Isolines of the density (draw key "isolines"; added 2026-12-02):
     #: number of levels (int) or the levels themselves, in the units of the
     #: heat map (fraction of the members per bin; with norm "row_max" the
-    #: fraction of the per-depth maximum). None = 5 levels equally spaced on
+    #: fraction of the per-depth maximum, with "count" members per bin).
+    #: None = 5 levels equally spaced on
     #: the colour scale. An entry's "iso_levels" wins (MOD_BH_ISO_LEVELS).
     iso_levels: Union[int, Sequence[float], None] = None
     #: Colormap that colours the isolines by level on the colour scale of the
@@ -10302,6 +10337,14 @@ class BoreholeFigureOptions:
     #: one colours them anyway). Air / outside the mesh stays blank
     #: (MOD_BH_HEAT_FLOOR; added 2026-12-02).
     heat_floor: bool = False
+    #: White background (MOD_BH_HEAT_WHITE_BG; added 2026-12-02c): on ANY
+    #: colour scale (log, linear, sqrt) empty bins (density 0) and bins below
+    #: the lower end of the colour scale (MOD_BH_HEAT_VMIN) are left blank,
+    #: so that the panel background (white) shows instead of the lowest
+    #: colour of the colormap. Takes precedence over heat_floor. Default
+    #: False = as before (a linear / sqrt scale colours empty bins, and
+    #: bins below the scale get the lowest colour on every scale).
+    heat_white_bg: bool = False
     #: Colour bar of a log colour scale labelled with log10 of the values
     #: (ticks -2.5, -2, ... instead of 0.01, 0.1, ...; label "log(pdf)" with
     #: norm "pdf") (MOD_BH_HEAT_CBAR_LOG10).
@@ -10452,8 +10495,15 @@ def plot_boreholes(groups, plot_base, cs, norm, extend, opts):
             if has_heat:
                 hcmap, hkw = heat_style(spec, cs, opts.line_style)
                 hkw.setdefault("shading", "flat")
-                hval = heat_display(pr["heat"], cs, pr["heat_edges"])
-                if opts.heat_floor and cs["scale"] == "log":
+                hval = heat_display(pr["heat"], cs, pr["heat_edges"],
+                                   pr.get("n_ens"))
+                if opts.heat_white_bg:
+                    # empty bins and bins below the colour scale stay blank
+                    # (the white axes background), whatever the scale; NaN
+                    # (air / outside the mesh) too
+                    hval = np.ma.masked_where(
+                        ~((hval > 0.0) & (hval >= float(norm.vmin))), hval)
+                elif opts.heat_floor and cs["scale"] == "log":
                     # empty bins take the lowest colour (half the lower
                     # limit is below the scale: the colormap's "under"
                     # colour); air / outside the mesh (NaN) stays blank
@@ -10720,6 +10770,7 @@ def plot_boreholes(groups, plot_base, cs, norm, extend, opts):
             "row_max": ("fraction of the per-depth maximum",
                         "log10(fraction of the per-depth maximum)"),
             "pdf": ("pdf (per unit log10 rho)", "log(pdf)"),
+            "count": ("members per bin", "log10(members per bin)"),
         }[cs["norm"]][int(_l10)]
         if _joint:
             (cb,) = _place_joint_colorbars(
@@ -10775,6 +10826,12 @@ def plot_boreholes(groups, plot_base, cs, norm, extend, opts):
             (cb.ax.yaxis if _hvert else cb.ax.xaxis).set_major_formatter(
                 ticker.FormatStrFormatter("%g"))
             cb.ax.minorticks_off()
+        elif cs["norm"] == "count":
+            # whole members on a linear / sqrt scale
+            from matplotlib import ticker
+
+            cb.locator = ticker.MaxNLocator(nbins=6, integer=True)
+            cb.update_ticks()
     for fmt in opts.formats:
         fname = f"{plot_base}.{fmt}"
         fig.savefig(fname, dpi=opts.dpi, bbox_inches="tight")
@@ -10840,7 +10897,8 @@ def plan_borehole_figures(
                 if has_density(v):  # "heatmap" and / or "isolines"
                     pv.append(v)
         panels.append(pv)
-    disp = [[heat_display(v["heat"], cs, v["heat_edges"]) for v in pv]
+    disp = [[heat_display(v["heat"], cs, v["heat_edges"], v.get("n_ens"))
+             for v in pv]
             for pv in panels]
     if common:
         flat = [h for hs in disp for h in hs]

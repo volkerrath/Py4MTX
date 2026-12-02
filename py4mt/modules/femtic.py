@@ -444,6 +444,16 @@ Modified: 2026-12-02 (b) by Claude Sonnet 5.5 (Anthropic) -- the log(pdf)
     "per_decade" sample as before. Needs femtic_viz.py of the same date.
     Tested on synthetic data only. AI-generated; review before production
     use.
+Modified: 2026-12-02 (c) by Claude Sonnet 5.5 (Anthropic) -- colour-scale
+    norm "count" (members per bin) for the borehole heat map.
+    heat_scale_check() / heat_scale_defaults() accept it; the profile dicts
+    of sample_boreholes() and the "pert" dict of borehole_second_source()
+    carry the new key n_ens (number of members of the histogram; None
+    without one), from which femtic_viz.heat_display() makes the counts
+    (fraction x n_ens). The .npz still holds the fractions. Other norms and
+    the profile arrays are unchanged. Needs femtic_viz.py of the same date.
+    Tested on synthetic data only. AI-generated; review before production
+    use.
 """
 from __future__ import annotations
 
@@ -10798,7 +10808,7 @@ def borehole_second_source(
     order / lines_main : the draw keys and the lines of the main ensemble --
         the "ref" line (a property of the reference model) is copied from it
     edges : the bin edges (shared with the main ensemble) or None.
-    Returns dict(lines, ens, heat, heat_edges) like the main profile.
+    Returns dict(lines, ens, heat, heat_edges, n_ens) like the main profile.
     """
     lines = {}
     for k in order:
@@ -10819,6 +10829,7 @@ def borehole_second_source(
         ens=all_rho if "ensemble" in order else None,
         heat=heat,
         heat_edges=None if heat is None else edges,
+        n_ens=None if all_rho is None else int(np.shape(all_rho)[0]),
     )
 
 
@@ -10853,7 +10864,7 @@ def heat_scale_defaults(scale="linear", norm="fraction", vmin=None, vmax=None,
     """Colour-scale settings of the borehole heat maps as a dict.
 
     scale : "linear" | "sqrt" | "log"      (MOD_BH_HEAT_SCALE)
-    norm  : "fraction" | "row_max" | "pdf" (MOD_BH_HEAT_NORM)
+    norm  : "fraction" | "row_max" | "pdf" | "count" (MOD_BH_HEAT_NORM)
     vmin, vmax : explicit colour limits or None = automatic
     cmap  : colour map name
     edges is always None here (= bins from the entries' own settings); a scale
@@ -10868,10 +10879,10 @@ def heat_scale_defaults(scale="linear", norm="fraction", vmin=None, vmax=None,
 def heat_scale_check(cs, where):
     """Validate colour-scale values (e.g. read from a scale file); ``where``
     names their origin in the message. Raises ValueError."""
-    if cs["norm"] not in ("fraction", "row_max", "pdf"):
+    if cs["norm"] not in ("fraction", "row_max", "pdf", "count"):
         raise ValueError(
-            f"{where}: norm={cs['norm']!r} -- must be 'fraction', 'row_max' "
-            f"or 'pdf'."
+            f"{where}: norm={cs['norm']!r} -- must be 'fraction', 'row_max', "
+            f"'pdf' or 'count'."
         )
     if cs["scale"] not in ("linear", "sqrt", "log"):
         raise ValueError(
@@ -11138,7 +11149,8 @@ def sample_boreholes(
     -------
     dict(profiles, npz, hdr, npz_pert, hdr_pert)
         ``profiles`` : list of profile dicts (name, pos_str, spec, depth,
-        order, lines, ens, heat, heat_edges, pert); ``npz`` / ``hdr`` : the
+        depth_top, order, lines, ens, heat, heat_edges, n_ens (members of the
+        histogram), pert); ``npz`` / ``hdr`` : the
         arrays and header entries of the profile file; ``npz_pert`` /
         ``hdr_pert`` : the same for ``pert`` (empty without it).
 
@@ -11339,6 +11351,7 @@ def sample_boreholes(
                 ens=ens_lines,
                 heat=heat,
                 heat_edges=heat_edges,
+                n_ens=None if ens_all is None else int(ens_all.shape[0]),
                 pert=pert_prof,
             )
         )

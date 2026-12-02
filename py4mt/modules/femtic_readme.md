@@ -685,6 +685,15 @@ Optional for visualisation and export:
 
 Updated: 2026-12-02
 
+### Changelog (2026-12-02, c) --- colour-scale norm "count"
+- `heat_scale_check()` / `heat_scale_defaults()` accept the colour-scale norm
+  `"count"` (members per bin). The profile dicts of `sample_boreholes()` and the
+  `"pert"` dict of `borehole_second_source()` carry `n_ens` (number of members
+  of the histogram; `None` without one), from which `femtic_viz.heat_display()`
+  makes the counts (fraction x `n_ens`). The `.npz` still holds the fractions.
+  Other norms and the profile arrays are unchanged. Needs `femtic_viz.py` of the
+  same date. Tested on synthetic data only. AI-generated; review before use.
+
 ### Changelog (2026-12-02, b) --- log(pdf) density plot of the boreholes
 - `heat_scale_check()` / `heat_scale_defaults()` accept the colour-scale norm
   `"pdf"` (fraction per unit log10 rho; a display option, the `.npz` keeps the

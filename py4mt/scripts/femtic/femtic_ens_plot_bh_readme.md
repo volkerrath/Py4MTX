@@ -189,20 +189,21 @@ Global settings:
 | `MOD_BH_LEGEND_LOC` | `"lower right"` | Legend position; `None` = no legend. |
 | `MOD_BH_STYLE` | see script | Line style per item: `"avg"`, `"med"`, `"best"`, `"ensemble"`, `"percentiles"` (all percentile lines), one percentile key, or `"sigma1"` / `"sigma2"` (both lines of the pair; defaults navy dashed / steelblue dotted). Any Matplotlib `Line2D` keyword; `"percentiles"` may carry `"cmap"` (default `"viridis"`) to colour the lines by level. `"heatmap"` takes any `pcolormesh` keyword (default `dict(rasterized=True)`) and `cmap` to override `MOD_BH_HEAT_CMAP`; the colour scale itself is set by the `MOD_BH_HEAT_*` settings. |
 | `MOD_BH_HEAT_BINS` | `60` | Heat map: number of equal bins in log10 rho across the panel's x range (entry `xlim`, else `MOD_BH_XLIM`, else `10**MOD_CLIM`; if none is set, the range of the member values at that borehole), or a list of log10(rho) bin edges. Per-entry `heat_bins` overrides it. |
-| `MOD_BH_HEAT_NORM` | `"fraction"` | Colour scale: `"fraction"` = fraction of the members per bin (a depth level sums to 1 when all members are inside the range), `"row_max"` = every depth level scaled to its own maximum (0..1), `"pdf"` = probability density per unit log10 rho (the fraction divided by the bin width in log10 rho: independent of the bin width, integrates to 1 over a depth level whose members are all inside the range; the unit of a `log(pdf)` plot). Anything else stops the run at start. |
+| `MOD_BH_HEAT_NORM` | `"fraction"` | Colour scale: `"fraction"` = fraction of the members per bin (a depth level sums to 1 when all members are inside the range), `"row_max"` = every depth level scaled to its own maximum (0..1), `"pdf"` = probability density per unit log10 rho (the fraction divided by the bin width in log10 rho: independent of the bin width, integrates to 1 over a depth level whose members are all inside the range; the unit of a `log(pdf)` plot), `"count"` = number of members per bin (the fraction times the number of members; colour bar `members per bin`, integer ticks on a linear / sqrt scale; not comparable between ensembles of different size; 2026-12-02d). Anything else stops the run at start. |
 | `MOD_BH_HEAT_CMAP` | `"Greys"` | Colormap of the heat map (light = few members). A single-hue light-to-dark map (`"Greys"`, `"Blues"`, `"Purples"`, ...) keeps the lines on top readable. `MOD_BH_STYLE["heatmap"]` or an entry's `style=dict(heatmap=dict(cmap=...))` overrides it; the colour bar uses the cmap of the first panel with a heat map. |
 | `MOD_BH_HEAT_SCALE` | `"linear"` | Shape of the colour scale: `"linear"`, `"sqrt"` (square root: lifts low densities, keeps peaks distinguishable) or `"log"` (logarithmic between `MOD_BH_HEAT_VMIN` and `MOD_BH_HEAT_VMAX`; empty bins are left blank; 1-2-5 colour-bar ticks when the range is under 3 decades). One scale per figure. Anything else stops the run at start. |
-| `MOD_BH_HEAT_VMIN` | `None` | Lower end of the colour scale. `None` = 0 (`"linear"` / `"sqrt"`) or the smallest non-zero fraction of the figure (`"log"`, which needs a value > 0). A number sets it, e.g. `0.02` to blank out bins holding less than 2 % of the members (an arrow on the colour bar marks values below it). |
+| `MOD_BH_HEAT_VMIN` | `None` | Lower end of the colour scale. `None` = 0 (`"linear"` / `"sqrt"`) or the smallest non-zero fraction of the figure (`"log"`, which needs a value > 0). A number sets it, e.g. `0.02` for bins holding less than 2 % of the members (norm `"fraction"`). Values below it get the lowest colour, with an arrow on the colour bar; they are left blank only with `MOD_BH_HEAT_WHITE_BG = True`. |
 | `MOD_BH_HEAT_VMAX` | `None` | Upper end of the colour scale (`"row_max"` is always 1). `None` = for `"linear"` / `"sqrt"` the 99th percentile of the non-zero fractions of the figure (the colour bar ends in an arrow), for `"log"` the maximum; `1.0` = full range. |
 | `MOD_BH_HEAT_CBAR` | `True` | Draw the shared colour bar of the heat map (one per figure). |
 | `MOD_BH_HEAT_CBAR_LOCATION` | `None` | Side of the heat-map colour bar: `None` / `"panel"` = at the right of the panels (as before); `"right"`, `"left"`, `"top"`, `"bottom"` = at that side of the panel grid (horizontal for top and bottom). |
 | `MOD_BH_HEAT_CBAR_SHRINK` | `0.6` | Length of the colour bar as a fraction of the side of the panel grid. |
 | `MOD_BH_HEAT_CBAR_THICKNESS` | `None` | Thickness in cm; `None` = automatic (as before). |
-| `MOD_BH_HEAT_FLOOR` | `False` | Log colour scale only: empty bins (density 0) take the lowest colour of the scale instead of staying blank, so the whole panel is filled (air / outside the mesh stays blank). A linear scale colours empty bins anyway. |
+| `MOD_BH_HEAT_FLOOR` | `False` | Log colour scale only: empty bins (density 0) take the lowest colour of the scale instead of staying blank, so the whole panel is filled (air / outside the mesh stays blank). No effect on a `"linear"` / `"sqrt"` scale, which always colours the empty bins; ignored with `MOD_BH_HEAT_WHITE_BG = True`. |
+| `MOD_BH_HEAT_WHITE_BG` | `False` | White background on **any** colour scale (linear, sqrt, log): empty bins (density 0) and bins below `MOD_BH_HEAT_VMIN` are left blank, so the white axes background shows instead of the lowest colour. Takes precedence over `MOD_BH_HEAT_FLOOR`. With `MOD_BH_HEAT_VMIN = None` only the empty bins are blank; set a `MOD_BH_HEAT_VMIN` (e.g. `0.01` with norm `"pdf"`) to blank the sparse tails as well. (2026-12-02c) |
 | `MOD_BH_HEAT_CBAR_LOG10` | `False` | Log colour scale only: colour bar ticks and label in log10 of the values (-2.5, -2, ... 0; label `log(pdf)` with `MOD_BH_HEAT_NORM = "pdf"`). The colours do not change. |
 | `MOD_BH_X_LOG10` | `False` | Resistivity axis labelled 0, 1, 2 ... (log10 of Ohm.m), label `log10 resistivity (Ohm.m)`. The axis itself stays logarithmic, so `MOD_BH_XLIM`, `xlim` and the markers stay in Ohm.m. |
 | `MOD_BH_DEPTH_SCALE` | `"linear"` | `"log"` = depth below the top of each profile on a logarithmic axis (the level at the top cannot be shown; marker depths become depths below the top). Use it with log-spaced profiles: entry keys `per_decade` / `z_first`. |
-| `MOD_BH_ISO_LEVELS` | `None` | Isolines (`"isolines"` in `what`): `None` = 5 levels equally spaced on the colour scale (rounded to two significant figures; log-spaced with `MOD_BH_HEAT_SCALE = "log"`), an int N = N such levels, a list = these levels in the units of the heat map (fraction of the members per bin; with `MOD_BH_HEAT_NORM = "row_max"` fractions of the per-depth maximum). A level above the largest density of a panel draws nothing there (a note is printed). |
+| `MOD_BH_ISO_LEVELS` | `None` | Isolines (`"isolines"` in `what`): `None` = 5 levels equally spaced on the colour scale (rounded to two significant figures; log-spaced with `MOD_BH_HEAT_SCALE = "log"`), an int N = N such levels, a list = these levels in the units of the heat map (fraction of the members per bin; with `MOD_BH_HEAT_NORM = "row_max"` fractions of the per-depth maximum; with `"count"` numbers of members). A level above the largest density of a panel draws nothing there (a note is printed). |
 | `MOD_BH_ISO_CMAP` | `"viridis"` | Colormap that colours the isolines by level on the colour scale of the figure; the colour bar (`MOD_BH_HEAT_CBAR`, `MOD_BH_HEAT_CBAR_LOCATION`, ...) then belongs to the isolines and is ticked at the levels. `None` = black lines (use `MOD_BH_ISO_LABELS`). In a panel that also draws a `"heatmap"` the lines are black unless `MOD_BH_STYLE["isolines"]` names a `cmap` or a `color`. |
 | `MOD_BH_ISO_SMOOTH` | `0.0` | Gaussian smoothing of the density before contouring, in cells: a number or `(depth, resistivity)`, e.g. `(0, 1)`. `0` = none. Peaks are lowered by smoothing, so the levels refer to the smoothed density; the heat map and the `.npz` always hold the raw histogram. Needs scipy. |
 | `MOD_BH_ISO_LABELS`, `MOD_BH_ISO_LABEL_FMT` | `False`, `"%.2g"` | Write the level on the isolines, and its format. |
@@ -232,7 +233,7 @@ Colour scale examples (settings at the top of the script):
 
 ```python
 MOD_BH_HEAT_SCALE = "log"       # logarithmic colours, empty bins blank
-MOD_BH_HEAT_VMIN = 0.05         # ignore bins with < 5 % of the members
+MOD_BH_HEAT_VMIN = 0.05         # bins with < 5 % of the members: lowest colour
 MOD_BH_HEAT_CMAP = "Blues"      # single-hue colormap
 MOD_BH_HEAT_NORM = "row_max"    # or scale every depth to its own maximum
 ```
@@ -241,7 +242,12 @@ MOD_BH_HEAT_NORM = "row_max"    # or scale every depth to its own maximum
   the fraction of the valid members whose resistivity at that depth falls into
   the bin. This is comparable between depths and boreholes. `"row_max"`
   rescales each depth to its most populated bin and shows the shape of broad
-  distributions better.
+  distributions better. `"count"` shows the number of members per bin (whole
+  numbers; with a log scale the colours start at 1 member; `MOD_BH_HEAT_VMIN`
+  / `MOD_BH_HEAT_VMAX` and the isoline levels are then numbers of members, e.g.
+  `MOD_BH_HEAT_VMIN = 2` leaves bins with fewer than 2 members blank with
+  `MOD_BH_HEAT_WHITE_BG = True`). Counts depend on the ensemble size; use
+  `"fraction"` or `"pdf"` to compare ensembles of different size.
 - **Range.** The bins span the panel's x range, so what you see is exactly
   what is binned. Members outside that range are not drawn (e.g. ocean cells
   at 0.25 Ohm.m with an x range of 1 ... 1e4 Ohm.m), but still count in the
@@ -300,6 +306,26 @@ and `MOD_BH_X_LOG10` only change the labels. The `.npz` still holds the
 fractions. Without `MOD_BH_DEPTH_SCALE = "log"` the depth axis is linear in the
 model datum as before; a log axis shows depth below the top of the profile and
 drops the level at the top itself.
+
+A white background with a linear colour scale, colour bar and depth axis
+(regular depth sampling with the entry key `dz`, in km):
+
+```python
+MOD_BH = [dict(sites="all", z_top="surface", z_bot=3.0, dz=0.05,
+               what=["heatmap", "med", "sigma1"])]
+MOD_BH_HEAT_NORM = "pdf"
+MOD_BH_HEAT_SCALE = "linear"              # colours and colour bar linear
+MOD_BH_HEAT_CBAR_LOG10 = False            # (needs the log scale anyway)
+MOD_BH_HEAT_WHITE_BG = True               # empty bins blank, any colour scale
+MOD_BH_HEAT_VMIN = None                   # or e.g. 0.1: sparse bins blank too
+MOD_BH_DEPTH_SCALE = "linear"
+```
+
+Without `MOD_BH_HEAT_WHITE_BG` a linear scale draws the empty bins in the
+lowest colour of the colormap (dark purple for viridis), whatever
+`MOD_BH_HEAT_FLOOR` says. Bins that hold a single member are not empty: with
+`MOD_BH_HEAT_VMIN = None` they stay in the (dark) lowest colours; a
+`MOD_BH_HEAT_VMIN` above their density blanks them.
 
 #### Isolines
 
@@ -449,4 +475,6 @@ perturbed one under the name `MOD_BH_FILE + ENS_PERTURBED_SUFFIX`).
 | 2026-11-22 | Claude Sonnet 5.5 (Anthropic) | **Contents of the results `.npz`.** The list of the arrays of `ENSEMBLE_RESULTS` (key, shape, type, meaning) is printed after reading (if `OUT`) and appended to `femtic_ens_plot_bh_summary.md` (`fem.print_results_contents()`, `fem.append_results_contents()`; the `femtic.py` of the same date). Nothing else changes. Tested on synthetic results files; not on your data. AI-generated; review before production use. |
 | 2026-11-26d | Claude Sonnet 5.5 (Anthropic) | All user settings are km, UTM coordinates too: `MOD_UTM_ORIGIN_E / _N` and `(value, "utm")` borehole positions (before: metres). A value that looks like metres stops with an error (`fem.KmUnitError`); smaller values given in metres cannot be recognised and are read as km. Needs `femtic.py` of the same date. Tested on synthetic data only: same output as before for the same positions. AI-generated; review before production use. |
 | 2026-12-02b | Claude Sonnet 5.5 (Anthropic) | **log(pdf) density plot.** New `MOD_BH_HEAT_NORM = "pdf"` (fraction per unit log10 rho), `MOD_BH_HEAT_FLOOR`, `MOD_BH_HEAT_CBAR_LOG10`, `MOD_BH_X_LOG10`, `MOD_BH_DEPTH_SCALE` (optional `"log"`: depth below the top) and the entry keys `per_decade` / `z_first` (log-spaced levels). **Changed defaults:** `MOD_BH_STYLE` `"med"` is now black (was crimson), `"sigma1"` red solid (was navy dashed), `"sigma2"` red dashed (was steelblue dotted); set the old values to get the earlier colours. Everything else keeps its default; figures without the new settings and without `"med"` / `"sigma*"` lines are byte-identical to before (checked on five synthetic cases). Needs `femtic.py` and `femtic_viz.py` of the same date. Tested on synthetic data only. AI-generated; review before production use. |
+| 2026-12-02c | Claude Sonnet 5.5 (Anthropic) | **White background on any colour scale.** New `MOD_BH_HEAT_WHITE_BG` (`BoreholeFigureOptions.heat_white_bg`): empty bins and bins below `MOD_BH_HEAT_VMIN` are left blank. Before, a linear / sqrt scale drew empty bins in the lowest colour (`MOD_BH_HEAT_FLOOR` had no effect there), and on every scale bins below `MOD_BH_HEAT_VMIN` were drawn in the lowest colour; the comments of `MOD_BH_HEAT_VMIN` / `MOD_BH_HEAT_FLOOR` and this readme said otherwise and are corrected. Default `False`: figures unchanged. Needs `femtic_viz.py` of the same date. Tested on synthetic data only. AI-generated code -- review before production use. |
+| 2026-12-02d | Claude Sonnet 5.5 (Anthropic) | **Colour-scale norm `"count"`.** `MOD_BH_HEAT_NORM = "count"`: members per bin (fraction x number of members, whole numbers); colour bar `members per bin` (`log10(members per bin)` with `MOD_BH_HEAT_CBAR_LOG10`), integer ticks on a linear / sqrt scale. `MOD_BH_HEAT_VMIN` / `_VMAX` and the isoline levels are then numbers of members. The profile dicts carry `n_ens`; the `.npz` still holds the fractions. Other norms and defaults unchanged. Needs `femtic.py` and `femtic_viz.py` of the same date. Tested on synthetic data only. AI-generated code -- review before production use. |
 | 2026-12-02 | Claude Sonnet 5.5 (Anthropic) | **Density isolines.** New `what` item `"isolines"`: the density of the ensemble as contour lines, an alternative to (or on top of) `"heatmap"` and `"ensemble"`; same histogram, bins and colour scale as the heat map. New settings `MOD_BH_ISO_LEVELS`, `MOD_BH_ISO_CMAP`, `MOD_BH_ISO_SMOOTH`, `MOD_BH_ISO_LABELS`, `MOD_BH_ISO_LABEL_FMT`, entry keys `iso_levels` / `iso_smooth`, style key `MOD_BH_STYLE["isolines"]`. The `.npz` header lists `"isolines"` under the borehole keys. Needs `femtic.py` and `femtic_viz.py` of the same date. Without `"isolines"` the figures are byte-identical to before (checked on five synthetic cases). Tested on synthetic data only. AI-generated; review before production use. |

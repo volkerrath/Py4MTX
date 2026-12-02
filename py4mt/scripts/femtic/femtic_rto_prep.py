@@ -464,19 +464,25 @@ Provenance:
               only here; needs femtic.py, femtic_viz.py, util.py of the same
               date. AI-generated; review before production use.
 
-2026-12-01  Claude Sonnet 5.5 (Anthropic)
-              Shift and scale of the perturbed starting model: new
-              MOD_ITER0_SHIFT (log10 Ohm.m, default 0.0) and MOD_ITER0_SCALE
-              (>= 0, default 1.0), passed to
-              ens.generate_rto_model_ensemble(iter0_shift=..., iter0_scale=...).
-              log10(rho0) = template + shift + scale * draw. Used with
-              MOD_PERTURB_ITER0 or MOD_START_FROM_PERTURBED; referencemodel.dat
-              is not changed. Non-default values with MOD_ITER0_HOMOGENEOUS, or
-              without a perturbed starting model, stop the script before any
-              directory is touched. Defaults leave the output unchanged. Needs
-              the ensembles.py of the same date. Library tested on synthetic
-              files; this script was not run end to end. AI-generated; review
-              before production use.
+2026-12-02  Claude Sonnet 5.5 (Anthropic)
+              Added PLOT_ONLY (default False), as in femtic_gst_prep.py
+              (2026-08-24). With PLOT_ONLY = True PERTURB_MOD and PERTURB_DAT
+              are forced off (with a note), generate_directories() is
+              skipped (it would re-copy COPY_LIST, i.e. referencemodel.dat
+              and observe.dat, from TEMPLATES over the perturbed member
+              files), and PLOT_DATA / PLOT_MODEL / PLOT_SLICES_QC /
+              PLOT_SLICES_ENS re-plot the member files already on disk. The
+              checks of the PERTURB_MOD block (MOD_ALPHA, R_FILE, iter0
+              options) are not run then. Missing member files are warned
+              about and skipped: also in PLOT_DATA (observe.dat; was an
+              error inside fviz.plot_data_ensemble) and PLOT_SLICES_ENS
+              (the joint figure is made from the members found; was an error
+              in fviz.plot_ensemble_slices). PLOT_ONLY = False: nothing
+              changes when all member files exist. The VIZ_SAMPLES draw is
+              the first use of rng, so with the RANDOM_SEED of the
+              generating run (and the same N_SAMPLES, ENS_LIST,
+              VIZ_N_SAMPLES) a plot-only run plots the same members.
+              AI-generated; review before production use.
 """
 
 import os
@@ -577,6 +583,28 @@ rng = np.random.default_rng(RANDOM_SEED)
 print(f"RNG seed: {RANDOM_SEED if RANDOM_SEED is not None else '(fresh entropy — not reproducible)'}\n")
 
 """
+Plot-only mode.
+-----------------------------------------------------------------------
+Set PLOT_ONLY = True to skip both ensemble-generation steps entirely
+(perturbed models via PERTURB_MOD, perturbed data via PERTURB_DAT) and
+jump straight to the plotting sections (PLOT_DATA / PLOT_MODEL /
+PLOT_SLICES_QC / PLOT_SLICES_ENS), which then re-plot the already-
+existing member files on disk. Use this to retune plot styling (cmap,
+slices, site overlay, stat rows, ...) without redrawing the ensemble.
+PERTURB_MOD and PERTURB_DAT below are forced to False when
+PLOT_ONLY = True, regardless of how they are set; generate_directories()
+is not called either (it would re-copy COPY_LIST from TEMPLATES over the
+perturbed member files). The checks of the PERTURB_MOD block (MOD_ALPHA,
+R_FILE, starting-model options) are not run then.
+Per-member files missing on disk are warned about and skipped, not a
+hard error.
+Set the same N_SAMPLES / ENS_LIST / ENSEMBLE_NAME as in the generating
+run. With the RANDOM_SEED of that run (and the same VIZ_N_SAMPLES) the
+same members are plotted; with RANDOM_SEED = None a new random subset.
+"""
+PLOT_ONLY = False
+
+"""
 Base setup.
 """
 N_SAMPLES = 128
@@ -621,6 +649,13 @@ ENS_LIST = np.arange(50)
 Set up mode of model perturbations.
 """
 PERTURB_MOD = True
+
+if PLOT_ONLY:
+    if PERTURB_MOD:
+        print("PLOT_ONLY = True: forcing PERTURB_MOD = False "
+              "(no model perturbation this run).")
+    PERTURB_MOD = False
+
 if PERTURB_MOD:
     MOD_REF = TEMPLATES + "referencemodel.dat"
     # filename only — used inside ensemble dirs
@@ -687,21 +722,6 @@ if PERTURB_MOD:
     MOD_ITER0_HOMOGENEOUS = False
     MOD_ITER0_RANGE = [1.0, 3.0]
 
-    # Shift and scale of the PERTURBED starting model (MOD_ITER0_FILE only):
-    #       log10(rho0) = template + MOD_ITER0_SHIFT + MOD_ITER0_SCALE * x
-    #       (MOD_METHOD = "add"; "replace": without the template term).
-    # x is the independent draw with MOD_PERTURB_ITER0, or the draw of referencemodel.dat
-    # with MOD_START_FROM_PERTURBED. referencemodel.dat itself is never shifted or scaled.
-    # SHIFT [log10 Ohm.m]: constant offset (+1 = factor 10 in rho).
-    # SCALE [-], >= 0    : amplitude of the perturbation (0 = shifted template only,
-    #                      1 = as drawn). It also scales the global offset of the draw
-    #                      (see MOD_REMOVE_MEAN).
-    # Defaults (0.0, 1.0) change nothing. Other values need MOD_PERTURB_ITER0 or
-    # MOD_START_FROM_PERTURBED; not for MOD_ITER0_HOMOGENEOUS (change MOD_ITER0_RANGE).
-    # The QC / model plots show referencemodel.dat, so they do not show this change.
-    MOD_ITER0_SHIFT = 0.0
-    MOD_ITER0_SCALE = 1.0
-
     # True: subtract each draw's global mean. The constant mode of R^T R carries a variance
     # set by the arbitrary shift lam (per-cell std ~ 1/sqrt(n*alpha*lam)); |R x|^2 and
     # hence the member inversion do not see it (if FEMTIC's objective depends on the
@@ -752,28 +772,6 @@ if PERTURB_MOD:
                      "directories will not contain it." % MOD_ITER0_FILE)
         if not os.path.isfile(TEMPLATES + MOD_ITER0_FILE):
             sys.exit(" %s: %s does not exist." % (_opt, TEMPLATES + MOD_ITER0_FILE))
-    try:
-        MOD_ITER0_SHIFT = float(MOD_ITER0_SHIFT)
-        MOD_ITER0_SCALE = float(MOD_ITER0_SCALE)
-    except (TypeError, ValueError):
-        sys.exit(" MOD_ITER0_SHIFT and MOD_ITER0_SCALE must be numbers; got %r, %r."
-                 % (MOD_ITER0_SHIFT, MOD_ITER0_SCALE))
-    if not (np.isfinite(MOD_ITER0_SHIFT) and np.isfinite(MOD_ITER0_SCALE)
-            and MOD_ITER0_SCALE >= 0.0):
-        sys.exit(" MOD_ITER0_SHIFT must be finite, MOD_ITER0_SCALE finite and >= 0; got %r, %r."
-                 % (MOD_ITER0_SHIFT, MOD_ITER0_SCALE))
-    if MOD_ITER0_SHIFT != 0.0 or MOD_ITER0_SCALE != 1.0:
-        if MOD_ITER0_HOMOGENEOUS:
-            sys.exit(" MOD_ITER0_SHIFT / MOD_ITER0_SCALE do not apply to MOD_ITER0_HOMOGENEOUS: "
-                     "change MOD_ITER0_RANGE instead, or reset them to 0.0 / 1.0.")
-        if not (MOD_PERTURB_ITER0 or MOD_START_FROM_PERTURBED):
-            sys.exit(" MOD_ITER0_SHIFT / MOD_ITER0_SCALE act on the perturbed starting model: "
-                     "set MOD_PERTURB_ITER0 or MOD_START_FROM_PERTURBED, or reset them to "
-                     "0.0 / 1.0.")
-        if os.path.basename(MOD_ITER0_FILE) == MOD_REF_BASE:
-            sys.exit(" MOD_ITER0_FILE must differ from the reference model file (%s)." % MOD_REF_BASE)
-        print(f"Starting model: shift = {MOD_ITER0_SHIFT:g} (log10 Ohm.m), "
-              f"scale = {MOD_ITER0_SCALE:g}, applied to {MOD_ITER0_FILE} only.")
     if MOD_PERTURB_ITER0:
         print(f"MOD_PERTURB_ITER0: {MOD_ITER0_FILE} of every member gets its own RTO prior draw, "
               f"independent of the draw for {MOD_REF_BASE} (same alpha = {MOD_ALPHA:g}).")
@@ -799,13 +797,18 @@ else:
     MOD_ITER0_FILE = "resistivity_block_iter0.dat"
     MOD_ITER0_HOMOGENEOUS = False
     MOD_ITER0_RANGE = None
-    MOD_ITER0_SHIFT = 0.0
-    MOD_ITER0_SCALE = 1.0
 
 """
 Set up mode of data perturbations.
 """
 PERTURB_DAT = True
+
+if PLOT_ONLY:
+    if PERTURB_DAT:
+        print("PLOT_ONLY = True: forcing PERTURB_DAT = False "
+              "(no data perturbation this run).")
+    PERTURB_DAT = False
+
 if PERTURB_DAT:
     DAT_METHOD = "add"
     DAT_PDF = ["normal", 0., 1.]
@@ -873,6 +876,10 @@ PLOT_SLICES_ENS = False
 VIZ_N_SAMPLES = N_SAMPLES
 
 PLOT_ANY = PLOT_DATA or PLOT_MODEL or PLOT_SLICES_QC or PLOT_SLICES_ENS
+
+if PLOT_ONLY and not PLOT_ANY:
+    print("WARNING: PLOT_ONLY = True, but PLOT_DATA, PLOT_MODEL, PLOT_SLICES_QC and "
+          "PLOT_SLICES_ENS are all False: nothing will be generated or plotted.\n")
 
 if PLOT_ANY:
     PLOT_STR = ""
@@ -1148,17 +1155,26 @@ if PLOT_ANY:
 
 """
 Generate ensemble directories and copy template files.
+
+Skipped entirely when PLOT_ONLY = True: generate_directories re-copies
+COPY_LIST (referencemodel.dat, observe.dat) fresh from TEMPLATES into every
+member directory, which would silently overwrite the already-perturbed
+member files -- exactly the files PLOT_ONLY is meant to re-plot untouched.
 """
-dir_list = ens.generate_directories(alg="rto",
-                                    dir_base=ENSEMBLE_DIR + ENSEMBLE_NAME,
-                                    templates=TEMPLATES,
-                                    copy_list=COPY_LIST,
-                                    link_list=LINK_LIST,
-                                    n_samples=N_SAMPLES,
-                                    fromto=ENS_LIST,
-                                    relative_links=RELATIVE_LINKS,
-                                    out=True)
-print("\n")
+if PLOT_ONLY:
+    print("PLOT_ONLY = True: skipping generate_directories() -- member "
+          "directories and files are assumed to already exist.\n")
+else:
+    dir_list = ens.generate_directories(alg="rto",
+                                        dir_base=ENSEMBLE_DIR + ENSEMBLE_NAME,
+                                        templates=TEMPLATES,
+                                        copy_list=COPY_LIST,
+                                        link_list=LINK_LIST,
+                                        n_samples=N_SAMPLES,
+                                        fromto=ENS_LIST,
+                                        relative_links=RELATIVE_LINKS,
+                                        out=True)
+    print("\n")
 
 """
 Resolve the set of active member indices from ENS_LIST.
@@ -1168,6 +1184,16 @@ plots to reach non-existent member directories.
 """
 ENS_MEMBERS = ens._resolve_fromto(ENS_LIST, N_SAMPLES)
 print(f"Active members ({len(ENS_MEMBERS)}): {ENS_MEMBERS.tolist()}\n")
+
+if PLOT_ONLY:
+    _n_found = sum(os.path.isdir(ENSEMBLE_DIR + ENSEMBLE_NAME + f"{i}")
+                   for i in ENS_MEMBERS)
+    print(f"PLOT_ONLY: {_n_found} of {len(ENS_MEMBERS)} active member directories "
+          f"found under {ENSEMBLE_DIR + ENSEMBLE_NAME}<i>.")
+    if _n_found == 0:
+        print("  WARNING: none found -- check ENSEMBLE_DIR, ENSEMBLE_NAME, N_SAMPLES "
+              "and ENS_LIST against the generating run; every plot below will be skipped.")
+    print("")
 
 """
 Draw a random subset of ensemble members for visualization.
@@ -1195,6 +1221,9 @@ if PERTURB_DAT:
                                                out=True,
                                                derive_pt_from_z=DERIVE_PT_FROM_Z)
     print("data ensemble ready!")
+elif PLOT_ONLY:
+    print("PLOT_ONLY = True: observe.dat of the members is not touched (existing files are plotted).")
+    data_ensemble = None
 else:
     print("PERTURB_DAT = False: observe.dat of the members is not perturbed (copy of the template).")
     data_ensemble = None
@@ -1209,6 +1238,11 @@ are overlaid on the same axes.  VIZ_N_SITES randomly chosen sites are shown
 per row (all sites if VIZ_N_SITES is None).
 
 Helper: femtic_viz.plot_data_ensemble
+
+Independent of PERTURB_DAT: only reads observe.dat files from disk, so it
+works right after generation as well as in a PLOT_ONLY = True run against
+files generated earlier. Members missing observe.dat are warned about and
+skipped.
 """
 if PLOT_DATA:
     dat_orig_file = TEMPLATES + "observe.dat"
@@ -1223,6 +1257,9 @@ if PLOT_DATA:
     _ens_pos = {m: p for p, m in enumerate(ENS_MEMBERS)}
 
     for i_samp in VIZ_SAMPLES:
+        if not os.path.isfile(dat_ens_files[_ens_pos[i_samp]]):
+            print(f"  data: {dat_ens_files[_ens_pos[i_samp]]} not found -- skipped.")
+            continue
         fig_dat, axs_dat = fviz.plot_data_ensemble(
             orig_file=dat_orig_file,
             ens_files=dat_ens_files,
@@ -1263,8 +1300,6 @@ ens.sample_rto_prior (exact draws from N(0, (MOD_ALPHA R^T R)^-1), no rank trunc
 With MOD_PERTURB_ITER0 a second, independent set of draws perturbs the starting model
 resistivity_block_iter0.dat (same procedure); with MOD_ITER0_HOMOGENEOUS the starting
 model is instead replaced by a homogeneous constant, uniform in log10(rho) in MOD_ITER0_RANGE.
-MOD_ITER0_SHIFT / MOD_ITER0_SCALE shift and scale the perturbed starting model (not the
-reference model): log10(rho0) = template + shift + scale * draw.
 """
 if PERTURB_MOD:
     R = scs.load_npz(R_FILE + ".npz")
@@ -1287,14 +1322,15 @@ if PERTURB_MOD:
         perturb_iter0=MOD_PERTURB_ITER0,   # independent second draw for the iter0 file
         iter0_const_range=(MOD_ITER0_RANGE if MOD_ITER0_HOMOGENEOUS else None),  # homogeneous random iter0
         iter0_file=MOD_ITER0_FILE,
-        iter0_shift=MOD_ITER0_SHIFT,       # offset of the starting model, log10(Ohm.m)
-        iter0_scale=MOD_ITER0_SCALE,       # factor on its perturbation
         remove_mean=MOD_REMOVE_MEAN,
         rng=rng,
         out=True,
     )
     print("\n")
     print("model ensemble ready!")
+elif PLOT_ONLY:
+    print("PLOT_ONLY = True: the models of the members are not touched (existing files are plotted).")
+    model_ensemble = None
 else:
     print("PERTURB_MOD = False: the reference models of the members are not perturbed (copies of the template).")
     model_ensemble = None
@@ -1526,11 +1562,19 @@ Helper: femtic_viz.plot_ensemble_slices
 """
 if PLOT_SLICES_ENS:
     # Build the list of perturbed model files for all active members.
-    _ens_block_files = [
-        ENSEMBLE_DIR + ENSEMBLE_NAME + f"{i}/{MOD_REF_BASE}"
-        for i in ENS_MEMBERS
-    ]
-    _ens_labels = [f"{ENSEMBLE_NAME}{i}" for i in ENS_MEMBERS]
+    # Members whose file is missing on disk are warned about and left out
+    # (fviz.plot_ensemble_slices would stop with an error on the first one).
+    _ens_block_files = []
+    _ens_labels = []
+    for i in ENS_MEMBERS:
+        _f = ENSEMBLE_DIR + ENSEMBLE_NAME + f"{i}/{MOD_REF_BASE}"
+        if not os.path.isfile(_f):
+            print(f"  Ensemble: {_f} not found -- member left out.")
+            continue
+        _ens_block_files.append(_f)
+        _ens_labels.append(f"{ENSEMBLE_NAME}{i}")
+    if not _ens_block_files:
+        print("  Ensemble: no member model found -- ensemble slice plot skipped.")
 
     # ENS_SLICES go to plot_ensemble_slices as km -> m converted specs, as
     # before. A fault from two surface points (kind="profile", dip) or an
@@ -1575,7 +1619,8 @@ if PLOT_SLICES_ENS:
         show            = _SHOW_PLOTS,
         out             = True,
     )
-    print("ensemble slice plot saved.")
+    if _ens_block_files:
+        print("ensemble slice plot saved.")
 
 
 # ---------------------------------------------------------------------------
