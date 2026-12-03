@@ -559,7 +559,7 @@ MOD_BH_LEGEND_LOC = "best"
 #: 0.25 Ohm.m with xlim [1, 1e4]); the fractions still refer to all valid
 #: members, so such a level sums to less than 1. A per-entry "heat_bins"
 #: overrides this.
-MOD_BH_HEAT_BINS = 40
+MOD_BH_HEAT_BINS = 50
 #: Colour scale of the heat map, one scale (and one colour bar) per figure:
 #:   "fraction" : fraction of the valid members falling into a bin (a depth
 #:                level sums to 1 if all members are inside the range) --
@@ -579,13 +579,13 @@ MOD_BH_HEAT_BINS = 40
 #:                different size.
 #: The .npz always holds the fractions; "row_max", "pdf" and "count" are
 #: display options only.
-MOD_BH_HEAT_NORM = "pdf"
+MOD_BH_HEAT_NORM = "count"
 #: Colormap of the heat map (any Matplotlib name; light = few members). A
 #: single-hue light-to-dark map ("Greys", "Blues", "Purples", ...) keeps the
 #: lines on top readable. MOD_BH_STYLE["heatmap"] or an entry's
 #: style=dict(heatmap=dict(cmap=...)) overrides it; the colour bar uses the
 #: cmap of the first panel that draws a heat map.
-MOD_BH_HEAT_CMAP = "viridis"
+MOD_BH_HEAT_CMAP = "plasma_r"
 #: Shape of the colour scale between MOD_BH_HEAT_VMIN and MOD_BH_HEAT_VMAX:
 #:   "linear" : colour proportional to the value (default; unchanged output)
 #:   "sqrt"   : square-root scale -- lifts the low densities, keeps the
@@ -680,7 +680,7 @@ MOD_BH_ISO_LEVELS = None
 #: (give the levels away with MOD_BH_ISO_LABELS). In a panel that also draws a
 #: "heatmap" the lines are black unless MOD_BH_STYLE["isolines"] names a
 #: "cmap" or a "color".
-MOD_BH_ISO_CMAP = "viridis"
+MOD_BH_ISO_CMAP = "plasma_r"
 #: Gaussian smoothing of the density before it is contoured, in cells: a
 #: number (both directions) or (depth, resistivity), e.g. (0, 1) = one bin
 #: along resistivity. 0 = none. The histogram of a small ensemble is rough;

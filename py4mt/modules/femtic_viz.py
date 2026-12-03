@@ -1024,6 +1024,18 @@ Provenance:
                         are unchanged. Needs femtic.py of the same date.
                         Tested on synthetic data only.
                         AI-generated code -- review before production use.
+    2026-12-03 Claude Sonnet 5.5 (Anthropic)
+                        plot_ensemble_slices: new transpose (default False).
+                        True = the models side by side: one COLUMN per model
+                        (member file), one row per slice; the model label is
+                        the column title, the slice title the y label of the
+                        first column. For comparing a few models (reference
+                        model, perturbed prior, perturbed initial model);
+                        needs stat_rows=() (ValueError otherwise). The
+                        default figure is unchanged (byte-identical on a
+                        synthetic mesh).
+                        Tested on synthetic data only.
+                        AI-generated code -- review before production use.
     """
 
 from __future__ import annotations
@@ -8550,6 +8562,7 @@ def plot_ensemble_slices(
     cbar_location: Optional[str] = None,
     cbar_shrink: float = 0.7,
     cbar_thickness: Optional[float] = None,
+    transpose: bool = False,
     show: bool = False,
     out: bool = True,
 ) -> None:
@@ -8558,7 +8571,9 @@ def plot_ensemble_slices(
     Layout: one row per ensemble member, followed by optional statistical
     summary rows (mean, std, median of log10(rho) across all members).
     Columns correspond to the entries of *slices* -- the same slice-spec list
-    used by ``femtic_mod_plot.plot_model_slices``.
+    used by ``femtic_mod_plot.plot_model_slices``. With ``transpose=True``
+    the roles are swapped: one column per model, one row per slice (the
+    models side by side).
 
     The mesh is parsed **once** and slice polygon geometry is precomputed
     **once** per slice position; only the per-element resistivity vector is
@@ -8651,6 +8666,15 @@ def plot_ensemble_slices(
     cbar_thickness
         Joint bars only: thickness [inch]; ``None`` -> ``1.5 *
         label_fontsize / 72`` (at least 0.15).
+    transpose
+        ``False`` (default): one row per model, one column per slice.
+        ``True``: the models side by side -- one column per entry of
+        *member_files* (label = column title), one row per slice (slice title
+        = y label of the first column; ``panel_titles=False`` leaves it
+        out). Meant for a few models, e.g. a reference model, a perturbed
+        prior and a perturbed initial model. Not combinable with *stat_rows*
+        (``ValueError``; pass ``stat_rows=()``). The per-member figures
+        (*per_member_file*) keep their single-row layout.
     show
         If True, also display the joint figure interactively via
         ``plt.show()`` -- in addition to saving, when ``plot_file`` is
@@ -8696,6 +8720,11 @@ def plot_ensemble_slices(
     n_slices  = len(slices)
     stat_rows = list(stat_rows or [])
     n_rows    = n_members + len(stat_rows)
+    transpose = bool(transpose)
+    if transpose and stat_rows:
+        raise ValueError(
+            "plot_ensemble_slices: transpose=True cannot be combined with "
+            f"stat_rows={stat_rows!r}; pass stat_rows=().")
 
     if labels is None:
         labels = [f"Member {i}" for i in range(n_members)]
@@ -9127,13 +9156,22 @@ def plot_ensemble_slices(
     # -- build joint figure ----------------------------------------------------
     if out:
         print(f"  ensemble: building joint figure "
-              f"({n_rows} rows x {n_slices} cols) ...")
-    fig, axes = plt.subplots(
-        n_rows, n_slices,
-        figsize=(4.5 * n_slices, 3.5 * n_rows),
-        squeeze=False,
-    )
-    if panel_titles:
+              + (f"({n_slices} rows x {n_rows} cols, transposed) ..."
+                 if transpose else f"({n_rows} rows x {n_slices} cols) ..."))
+    if transpose:
+        # models side by side: axes[slice, model]
+        fig, axes = plt.subplots(
+            n_slices, n_rows,
+            figsize=(4.5 * n_rows, 3.5 * n_slices),
+            squeeze=False,
+        )
+    else:
+        fig, axes = plt.subplots(
+            n_rows, n_slices,
+            figsize=(4.5 * n_slices, 3.5 * n_rows),
+            squeeze=False,
+        )
+    if panel_titles and not transpose:
         for col, sg in enumerate(slice_geom):
             if sg is not None:
                 axes[0, col].set_title(sg["title"], fontsize=label_fontsize + 2)
@@ -9141,7 +9179,16 @@ def plot_ensemble_slices(
     for row, (mf, lbl, rho_plot) in enumerate(zip(member_files, labels, rho_plots)):
         with np.errstate(divide="ignore", invalid="ignore"):
             log_elem = np.where(rho_plot > 0, np.log10(rho_plot), np.nan)
-        _render_row(fig, axes[row], log_elem, lbl)
+        if transpose:
+            _render_row(fig, axes[:, row], log_elem, "")
+            axes[0, row].set_title(lbl, fontsize=label_fontsize + 2)
+        else:
+            _render_row(fig, axes[row], log_elem, lbl)
+    if transpose and panel_titles:
+        for s_idx, sg in enumerate(slice_geom):
+            if sg is not None:
+                axes[s_idx, 0].set_ylabel(sg["title"], fontsize=label_fontsize,
+                                          labelpad=4)
 
     for s_row, stat_name in enumerate(stat_rows):
         row = n_members + s_row
@@ -9158,7 +9205,7 @@ def plot_ensemble_slices(
         fig.suptitle(_sup, fontsize=(figure_title_fontsize
                                      if figure_title_fontsize is not None
                                      else label_fontsize + 4))
-    _finish_layout(fig, axes,
+    _finish_layout(fig, axes.T if transpose else axes,
                    ["member"] * n_members + list(stat_rows))
 
     if plot_file is not None:

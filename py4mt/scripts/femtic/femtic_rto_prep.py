@@ -483,6 +483,25 @@ Provenance:
               generating run (and the same N_SAMPLES, ENS_LIST,
               VIZ_N_SAMPLES) a plot-only run plots the same members.
               AI-generated; review before production use.
+
+2026-12-03  Claude Sonnet 5.5 (Anthropic)
+              New PLOT_SLICES_COMPARE (default False): per selected member
+              one figure with the reference model (TEMPLATES/
+              referencemodel.dat), the perturbed prior (the member's
+              referencemodel.dat) and the initial model (the member's
+              MOD_ITER0_FILE: the perturbed initial model with
+              MOD_PERTURB_ITER0 / MOD_START_FROM_PERTURBED /
+              MOD_ITER0_HOMOGENEOUS; the shared template otherwise) side by
+              side, one column per model, one row per slice
+              (COMPARE_SLICES), saved as rto_compare<PLOT_STR>.pdf in the
+              member's subdirectory. Settings COMPARE_*; limits, colour map,
+              ocean colour, fonts and colour-bar thickness are those of
+              ENS_*. Works with PLOT_ONLY (labels from the files: a symlink
+              = shared template, a copy of the perturbed prior, else
+              perturbed). Uses fviz.plot_ensemble_slices(transpose=True):
+              needs femtic_viz.py of the same date. Default False: nothing
+              changes. Tested on a mock mesh only.
+              AI-generated; review before production use.
 """
 
 import os
@@ -588,7 +607,7 @@ Plot-only mode.
 Set PLOT_ONLY = True to skip both ensemble-generation steps entirely
 (perturbed models via PERTURB_MOD, perturbed data via PERTURB_DAT) and
 jump straight to the plotting sections (PLOT_DATA / PLOT_MODEL /
-PLOT_SLICES_QC / PLOT_SLICES_ENS), which then re-plot the already-
+PLOT_SLICES_QC / PLOT_SLICES_ENS / PLOT_SLICES_COMPARE), which then re-plot the already-
 existing member files on disk. Use this to retune plot styling (cmap,
 slices, site overlay, stat rows, ...) without redrawing the ensemble.
 PERTURB_MOD and PERTURB_DAT below are forced to False when
@@ -867,6 +886,14 @@ PLOT_MODEL = True #True
 #: joint member x slice figure.
 PLOT_SLICES_QC = False
 PLOT_SLICES_ENS = False
+#: Reference model, perturbed prior and initial model side by side: per selected
+#: member one figure, one column per model, one row per slice (COMPARE_SLICES),
+#: saved as rto_compare<PLOT_STR>.pdf in the member's subdirectory. The models:
+#: the reference model = TEMPLATES/referencemodel.dat (unperturbed); the
+#: perturbed prior = the member's referencemodel.dat; the initial model = the
+#: member's MOD_ITER0_FILE (the perturbed initial model with MOD_PERTURB_ITER0,
+#: MOD_START_FROM_PERTURBED or MOD_ITER0_HOMOGENEOUS, else the shared template).
+PLOT_SLICES_COMPARE = False
 
 # Number of ensemble members to include in the diagnostic plots (drawn without
 # replacement from the active members). The draw of VIZ_SAMPLES below is made
@@ -875,11 +902,13 @@ PLOT_SLICES_ENS = False
 # the plot switches.
 VIZ_N_SAMPLES = N_SAMPLES
 
-PLOT_ANY = PLOT_DATA or PLOT_MODEL or PLOT_SLICES_QC or PLOT_SLICES_ENS
+PLOT_ANY = (PLOT_DATA or PLOT_MODEL or PLOT_SLICES_QC or PLOT_SLICES_ENS
+            or PLOT_SLICES_COMPARE)
 
 if PLOT_ONLY and not PLOT_ANY:
-    print("WARNING: PLOT_ONLY = True, but PLOT_DATA, PLOT_MODEL, PLOT_SLICES_QC and "
-          "PLOT_SLICES_ENS are all False: nothing will be generated or plotted.\n")
+    print("WARNING: PLOT_ONLY = True, but PLOT_DATA, PLOT_MODEL, PLOT_SLICES_QC, "
+          "PLOT_SLICES_ENS and PLOT_SLICES_COMPARE are all False: nothing will be "
+          "generated or plotted.\n")
 
 if PLOT_ANY:
     PLOT_STR = ""
@@ -1148,6 +1177,29 @@ if PLOT_ANY:
     ENS_CBAR_SHRINK    = 0.7
     ENS_CBAR_THICKNESS = None   # cm; None = automatic
 
+    # --- Reference model | perturbed prior | initial model (PLOT_SLICES_COMPARE) --
+    #: One row per slice (same slice specs as MOD_SLICES / ENS_SLICES), one column
+    #: per model. Limits (ENS_XLIM/YLIM/ZLIM), colour map and range (ENS_CMAP,
+    #: ENS_CLIM), ocean colour, font sizes, panel titles (the slice titles, as y
+    #: label of the first column) and colour-bar size are those of ENS_*.
+    COMPARE_SLICES     = ENS_SLICES
+    #: Members to draw: None = the VIZ_SAMPLES of the other per-member plots, or a
+    #: list of member numbers, e.g. [0, 5, 17].
+    COMPARE_MEMBERS    = None
+    #: Column titles [reference, prior, initial]; None = automatic: "reference
+    #: model", "perturbed prior" and, for the member's MOD_ITER0_FILE, "perturbed
+    #: initial" (a real file), "initial (= perturbed prior)" (a copy of the
+    #: perturbed prior, MOD_START_FROM_PERTURBED) or "initial (unperturbed
+    #: template)" (the shared symlink).
+    COMPARE_LABELS     = None
+    #: Figure title: "auto" = "<ensemble name><member>"; None / False / "" = none;
+    #: text with {label} ("<ensemble name><member>") and {index} (member number).
+    COMPARE_TITLE      = "auto"
+    #: Colour bar: "panel" / None = one next to every panel; "right", "left",
+    #: "top", "bottom" = ONE joint bar (default: at the bottom).
+    COMPARE_CBAR_LOCATION = "bottom"
+    COMPARE_DPI        = ENS_PLOT_DPI
+
     # --- QC slice plot of perturbed initial models ---------------------------
     #: PLOT_SLICES_QC (True = one slice figure per selected member) is set above,
     #: with the other plot switches.
@@ -1348,7 +1400,7 @@ PLOT_MODEL:     same call but for the ensemble member's final-iterate model
                 (or iter0 before inversion).  Saved as rto_model<PLOT_STR>.pdf.
 Both flags are independent; set either or both to True.
 """
-if PLOT_MODEL or PLOT_SLICES_QC or PLOT_SLICES_ENS:
+if PLOT_MODEL or PLOT_SLICES_QC or PLOT_SLICES_ENS or PLOT_SLICES_COMPARE:
 
     # --- resolve UTM origin --------------------------------------------------
     _mod_utm_origin_lat = MOD_UTM_ORIGIN_LAT
@@ -1621,6 +1673,95 @@ if PLOT_SLICES_ENS:
     )
     if _ens_block_files:
         print("ensemble slice plot saved.")
+
+
+"""
+Reference model | perturbed prior | initial model, side by side
+-----------------------------------------------------------
+Per selected member one figure, one column per model, one row per slice of
+COMPARE_SLICES (femtic_viz.plot_ensemble_slices, transpose=True):
+  reference model   TEMPLATES/referencemodel.dat (unperturbed, the same for all)
+  perturbed prior   <member>/referencemodel.dat
+  initial model     <member>/MOD_ITER0_FILE
+Saved as <member>/rto_compare<PLOT_STR>.pdf. All three use one colour scale.
+"""
+if PLOT_SLICES_COMPARE:
+    import filecmp
+
+    _cmp_members = VIZ_SAMPLES if COMPARE_MEMBERS is None else list(COMPARE_MEMBERS)
+    if not os.path.isfile(MOD_REF):
+        print(f"  Compare: reference model {MOD_REF} not found -- skipped.")
+        _cmp_members = []
+
+    # slices as for the ensemble figure (km -> m; resolved only for a fault from
+    # two surface points / `overlay` / `panel=False`)
+    _cmp_slices = fem.slices_km_to_m(COMPARE_SLICES)
+    if _cmp_slices and any(
+            sp.get("kind") == "profile" or sp.get("overlay")
+            or sp.get("panel") is False for sp in _cmp_slices):
+        _cmp_slices = fem.resolve_slice_positions(
+            _cmp_slices,
+            _mod_utm_zone, _mod_utm_northern,
+            _mod_utm_origin_e, _mod_utm_origin_n,
+            _mod_utm_origin_lat, _mod_utm_origin_lon,
+            verbose=False,
+        )
+
+    for i_cmp in _cmp_members:
+        _mdir = ENSEMBLE_DIR + ENSEMBLE_NAME + f"{i_cmp}/"
+        _f_prior = _mdir + MOD_REF_BASE
+        _f_init = _mdir + MOD_ITER0_FILE
+        _miss = [f for f in (_f_prior, _f_init) if not os.path.isfile(f)]
+        if _miss:
+            print(f"  Compare: member {i_cmp}: {_miss[0]} not found -- skipped.")
+            continue
+        if COMPARE_LABELS is not None:
+            _cmp_labels = list(COMPARE_LABELS)
+        else:
+            if os.path.islink(_f_init):
+                _l_init = "initial (unperturbed template)"
+            elif filecmp.cmp(_f_prior, _f_init, shallow=False):
+                _l_init = "initial (= perturbed prior)"
+            else:
+                _l_init = "perturbed initial"
+            _cmp_labels = ["reference model", "perturbed prior", _l_init]
+        if COMPARE_TITLE is None or COMPARE_TITLE is False or COMPARE_TITLE == "":
+            _cmp_title = False
+        elif COMPARE_TITLE == "auto":
+            _cmp_title = f"{ENSEMBLE_NAME}{i_cmp}"
+        else:
+            _cmp_title = str(COMPARE_TITLE).format(
+                label=f"{ENSEMBLE_NAME}{i_cmp}", index=i_cmp)
+        _cmp_pdf = _mdir + f"rto_compare{PLOT_STR}.pdf"
+        fviz.plot_ensemble_slices(
+            member_files    = [MOD_REF, _f_prior, _f_init],
+            mesh_file       = MOD_MESH,
+            slices          = _cmp_slices,
+            labels          = _cmp_labels,
+            stat_rows       = (),
+            transpose       = True,
+            cmap            = ENS_CMAP,
+            clim            = ENS_CLIM,
+            xlim            = _lim_km_to_m(ENS_XLIM, "ENS_XLIM"),
+            ylim            = _lim_km_to_m(ENS_YLIM, "ENS_YLIM"),
+            zlim            = _lim_km_to_m(ENS_ZLIM, "ENS_ZLIM"),
+            ocean_color     = ENS_OCEAN_COLOR,
+            ocean_value     = 0.25,
+            tick_fontsize   = ENS_TICK_FONTSIZE,
+            label_fontsize  = ENS_LABEL_FONTSIZE,
+            figure_title    = _cmp_title,
+            panel_titles    = bool(ENS_PANEL_TITLES),
+            cbar_location   = COMPARE_CBAR_LOCATION,
+            cbar_shrink     = ENS_CBAR_SHRINK,
+            cbar_thickness  = (ENS_CBAR_THICKNESS / 2.54
+                               if ENS_CBAR_THICKNESS is not None else None),
+            plot_file       = _cmp_pdf,
+            dpi             = COMPARE_DPI,
+            show            = _SHOW_PLOTS,
+            out             = OUT,
+        )
+        print(f"  compare plot saved: {_cmp_pdf}")
+    print("compare plots done.")
 
 
 # ---------------------------------------------------------------------------
