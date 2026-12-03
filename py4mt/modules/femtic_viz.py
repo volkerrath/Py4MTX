@@ -1036,6 +1036,28 @@ Provenance:
                         synthetic mesh).
                         Tested on synthetic data only.
                         AI-generated code -- review before production use.
+    2026-12-03b Claude Sonnet 5.5 (Anthropic)
+                        plot_data_ensemble: new layout="site" (default
+                        "sample" = the old figure, unchanged). One ROW per MT
+                        site, one column per panel: in every axes the ORIGINAL
+                        data with errors (solid) and the PERTURBED data with
+                        errors (dashed, same colour per component) of that
+                        site only; several samples are overlaid. The sites are
+                        chosen among those that carry the data of the panels
+                        (the old draw took n_sites from the flat list of MT +
+                        VTF + PT entries, so n_sites=3 could show fewer than 3
+                        MT sites, or none), seeded (site_seed) or given by
+                        name (site_names), and matched to the perturbed file
+                        by name. New public select_data_sites() makes the
+                        same choice once for many figures. error_style 'bar'
+                        / 'both' now work in this layout (the data_viz
+                        plotters have no such style; 'bar' fell back to
+                        'shade' with a warning). The error bands take the
+                        colour of their curve; the period axis always runs
+                        left to right (the number of plotter calls decided it
+                        before). The default layout="sample" is unchanged.
+                        Tested on synthetic observe.dat files only.
+                        AI-generated code -- review before production use.
     """
 
 from __future__ import annotations
@@ -2661,6 +2683,21 @@ DEFAULT_COMP_MARKERS: dict = {
     "inv": "^",   # invariants -- triangles-up
 }
 
+#: Default colour per impedance component in ``layout="site"`` of
+#: :func:`plot_data_ensemble` (original and perturbed curve of a component share
+#: it). Components not listed (invariants) take the Matplotlib colour cycle.
+DEFAULT_COMP_COLORS: dict = {
+    "xy": "tab:blue",
+    "yx": "tab:red",
+    "xx": "tab:green",
+    "yy": "tab:orange",
+}
+
+# data key a panel type needs in the dicts of _observe_to_site_list
+_PANEL_KEY = {"rho": "Z", "phase": "Z", "tipper": "T", "pt": "P"}
+_PANEL_TITLE = {"rho": "apparent resistivity", "phase": "phase",
+                "tipper": "tipper", "pt": "phase tensor"}
+
 # Set of recognised diagonal component labels (lowercase).
 _DIAG_COMPS = {"xx", "yy"}
 # Set of recognised off-diagonal component labels (lowercase).
@@ -2801,6 +2838,10 @@ def plot_data_ensemble(
     phase_wrap_mode: str = "direct",
     phase_wrap_style: Optional[Union[dict, bool]] = None,
     phase_wrap_range: Tuple[float, float] = (-180.0, 180.0),
+    layout: str = "sample",
+    site_names: Optional[Sequence[Union[str, int]]] = None,
+    site_seed: Optional[int] = None,
+    comp_colors: Optional[dict] = None,
     out: bool = True,
 ) -> Tuple[Any, np.ndarray]:
     """Joint plot of original and perturbed MT data for a fixed list of samples.
@@ -2810,6 +2851,15 @@ def plot_data_ensemble(
     Within each cell the original curves (solid) and the perturbed curves
     (dashed) for a randomly drawn subset of MT sites are overlaid on the same
     axes.
+
+    With ``layout="site"`` the figure is organised by site instead: **rows**
+    = MT sites, **columns** = panels, and every axes shows ONE site, its
+    original data with errors (solid) and its perturbed data with errors
+    (dashed, the same colour per component); with several *sample_indices* the
+    perturbed curves of all samples are overlaid. Only sites that carry the
+    data of the panels are candidates (``'rho'`` / ``'phase'``: MT
+    impedances), so ``n_sites=3`` always gives 3 rows (fewer only if the file
+    has fewer such sites), and a perturbed site is found by its station name.
 
     Follows the ``data_viz`` philosophy: if *fig* / *axs* are provided they
     are used directly; otherwise a new figure is created.  ``(fig, axs)`` is
@@ -2856,7 +2906,10 @@ def plot_data_ensemble(
     n_sites : int or None, optional
         Number of MT sites drawn (without replacement) per row.  The same
         random subset is used across all columns in a row.  ``None`` = all
-        sites.
+        sites.  ``layout="sample"``: drawn from the flat list of all entries
+        of the file (MT, VTF and PT), unseeded.  ``layout="site"``: the number
+        of ROWS, drawn from the sites that have the data of the panels, with
+        ``site_seed``.
     alpha_orig : float, optional
         Opacity for the **original** curves (default ``1.0``).
     alpha_pert : float, optional
@@ -2907,6 +2960,23 @@ def plot_data_ensemble(
         gap only, no connection.
     phase_wrap_range : (float, float), optional
         The phase window, default ``(-180, 180)``.
+    layout : {"sample", "site"}, optional
+        ``"sample"`` (default): one row per sample, the chosen sites overlaid
+        in one axes (the figure of earlier versions, unchanged). ``"site"``:
+        one row per site, one site per axes; see above. Added 2026-12-03.
+    site_names : sequence of str or int, optional
+        ``layout="site"`` only: the stations to show, by name (first token of
+        the station line of the MT block), in this order; overrides
+        *n_sites*. ``ValueError`` if a name is not in the original file.
+        Use :func:`select_data_sites` to choose once for many figures.
+    site_seed : int or None, optional
+        ``layout="site"`` only: seed of the draw of *n_sites* sites;
+        ``None`` = a different choice per call.
+    comp_colors : dict or None, optional
+        ``layout="site"`` only: colour per component, merged over
+        :data:`DEFAULT_COMP_COLORS` (xy blue, yx red, xx green, yy orange).
+        Original and perturbed curve of a component share the colour, and so
+        does its error band or bar.
     out : bool, optional
         Print progress messages.
 
@@ -2914,9 +2984,10 @@ def plot_data_ensemble(
     -------
     fig : matplotlib.figure.Figure
     axs : numpy.ndarray of matplotlib.axes.Axes
-        Shape ``(n_samples, n_panels)``.  When *what* is a single string the
-        shape is ``(n_samples, 1)`` -- index with ``axs[:, 0]`` if you need the
-        1-D array of rows.
+        Shape ``(n_samples, n_panels)`` (``layout="site"``: ``(n_sites,
+        n_panels)``, rows in the order of *site_names* / the file).  When
+        *what* is a single string the shape is ``(n_samples, 1)`` -- index
+        with ``axs[:, 0]`` if you need the 1-D array of rows.
 
     Notes
     -----
@@ -2926,12 +2997,40 @@ def plot_data_ensemble(
 
     **Error styles** ``'bar'`` / ``'both'`` require the ``data_viz`` plotter
     to accept an ``error_style`` kwarg; otherwise falls back to ``'shade'``
-    with a one-time ``warnings.warn``.
+    with a one-time ``warnings.warn``. The ``data_viz`` plotters have none, so
+    in ``layout="sample"`` these styles always give ``'shade'``. In
+    ``layout="site"`` the bars are drawn here (``'rho'`` and ``'phase'``
+    panels, +-1 sigma of the impedance errors, every ``markevery``-th period);
+    ``'tipper'`` / ``'pt'`` panels show ``'shade'``.
 
     Data files are read via :func:`femtic.observe_to_site_viz_list` (through
     ``_observe_to_site_list``).  FEMTIC stores Z in SI Ohm; the helper converts
     to mV/km/nT before passing to ``data_viz.datadict_to_plot_df``.
     """
+    _lay = str(layout).lower()
+    if _lay not in ("sample", "site"):
+        raise ValueError(
+            f"plot_data_ensemble: layout must be 'sample' or 'site', got {layout!r}.")
+    if _lay == "site":
+        return _plot_data_by_site(
+            orig_file, ens_files, sample_indices,
+            what=what, comps=comps, show_errors=show_errors,
+            show_errors_orig=show_errors_orig, show_errors_pert=show_errors_pert,
+            error_style_orig=error_style_orig, error_style_pert=error_style_pert,
+            n_sites=n_sites, site_names=site_names, site_seed=site_seed,
+            alpha_orig=alpha_orig, alpha_pert=alpha_pert,
+            comp_markers=comp_markers, comp_colors=comp_colors,
+            markersize=markersize, markevery=markevery,
+            perlims=perlims, rholims=rholims, phslims=phslims,
+            vtflims=vtflims, ptlims=ptlims, figsize=figsize, fig=fig, axs=axs,
+            tick_fontsize=tick_fontsize, label_fontsize=label_fontsize,
+            phase_wrap_mode=phase_wrap_mode, phase_wrap_style=phase_wrap_style,
+            phase_wrap_range=phase_wrap_range, out=out)
+    if site_names is not None or site_seed is not None or comp_colors is not None:
+        raise ValueError(
+            "plot_data_ensemble: site_names, site_seed and comp_colors belong "
+            "to layout='site'.")
+
     plt_ = _require_mpl()
 
     try:
@@ -3226,6 +3325,371 @@ def plot_data_ensemble(
                   f"{n_panels} panel(s))")
 
     fig.tight_layout()
+    return fig, axs_arr
+
+
+def _select_sites(
+    sites: list,
+    what_list: Sequence[str],
+    n_sites: Optional[int],
+    site_names: Optional[Sequence[Union[str, int]]],
+    seed: Optional[int],
+    out: bool = False,
+) -> list:
+    """Site names for the rows of ``layout="site"`` (see select_data_sites)."""
+    keys = [_PANEL_KEY[str(w).lower()] for w in what_list]
+    per_key: dict = {}
+    for k in dict.fromkeys(keys):
+        per_key[k] = list(dict.fromkeys(
+            str(s.get("name", "")) for s in sites if k in s))
+    first = per_key[keys[0]]
+    both = [nm for nm in first if all(nm in per_key[k] for k in per_key)]
+    pool = both if both else first
+    if out and not both and len(per_key) > 1:
+        print("  sites: no station name carries the data of all panels "
+              f"({', '.join(sorted(per_key))}); the rows are taken from the "
+              f"first panel type, the other panels stay empty where the name "
+              f"is missing.")
+
+    if site_names is not None:
+        names = [str(n) for n in site_names]
+        if not names:
+            raise ValueError("site_names is empty.")
+        known = set(nm for lst in per_key.values() for nm in lst)
+        missing = [n for n in names if n not in known]
+        if missing:
+            avail = sorted(known, key=lambda s: (len(s), s))
+            more = " ..." if len(avail) > 30 else ""
+            raise ValueError(
+                f"site_names {missing} not found in the original data "
+                f"(panels {list(what_list)}); available: {avail[:30]}{more}.")
+        return names
+
+    if not pool:
+        raise ValueError(
+            f"no site with the data of the panels {list(what_list)} in the "
+            f"original file.")
+    if n_sites is None or int(n_sites) >= len(pool):
+        chosen = list(pool)
+    else:
+        if int(n_sites) < 1:
+            raise ValueError(f"n_sites must be >= 1 or None, got {n_sites!r}.")
+        rng = np.random.default_rng(seed)
+        idx = sorted(rng.choice(len(pool), size=int(n_sites),
+                                replace=False).tolist())
+        chosen = [pool[i] for i in idx]
+    if out:
+        print(f"  sites ({len(chosen)} of {len(pool)}): {', '.join(chosen)}")
+    return chosen
+
+
+def select_data_sites(
+    orig_file: Union[str, Path],
+    what: Union[str, Sequence[str]] = "rho",
+    *,
+    n_sites: Optional[int] = None,
+    site_names: Optional[Sequence[Union[str, int]]] = None,
+    seed: Optional[int] = None,
+    out: bool = False,
+) -> list:
+    """Choose the MT sites for the data figures, once, from the original file.
+
+    The same rule as ``plot_data_ensemble(..., layout="site")``: only sites that
+    carry the data of the panels in *what* (``'rho'`` / ``'phase'`` need MT
+    impedances, ``'tipper'`` a VTF block, ``'pt'`` a PT block) are candidates,
+    and a station name present in all panel types is preferred. Call it once
+    and pass the result as ``site_names`` to every figure, so that all
+    members show the same sites.
+
+    Parameters
+    ----------
+    orig_file : str or Path
+        The original ``observe.dat``.
+    what : str or sequence of str
+        Panel types, as in :func:`plot_data_ensemble`.
+    n_sites : int or None
+        Number of sites drawn (without replacement) from the candidates, in
+        file order; ``None`` or more than available = all candidates.
+    site_names : sequence of str or int, optional
+        Explicit station names (first token of the station line); overrides
+        *n_sites*. ``ValueError`` if one is not in the file.
+    seed : int or None
+        Seed of the draw; ``None`` = fresh entropy (a different choice per
+        call, so choose once and reuse the result).
+    out : bool
+        Print the choice.
+
+    Returns
+    -------
+    list of str
+        Station names, one per row.
+    """
+    try:
+        import femtic as fem  # type: ignore
+    except Exception as e:  # pragma: no cover
+        raise ImportError("femtic.py is required for select_data_sites.") from e
+    what_list = [what] if isinstance(what, str) else list(what)
+    for w in what_list:
+        if str(w).lower() not in _PANEL_KEY:
+            raise ValueError(f"select_data_sites: unknown panel type {w!r}. "
+                             f"Choose from {list(_PANEL_KEY)}.")
+    sites = _observe_to_site_list(orig_file, fem)
+    return _select_sites(sites, what_list, n_sites, site_names, seed, out)
+
+
+def _plot_data_by_site(
+    orig_file, ens_files, sample_indices, *,
+    what, comps, show_errors, show_errors_orig, show_errors_pert,
+    error_style_orig, error_style_pert, n_sites, site_names, site_seed,
+    alpha_orig, alpha_pert, comp_markers, comp_colors, markersize, markevery,
+    perlims, rholims, phslims, vtflims, ptlims, figsize, fig, axs,
+    tick_fontsize, label_fontsize, phase_wrap_mode, phase_wrap_style,
+    phase_wrap_range, out,
+):
+    """``layout="site"`` of :func:`plot_data_ensemble` (one row per site)."""
+    import warnings
+    plt_ = _require_mpl()
+    from matplotlib.lines import Line2D
+    try:
+        import femtic as fem  # type: ignore
+    except Exception as e:  # pragma: no cover
+        raise ImportError("femtic.py is required for plot_data_ensemble.") from e
+    try:
+        import data_viz  # type: ignore
+    except Exception as e:  # pragma: no cover
+        raise ImportError("data_viz.py is required for plot_data_ensemble.") from e
+
+    _plotter_map = {"rho": data_viz.add_rho, "phase": data_viz.add_phase,
+                    "tipper": data_viz.add_tipper, "pt": data_viz.add_pt}
+    if str(phase_wrap_mode).lower() not in ("direct", "short", "off"):
+        raise ValueError(
+            "plot_data_ensemble: phase_wrap_mode must be 'direct', 'short' or "
+            f"'off', got {phase_wrap_mode!r}.")
+    _wrap_kw = dict(wrap_mode=str(phase_wrap_mode).lower(),
+                    wrap_style=phase_wrap_style,
+                    wrap_range=tuple(phase_wrap_range))
+    _wrap_gid = getattr(data_viz, "PHASE_WRAP_GID", None)
+
+    what_list = [what] if isinstance(what, str) else list(what)
+    for w in what_list:
+        if str(w).lower() not in _plotter_map:
+            raise ValueError(
+                f"plot_data_ensemble: unknown panel type {w!r}. "
+                f"Choose from {list(_plotter_map)}.")
+    what_list = [str(w).lower() for w in what_list]
+    n_panels = len(what_list)
+    if isinstance(comps, str):
+        comps_list = [comps] * n_panels
+    else:
+        comps_list = list(comps)
+        if len(comps_list) != n_panels:
+            raise ValueError(
+                f"plot_data_ensemble: 'comps' has {len(comps_list)} entries "
+                f"but 'what' has {n_panels}.")
+    panel_comps = []
+    for w, c in zip(what_list, comps_list):
+        if w in ("rho", "phase") and c:
+            panel_comps.append([s.strip() for s in c.split(",") if s.strip()])
+        else:
+            panel_comps.append([])
+
+    n_samples = len(sample_indices)
+    if n_samples == 0:
+        raise ValueError("plot_data_ensemble: sample_indices is empty.")
+
+    _show_orig = show_errors if show_errors_orig is None else show_errors_orig
+    _show_pert = show_errors if show_errors_pert is None else show_errors_pert
+    _valid = ("shade", "bar", "both")
+    _style_orig = error_style_orig if error_style_orig in _valid else "shade"
+    _style_pert = error_style_pert if error_style_pert in _valid else "shade"
+
+    _use_markers = True
+    if comp_markers is None:
+        _markers = dict(DEFAULT_COMP_MARKERS)
+    elif len(comp_markers) == 0:
+        _use_markers, _markers = False, {}
+    else:
+        _markers = {**DEFAULT_COMP_MARKERS, **comp_markers}
+    _colors = {**DEFAULT_COMP_COLORS,
+               **{str(k).lower(): v for k, v in (comp_colors or {}).items()}}
+    _ylim = {"rho": rholims, "phase": phslims, "tipper": vtflims, "pt": ptlims}
+
+    # ---- the data: sites by (data key, name) --------------------------------
+    def _table(sites):
+        tab: dict = {}
+        for s in sites:
+            for k in ("Z", "T", "P"):
+                if k in s:
+                    tab.setdefault(k, {}).setdefault(str(s.get("name", "")), s)
+        return tab
+
+    orig_sites = _observe_to_site_list(orig_file, fem)
+    if out:
+        print(f"plot_data_ensemble (layout 'site'): original read from "
+              f"{orig_file} ({len(orig_sites)} sites)")
+    rows = _select_sites(orig_sites, what_list, n_sites, site_names,
+                         site_seed, out)
+    orig_tab = _table(orig_sites)
+    pert_tabs = [_table(_observe_to_site_list(ens_files[i], fem))
+                 for i in sample_indices]
+    n_rows = len(rows)
+
+    # ---- figure -------------------------------------------------------------
+    if figsize is None:
+        figsize = (5 * n_panels, 3 * n_rows)
+    if fig is None or axs is None:
+        fig, _axs = plt_.subplots(n_rows, n_panels, figsize=figsize,
+                                  squeeze=False)
+        axs_arr = _axs
+    else:
+        axs_arr = np.asarray(axs)
+        if axs_arr.size != n_rows * n_panels:
+            raise ValueError(
+                f"plot_data_ensemble: axs has {axs_arr.size} axes, layout "
+                f"'site' needs {n_rows} (sites) x {n_panels} (panels).")
+        axs_arr = axs_arr.reshape(n_rows, n_panels)
+
+    # ---- helpers ------------------------------------------------------------
+    _warned: set = set()
+
+    def _warn_once(key, msg):
+        if key not in _warned:
+            _warned.add(key)
+            warnings.warn(msg, stacklevel=4)
+
+    def _marker_for(comp):
+        return _markers.get(_comp_class(comp), "none") if _use_markers else "none"
+
+    def _new_lines(ax, before):
+        return [ln for ln in ax.lines if ln not in before
+                and not (_wrap_gid is not None and ln.get_gid() == _wrap_gid)]
+
+    def _bars(ax, w, site, comp, colour, alpha):
+        """Error bars (rho / phase panels) from the 1-sigma errors of Z."""
+        df = data_viz.datadict_to_plot_df(site)
+        ycol = ("rho_" if w == "rho" else "phi_") + comp.lower()
+        ecol = ycol + "_err"
+        if ycol not in df.columns or ecol not in df.columns:
+            return
+        x = df["period"].to_numpy(float)
+        y = df[ycol].to_numpy(float)
+        e = np.abs(df[ecol].to_numpy(float))
+        ok = np.isfinite(x) & np.isfinite(y) & np.isfinite(e) & (e > 0.0)
+        if not ok.any():
+            return
+        x, y, e = x[ok], y[ok], e[ok]
+        lo = np.minimum(e, 0.999 * y) if w == "rho" else e   # stay > 0 on log y
+        kw = {}
+        if isinstance(markevery, (int, np.integer)) and markevery > 1:
+            kw["errorevery"] = int(markevery)
+        ax.errorbar(x, y, yerr=[lo, e], fmt="none", color=colour,
+                    ecolor=colour, elinewidth=0.9, capsize=2.0,
+                    alpha=min(1.0, alpha + 0.3), **kw)
+
+    def _draw_cell(ax, col, site, show_err, style, alpha, ls, collect):
+        w = what_list[col]
+        plotter = _plotter_map[w]
+        pkw = dict(_wrap_kw) if w == "phase" else {}
+        use_shade = bool(show_err) and style in ("shade", "both")
+        use_bar = bool(show_err) and style in ("bar", "both")
+        if use_bar and w not in ("rho", "phase"):
+            _warn_once("bar_" + w, f"plot_data_ensemble: error_style 'bar' / "
+                       f"'both' is available for 'rho' and 'phase' panels; the "
+                       f"{w!r} panel shows 'shade'.")
+            use_bar, use_shade = False, True
+        comp_list = panel_comps[col]
+        if comp_list:
+            for comp in comp_list:
+                lb, lc = list(ax.lines), list(ax.collections)
+                kw = dict(pkw)
+                c0 = _colors.get(comp.lower())
+                if c0 is not None:
+                    kw["color"] = c0
+                plotter(site, ax=ax, show_errors=use_shade, legend=False,
+                        alpha=alpha, linestyle=ls, comps=comp, **kw)
+                new = _new_lines(ax, lb)
+                colour = new[0].get_color() if new else c0
+                for cl in ax.collections:          # band = colour of its curve
+                    if cl not in lc and colour is not None:
+                        cl.set_facecolor(colour)
+                for ln in new:
+                    ln.set_marker(_marker_for(comp))
+                    ln.set_markersize(markersize)
+                    if markevery is not None:
+                        ln.set_markevery(markevery)
+                if use_bar and colour is not None:
+                    _bars(ax, w, site, comp, colour, alpha)
+                if collect is not None and new:
+                    collect.append(new[0])
+        else:
+            lb = list(ax.lines)
+            plotter(site, ax=ax, show_errors=use_shade, legend=False,
+                    alpha=alpha, linestyle=ls)
+            new = _new_lines(ax, lb)
+            for ln in new:
+                ln.set_marker(_marker_for("inv"))
+                ln.set_markersize(markersize)
+                if markevery is not None:
+                    ln.set_markevery(markevery)
+            if collect is not None:
+                collect.extend(new)
+
+    # ---- main loop: rows = sites, columns = panels ----------------------------
+    for r, nm in enumerate(rows):
+        for c, w in enumerate(what_list):
+            ax = axs_arr[r, c]
+            key = _PANEL_KEY[w]
+            ax.set_title(f"site {nm} -- {_PANEL_TITLE[w]}", fontsize=label_fontsize)
+            so = orig_tab.get(key, {}).get(nm)
+            if so is None:
+                ax.text(0.5, 0.5, f"no {w} data for site {nm}",
+                        transform=ax.transAxes, ha="center", va="center",
+                        fontsize=label_fontsize)
+                continue
+            handles: list = []
+            ax.set_prop_cycle(None)
+            _draw_cell(ax, c, so, _show_orig, _style_orig, alpha_orig, "-",
+                       handles)
+            n_pert = 0
+            for j, tab in enumerate(pert_tabs):
+                sp = tab.get(key, {}).get(nm)
+                if sp is None:
+                    _warn_once(("pert", sample_indices[j], key, nm),
+                               f"plot_data_ensemble: site {nm!r} has no "
+                               f"{w} data in sample {sample_indices[j]}.")
+                    continue
+                ax.set_prop_cycle(None)      # same colours as the original
+                _draw_cell(ax, c, sp, _show_pert, _style_pert, alpha_pert,
+                           "--", None)
+                n_pert += 1
+
+            hs = [h for h in handles if not str(h.get_label()).startswith("_")]
+            sig = " +/- 1 sigma"
+            hs.append(Line2D([0], [0], color="0.25", ls="-", lw=1.2,
+                             label="original" + (sig if _show_orig else "")))
+            hs.append(Line2D([0], [0], color="0.25", ls="--", lw=1.2,
+                             label=("perturbed" if n_pert <= 1
+                                    else f"perturbed ({n_pert} samples)")
+                             + (sig if _show_pert else "")))
+            ax.legend(handles=hs, fontsize=tick_fontsize)
+            ax.tick_params(labelsize=tick_fontsize)
+
+            if ax.xaxis_inverted():     # period increases to the right
+                ax.invert_xaxis()
+            if perlims is not None:
+                ax.set_xlim(perlims)
+            if _ylim.get(w) is not None:
+                ax.set_ylim(_ylim[w])
+
+    _si = [str(i) for i in sample_indices]
+    _txt = ("sample " + _si[0]) if len(_si) == 1 else (
+        "samples " + ", ".join(_si[:8]) + (" ..." if len(_si) > 8 else ""))
+    _h = float(fig.get_figheight())       # keep a fixed gap (inch) for the title
+    fig.suptitle(f"{_txt}: original (solid) and perturbed (dashed) data",
+                 fontsize=label_fontsize + 1, y=1.0 - 0.1 / _h, va="top")
+    fig.tight_layout(rect=(0.0, 0.0, 1.0, 1.0 - 0.55 / _h))
+    if out:
+        print(f"  {_txt} done ({n_rows} sites, {n_panels} panel(s))")
     return fig, axs_arr
 
 

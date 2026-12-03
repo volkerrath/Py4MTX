@@ -373,6 +373,28 @@ Provenance:
               being written through to the template. Library tested on
               synthetic files with a stand-in for gstools; this script was not
               run end to end. AI-generated; review before production use.
+
+2026-12-03  Claude Sonnet 5.5 (Anthropic)
+              Data plots: new DAT_LAYOUT (default "site"), VIZ_SITE_NAMES and
+              VIZ_SITE_SEED, as in femtic_rto_prep.py. Layout "site": per
+              selected member one figure with one ROW per MT site (VIZ_N_SITES
+              rows, or the VIZ_SITE_NAMES) and one column per panel (DAT_WHAT);
+              each axes shows one site, its original data with errors (solid)
+              and its perturbed data with errors (dashed), same colour per
+              component. Before, VIZ_N_SITES indices were drawn from the flat
+              list of the MT, VTF and PT entries of observe.dat, so a figure
+              could show fewer than VIZ_N_SITES MT sites (or none), all sites
+              sat in one axes and every member figure had other sites. Now the
+              sites are chosen ONCE per run (fviz.select_data_sites; seed
+              VIZ_SITE_SEED, else RANDOM_SEED) among the sites with MT data and
+              are the same in all member figures; a perturbed site is found by
+              its station name. DAT_ERROR_STYLE_* "bar" / "both" draw error
+              bars in this layout (before: fell back to "shade" with a
+              warning). VIZ_N_SITES = 10 now gives 10 rows per figure; set
+              DAT_LAYOUT = "sample" for the earlier figure. Needs the
+              femtic_viz.py of the same date. Tested on synthetic observe.dat
+              files only (the script itself was not run end to end).
+              AI-generated; review before production use.
 """
 
 import os
@@ -866,7 +888,9 @@ Visualization config.
 All diagnostic-plot settings in one place.  Both plot_data_ensemble and
 plot_model_ensemble use the same randomly drawn set of ensemble members
 (VIZ_N_SAMPLES).  plot_data_ensemble additionally sub-samples a fixed number
-of MT sites per row (VIZ_N_SITES); set to None to show all sites.
+of MT sites (VIZ_N_SITES; None = all sites): DAT_LAYOUT = "site" shows each of
+them in its own row (one site per axes, original and perturbed data with
+errors), "sample" overlays them in one axes per member.
 """
 PLOT_DATA  = True  # True
 PLOT_MODEL = True  # True
@@ -888,6 +912,23 @@ if PLOT_DATA or PLOT_MODEL:
     # Set to None to show all available sites.
     VIZ_N_SITES = 10
 
+    # Layout of the data plots (gst_data<PLOT_STR>.pdf of each selected member):
+    #   "site"   : one ROW per MT site, one column per panel (DAT_WHAT). Each
+    #              axes shows ONE site: its original data with errors (solid)
+    #              and its perturbed data with errors (dashed, same colour per
+    #              component). VIZ_N_SITES rows (or the sites of VIZ_SITE_NAMES).
+    #   "sample" : the earlier figure: the chosen sites overlaid in one axes.
+    DAT_LAYOUT = "site"
+    # Sites of the "site" layout. VIZ_SITE_NAMES = station names as strings (first
+    # token of the station line in observe.dat), e.g. ["12", "40", "77"], or None
+    # = draw VIZ_N_SITES among the sites with MT data. The draw is seeded with
+    # VIZ_SITE_SEED (None = RANDOM_SEED; if that is None too: a fresh draw per
+    # run). It is made ONCE per run: every member figure shows the same sites.
+    VIZ_SITE_NAMES = None
+    VIZ_SITE_SEED = None
+    if str(DAT_LAYOUT).lower() not in ("site", "sample"):
+        sys.exit(" DAT_LAYOUT must be 'site' or 'sample'; got %r." % (DAT_LAYOUT,))
+
     # --- data plot ---
     DAT_WHAT  = ["rho", "phase"]
     DAT_COMPS = ["xy,yx",
@@ -906,6 +947,8 @@ if PLOT_DATA or PLOT_MODEL:
     DAT_MARKEVERY    = 2
 
     # 'shade' | 'bar' | 'both'
+    # 'bar' / 'both' are drawn for rho and phase panels of DAT_LAYOUT = "site";
+    # the "sample" layout always draws 'shade' (data_viz has no bar style).
     DAT_ERROR_STYLE_ORIG = "bar"
     DAT_ERROR_STYLE_PERT = "shade"
 
@@ -1161,6 +1204,15 @@ Data visualization
 Joint plot of original vs. perturbed observe.dat for the selected samples.
 Helper: femtic_viz.plot_data_ensemble
 
+DAT_LAYOUT = "site" (default): per selected member one figure, one ROW per MT
+site and one column per panel; each axes shows ONE site, its original data with
+errors (solid) and its perturbed data with errors (dashed). The sites
+(VIZ_N_SITES of them, or VIZ_SITE_NAMES) are chosen once per run among the
+sites with MT data and are the same in all member figures.
+DAT_LAYOUT = "sample": the earlier figure, one row per sample with the sites
+overlaid on the same axes (drawn from the flat list of the observe.dat entries,
+differently for every figure).
+
 Independent of PERTURB_DAT: only reads observe.dat files from disk (never
 touches the `data_ensemble` return value above), so it works equally well
 right after generation or later in a PLOT_ONLY = True run against files
@@ -1173,6 +1225,16 @@ if PLOT_DATA:
         ENSEMBLE_DIR + ENSEMBLE_NAME + f"{i}/observe.dat"
         for i in range(N_SAMPLES)
     ]
+
+    _dat_layout = str(DAT_LAYOUT).lower()
+    _dat_sites = None
+    if _dat_layout == "site":
+        # the same sites in every member figure: chosen once, from the original
+        _dat_sites = fviz.select_data_sites(
+            dat_orig_file, DAT_WHAT, n_sites=VIZ_N_SITES,
+            site_names=VIZ_SITE_NAMES,
+            seed=(VIZ_SITE_SEED if VIZ_SITE_SEED is not None else RANDOM_SEED),
+            out=True)
 
     for i_samp in VIZ_SAMPLES:
         if not os.path.isfile(dat_ens_files[i_samp]):
@@ -1189,6 +1251,8 @@ if PLOT_DATA:
             error_style_orig=DAT_ERROR_STYLE_ORIG,
             error_style_pert=DAT_ERROR_STYLE_PERT,
             n_sites=VIZ_N_SITES,
+            layout=_dat_layout,
+            site_names=_dat_sites,
             alpha_orig=DAT_ALPHA_ORIG,
             alpha_pert=DAT_ALPHA_PERT,
             comp_markers=DAT_COMP_MARKERS,
