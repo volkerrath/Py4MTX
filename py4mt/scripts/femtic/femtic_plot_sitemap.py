@@ -8,7 +8,9 @@ Site map of a FEMTIC run, or of a whole ensemble, on a DEM (Copernicus) backgrou
 every site is an icon (marker) coloured by its normalized RMS misfit (nRMS), for
 frequency bands and data components, or by another measure of data fit, or by the
 strength of its galvanic distortion (see "Measures and distortion strength"), or
-by the dimensionality of its observed impedances (see "Dimensionality"). For an
+by the dimensionality of its observed impedances (see "Dimensionality"), or it
+is replaced by the phase tensor of the site, drawn as a filled ellipse (see
+"Phase tensor ellipses"). For an
 ensemble the colour of a fit or distortion measure is a statistic of the member
 values at the site. Profile lines and other polylines (faults, coast lines, ...)
 can be drawn on the maps.
@@ -135,6 +137,48 @@ in _summary.txt, and columns "<measure> | <band>" in _profile_sites.csv (classes
 as codes). Thresholds: DIM_THRESHOLD, DIM_Q_THRESHOLD, DIM_PT_BETA_THRESHOLD,
 DIM_PT_ELLIPTICITY_THRESHOLD; further keywords of
 dimens.classify_dimensionality in DIM_OPTIONS.
+
+Phase tensor ellipses
+---------------------
+SITE_MEASURES "pt" (also "ellipses") draws the phase tensor of every site as a
+filled ellipse at the site, one panel per frequency band (BANDS, BAND_AXIS,
+BAND_PER_DECADE, BAND_MIN_N; a site frequency counts as four rows, as for the
+dimensionality maps; COMPONENTS and the DATATYPES filter do not enter). Phase
+tensor (Caldwell et al., 2004): Phi = X^-1 Y with Z = X + iY. The ellipse is the
+image of the unit circle under Phi. Its major axis points at the azimuth
+alpha - beta (clockwise from the x axis of the data, mod 180 deg), and its axes
+are in the ratio |phi_min| / |phi_max| of the principal values (PT_NORMALIZE =
+True: all major axes are PT_SIZE_KM long; False: the axes are proportional to
+the principal values tan(phi)).
+
+Source (PT_SOURCE): "results" = the data type "PT" (PTxx .. PTyy) of the results
+file; "impedance" = computed from the data type "MT" (Zxx .. Zyy); "auto" (the
+default) takes the PT rows of a site if it has them (all four components at a
+frequency), else the impedances. Observed (PT_DATA = "obs"), calculated ("cal")
+or both ("both": filled = observed, outline = calculated). The sign of a tensor
+computed from impedances depends on the time convention (PT_FT_CONVENTION:
+"auto" takes the sign for which most of the traces are positive; the share is
+reported). Tensors of PT rows are used as they are.
+
+Band values are those of dimens.summarise_band: the mean of phi_max, phi_min and
+ellipticity, the circular mean (period 180 deg) of the azimuth and of beta over
+the frequencies of the band, tan(mean phi) as principal values, and the most
+frequent class (|beta| > DIM_PT_BETA_THRESHOLD: 3D, else ellipticity >
+DIM_PT_ELLIPTICITY_THRESHOLD: 2D, else 1D). A band tensor that is round
+(1-D response) is drawn as a circle even if its azimuth is undefined.
+Fill colour (PT_COLOR, a name or a list; one set of maps each): "phimin",
+"phimax" (diverging about 45 deg), "beta" (about 0), "ellipticity", or "ptdim"
+(the classes, colours of DIM_COLORS). The class of the WAL invariants ("dim") is
+not offered as a fill colour. PT_SCALES changes the colour scale; PT_SIZE_KM =
+None gives 0.8 x the median distance of a site to its nearest neighbour;
+PT_ROTATE_DEG turns the ellipses if the x axis of the data is not north.
+PT_PAGE "all" = one figure per colour with a panel per band, "band" = one figure
+per colour and band. Ensemble: the tensors are those of the first used member
+(as for the dimensionality); a warning is given if the observed data of other
+members differ (RTO), and the calculated tensors are those of that member only.
+Output: <OUTPUT_BASENAME>_pt_<colour>_<band>.png etc., <OUTPUT_BASENAME>_
+phase_tensor.csv (band values per site, source "PT" or "Z"), a section in
+_summary.txt, and columns "pt <colour> | <band>" in _profile_sites.csv.
 
 Ensemble
 --------
@@ -267,6 +311,7 @@ Usage
     python femtic_plot_sitemap.py --profile "A-A'" -16.82 65.70 -16.74 65.74   # profile line
     python femtic_plot_sitemap.py --line gis/faults.txt    # polylines (text, GeoJSON, KML)
     python femtic_plot_sitemap.py --measures nrms r_mae distortion  # replaces SITE_MEASURES
+    python femtic_plot_sitemap.py --measures pt    # phase tensor ellipses for the bands
 
 All relative paths of the settings refer to WORK_DIR. Return code 0 on
 success, 1 if the data could not be read or nothing could be plotted, 2 for a
@@ -275,7 +320,7 @@ wrong usage (WORK_DIR missing).
 @author vrath
 @project py4mt
 @created 2026-11-21
-@modified 2026-11-28
+@modified 2026-12-05
 
 AI-GENERATED CODE NOTICE
 -------------------------
@@ -312,6 +357,14 @@ Notice      : This code is AI-generated. Review and test it before any
               are those of the bucket documentation and of listings of it),
               and the warping of a raster in a projected system has not been
               tried on a real file.
+              The phase tensor ellipses (2026-12-05) were tested with synthetic
+              impedances (1-D, 2-D and 3-D sites; tensor, azimuth and ellipse
+              polygons against an SVD and the image of the unit circle; the
+              band averages against dimens.summarise_band; PT rows against
+              the impedance path; the sign for exp(-iwt) data) and whole runs
+              through a stand-in for the HDF5 results reader (h5py and pyproj
+              were not installed); they have NOT been run on a real results
+              file, and no results file with PT rows was available.
 
 Reference
 ---------
@@ -460,6 +513,19 @@ Changelog
               The DEM functions are now imported from modules/util.py
               (modules/dem.py was merged into it and removed). No other
               change. AI-generated; review before production use.
+
+2026-12-05  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
+            New SITE_MEASURE "pt": phase tensors of the sites as filled
+            ellipses, one panel per frequency band (the bands of the
+            dimensionality maps), read from the data type "PT" of the
+            results file or computed from the impedances ("MT");
+            observed, calculated or both. Settings PT_*, option
+            --measures pt, table <OUTPUT_BASENAME>_phase_tensor.csv, a
+            section in _summary.txt, columns in _profile_sites.csv. Fill
+            colours: phi_min, phi_max, beta, ellipticity, class (ptdim).
+            Other measures and their outputs are unchanged. Tested with
+            synthetic data through a stand-in for the HDF5 reader; not run
+            on a real results file.
 """
 from __future__ import annotations
 
@@ -559,7 +625,10 @@ COMPONENT_GROUPS: Dict[str, Sequence[str]] = {
 #   "distortion"   strength of the galvanic distortion of a site, |C - I| (Frobenius
 #                  norm of the matrix difference C' that FEMTIC estimates); one map,
 #                  if the run has distortion estimates
-SITE_MEASURES: Union[str, Sequence[str]] = "nrms"   # e.g. ["nrms", "r_mae", "distortion"]
+#   "dim", "ptdim", "ptskew", "ellipt", "swift", "bahr"
+#                  dimensionality of the impedances per band (block "dimensionality" below)
+#   "pt"           phase tensors as filled ellipses per band (block "phase tensor ellipses" below)
+SITE_MEASURES: Union[str, Sequence[str]] = "nrms"   # e.g. ["nrms", "r_mae", "distortion", "pt"]
 # "distortion" of a run whose results file has no /distortion group: this text file
 # next to the results file ({iter} = iteration; its type cannot be checked); None = no
 DISTORTION_FILE: Optional[str] = "distortion_iter{iter}.dat"
@@ -569,6 +638,7 @@ DISTORTION_FILE: Optional[str] = "distortion_iter{iter}.dat"
 # site and frequency band (BANDS, BAND_AXIS, BAND_PER_DECADE, BAND_MIN_N; the
 # components of COMPONENTS and the DATATYPES filter do not enter):
 #   "dim"     WAL class of the band (nine classes of WALDIM 1.2, and "undetermined")
+#   (the phase tensor ellipses are the measure "pt", see the next block)
 #   "ptdim"   phase tensor class: 1D, 2D, 3D
 #   "ptskew"  median |beta| of the phase tensor [deg]
 #   "ellipt"  median ellipticity of the phase tensor
@@ -590,6 +660,36 @@ DIM_OPTIONS: Dict[str, Any] = {}      # further keywords of dimens.classify_dime
                                       # dict(n_realizations=200, ft_convention="e-iwt",
                                       # edi_options=dict(manufacturer="phoenix"))
 DIM_COLORS: Dict[str, str] = {}       # colours of classes, e.g. {"3D": "black"}
+
+# --- phase tensor ellipses (SITE_MEASURES "pt") ---
+# The phase tensor of every site, drawn as a filled ellipse on the site, one map per
+# frequency band (BANDS, BAND_AXIS, BAND_PER_DECADE, BAND_MIN_N as for the dimensionality
+# maps; COMPONENTS does not enter). The data are those of the results file: the rows of
+# the data type "PT" are read, or the tensor is computed from the impedances (data type
+# "MT"), Phi = X^-1 Y with Z = X + iY.
+PT_SOURCE: str = "auto"               # "auto": PT rows where a site has them, else computed from its
+                                      # impedances; "results": PT rows only; "impedance": from the MT rows only
+PT_DATA: str = "obs"                  # "obs" (observed), "cal" (calculated) or "both": filled = observed,
+                                      # outline = calculated
+PT_COLOR: Union[str, Sequence[str]] = "phimin"   # fill colour: "phimin", "phimax" [deg], "beta" [deg],
+                                      # "ellipticity" or "ptdim" (class 1D / 2D / 3D); a list = one set of maps each
+PT_SIZE_KM: Optional[float] = None    # [km] length of the major axis; None = 0.8 x the median distance of a site
+                                      # to its nearest neighbour
+PT_NORMALIZE: bool = True             # True: all major axes are PT_SIZE_KM long (the shape only);
+                                      # False: the axes are proportional to the principal values of the tensor
+                                      # (phase 45 deg = a circle of diameter PT_SIZE_KM)
+PT_FT_CONVENTION: str = "auto"        # "auto" (sign of the trace of the phase tensors of all sites), "e+iwt", "e-iwt"
+PT_ROTATE_DEG: float = 0.0            # [deg] the x axis of the data lies this far clockwise from north of the map
+PT_PAGE: str = "all"                  # one figure per colour with a panel per band ("all"), or one per colour and band ("band")
+PT_EDGECOLOR: str = "black"           # edge of the filled ellipses
+PT_LW: float = 0.6                    # [pt]
+PT_ALPHA: float = 1.0                 # opacity of the fill
+PT_CAL_COLOR: str = "limegreen"       # PT_DATA "both": outline of the calculated ellipses
+PT_CAL_LW: float = 1.2                # [pt]
+PT_SCALES: Dict[str, Dict[str, Any]] = {}   # colour scale per fill colour, any of cmap, reference, vmin, vmax (None =
+                                      # from the data), e.g. {"phimin": dict(vmin=20.0, vmax=70.0)}. Defaults:
+                                      # phimin, phimax "RdBu_r" about 45 deg; beta "RdBu_r" about 0 from -10 to 10
+                                      # deg; ellipticity CMAP_SPREAD from 0 to 0.5
 
 # --- basemap: extent and coordinates ---
 MAP_EXTENT_MODE: str = "sites"        # "sites" (sites + margin), "box" or "center"
@@ -848,6 +948,32 @@ _DIM_SETTINGS = {                                  # setting: keyword of classif
     "DIM_PT_ELLIPTICITY_THRESHOLD": "pt_ellipticity_threshold",
 }
 _DIM_NO_OPTIONS = ("bands", "bands_per_decade", "band_edges", "band_domain")   # BANDS counts
+_PT = "pt"                                         # the measure: phase tensor ellipses
+_PT_ALIASES = ("pt", "ptell", "ptellipse", "ptellipses", "ellipses")
+_PT_SOURCES = ("auto", "results", "impedance")
+_PT_DATA = ("obs", "cal", "both")
+_PT_DATA_WORDS = {"obs": "observed", "cal": "calculated",
+                  "both": "observed (filled) and calculated (outline)"}
+_PT_FT = ("auto", "e+iwt", "e-iwt")
+_PT_PAGES = ("all", "band")
+_PT_QUANTITIES = ("phimin", "phimax", "beta", "ellipticity", "ptdim")   # fill colours
+_PT_QUANTITY_ALIASES = {"skew": "beta", "ellipt": "ellipticity", "ptclass": "ptdim",
+                        "class": "ptdim"}
+_PT_LABELS = {
+    "phimin": "phase tensor phi_min [deg]",
+    "phimax": "phase tensor phi_max [deg]",
+    "beta": "phase tensor skew angle beta [deg]",
+    "ellipticity": "phase tensor ellipticity",
+    "ptdim": "phase tensor dimensionality",
+}
+_PT_CLASS_NAMES = {0: "undefined", 1: "1D", 2: "2D", 3: "3D"}   # as dimens.PT_CLASS_NAMES
+_PT_CODES = (0, 1, 2, 3)                           # classes on the colour bar
+_PT_Z_COMPONENTS = ("Zxx", "Zxy", "Zyx", "Zyy")
+_PT_P_COMPONENTS = ("PTxx", "PTxy", "PTyx", "PTyy")
+_PT_FIELDS = ("phimax", "phimin", "pmax", "pmin", "azimuth", "beta", "ellipticity", "cls", "n_freq")
+_PT_SIZE_FRACTION = 0.8                            # PT_SIZE_KM None: x median nearest-site distance
+_PT_ELLIPSE_POINTS = 60                            # vertices of an ellipse
+_PT_ROUND = 1e-6                                   # |pmax - pmin| / pmax below this: a circle
 _OHM_PER_FIELD_UNIT = 4.0e-7 * math.pi * 1.0e3     # Z [Ohm] = this x Z [mV/km/nT]
 _CBAR_LOCATIONS = (None, "right", "left", "top", "bottom")
 
@@ -973,6 +1099,7 @@ def check_settings(cfg: Dict[str, Any]) -> None:
     one_of("LEGEND_LOC", _LEGEND_LOCS)
     check_measure_settings(cfg)
     check_dim_settings(cfg)
+    check_pt_settings(cfg)
     check_overlay_specs(cfg)
 
 
@@ -983,15 +1110,16 @@ def parse_measures(spec: Any) -> Tuple[str, ...]:
     """
     SITE_MEASURES as a tuple of names, in the order given and without repeats: the
     fit measures of misfit_measures (aliases "rms", "rmae", "rmed", "bias"),
-    "distortion" (also "dist") and the dimensionality measures "dim" (also
-    "dimensionality"), "ptdim", "ptskew", "ellipt", "swift", "bahr". A name,
-    "a, b" or a list; None = ("nrms",).
+    "distortion" (also "dist"), the dimensionality measures "dim" (also
+    "dimensionality"), "ptdim", "ptskew", "ellipt", "swift", "bahr", and the phase
+    tensor ellipses "pt" (also "ptell", "ptellipse", "ptellipses", "ellipses"). A
+    name, "a, b" or a list; None = ("nrms",).
     ValueError for an unknown name or an empty list.
     """
     if spec is None:
         return ("nrms",)
     names = [t for t in re.split(r"[,;\s]+", spec.strip()) if t] if isinstance(spec, str) else spec
-    allowed = ", ".join(mm.FIT_MEASURE_NAMES + (_DISTORTION,) + _DIM_MEASURES)
+    allowed = ", ".join(mm.FIT_MEASURE_NAMES + (_DISTORTION,) + _DIM_MEASURES + (_PT,))
     bad = f"SITE_MEASURES = {spec!r}: one or more of {allowed}"
     try:
         names = [str(t).strip().lower() for t in names]
@@ -1000,9 +1128,11 @@ def parse_measures(spec: Any) -> Tuple[str, ...]:
     out: List[str] = []
     for t in names:
         t = _DIM_ALIASES.get(t, t)
+        if t in _PT_ALIASES:
+            t = _PT
         if t in _DISTORTION_NAMES:
             t = _DISTORTION
-        elif t not in _DIM_MEASURES:
+        elif t not in _DIM_MEASURES and t != _PT:
             try:
                 t = mm.site_measures([t])[0]
             except ValueError:
@@ -1016,7 +1146,7 @@ def parse_measures(spec: Any) -> Tuple[str, ...]:
 
 def fit_names(measures: Sequence[str]) -> Tuple[str, ...]:
     """The fit measures of `measures` that are computed besides nRMS."""
-    return tuple(m for m in measures if m not in ("nrms", _DISTORTION) + _DIM_MEASURES)
+    return tuple(m for m in measures if m not in ("nrms", _DISTORTION, _PT) + _DIM_MEASURES)
 
 
 def dim_names(measures: Sequence[str]) -> Tuple[str, ...]:
@@ -1028,6 +1158,8 @@ def measure_label(measure: str) -> str:
     """"nRMS", "rMAE", ..., "distortion strength |C - I|", "median Swift skew", ..."""
     if measure in _DIM_MEASURES:
         return _DIM_LABELS[measure]
+    if measure == _PT:
+        return "phase tensor ellipses"
     return _DISTORTION_LABEL if measure == _DISTORTION else mm.MEASURE_LABELS[measure]
 
 
@@ -1058,6 +1190,9 @@ def _scales_of(cfg: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
         if name in _DIM_CLASS_MEASURES:
             raise ValueError(f"MEASURE_SCALES[{key!r}]: a map of classes has no colour "
                              "scale; set colours with DIM_COLORS")
+        if name == _PT:
+            raise ValueError(f"MEASURE_SCALES[{key!r}]: the colour scales of the phase tensor "
+                             "ellipses are PT_SCALES (one per fill colour)")
         if not isinstance(val, dict) or any(k not in _SCALE_KEYS for k in val):
             raise ValueError(f"MEASURE_SCALES[{key!r}] must be a dict with keys of "
                              f"{list(_SCALE_KEYS)}")
@@ -1976,6 +2111,636 @@ def format_dimensionality(sels: Sequence[dict], banded: dict, *,
 
 
 # ---------------------------------------------------------------------------
+# Phase tensor ellipses (SITE_MEASURES "pt")
+# ---------------------------------------------------------------------------
+def _is_real(v: Any) -> bool:
+    """True for a finite int or float (not a bool)."""
+    return (isinstance(v, (int, float, np.integer, np.floating)) and not isinstance(v, bool)
+            and bool(np.isfinite(v)))
+
+
+def pt_quantities(cfg: Dict[str, Any]) -> Tuple[str, ...]:
+    """
+    PT_COLOR as a tuple of fill colours: "phimin", "phimax", "beta" (also "skew"),
+    "ellipticity" (also "ellipt") and "ptdim" (also "ptclass", "class"), in the
+    order given, without repeats. A name, "a, b" or a list. ValueError otherwise.
+    """
+    spec = cfg["PT_COLOR"]
+    bad = f"PT_COLOR = {spec!r}: one or more of {', '.join(_PT_QUANTITIES)}"
+    names = [t for t in re.split(r"[,;\s]+", spec.strip()) if t] if isinstance(spec, str) else spec
+    try:
+        names = [str(t).strip().lower() for t in names]
+    except TypeError:
+        raise ValueError(bad) from None
+    out: List[str] = []
+    for t in names:
+        t = _PT_QUANTITY_ALIASES.get(t, t)
+        if t not in _PT_QUANTITIES:
+            raise ValueError(bad)
+        if t not in out:
+            out.append(t)
+    if not out:
+        raise ValueError(bad)
+    return tuple(out)
+
+
+def check_pt_settings(cfg: Dict[str, Any]) -> None:
+    """ValueError for a PT_* setting that cannot work."""
+    def one_of(key: str, allowed: Sequence[Any]) -> None:
+        if cfg[key] not in allowed:
+            raise ValueError(f"{key} = {cfg[key]!r}: must be one of {list(allowed)}")
+    one_of("PT_SOURCE", _PT_SOURCES)
+    one_of("PT_DATA", _PT_DATA)
+    one_of("PT_FT_CONVENTION", _PT_FT)
+    one_of("PT_PAGE", _PT_PAGES)
+    pt_quantities(cfg)
+    size = cfg["PT_SIZE_KM"]
+    if size is not None and not (_is_real(size) and size > 0):
+        raise ValueError(f"PT_SIZE_KM = {size!r}: must be None or a number > 0 (km)")
+    if not isinstance(cfg["PT_NORMALIZE"], (bool, np.bool_)):
+        raise ValueError(f"PT_NORMALIZE = {cfg['PT_NORMALIZE']!r}: must be True or False")
+    if not _is_real(cfg["PT_ROTATE_DEG"]):
+        raise ValueError(f"PT_ROTATE_DEG = {cfg['PT_ROTATE_DEG']!r}: must be a number (deg)")
+    for key in ("PT_LW", "PT_CAL_LW"):
+        if not (_is_real(cfg[key]) and cfg[key] >= 0):
+            raise ValueError(f"{key} = {cfg[key]!r}: must be a number >= 0 (pt)")
+    if not (_is_real(cfg["PT_ALPHA"]) and 0.0 <= cfg["PT_ALPHA"] <= 1.0):
+        raise ValueError(f"PT_ALPHA = {cfg['PT_ALPHA']!r}: must be a number in [0, 1]")
+    from matplotlib.colors import is_color_like
+    for key in ("PT_EDGECOLOR", "PT_CAL_COLOR"):
+        if not is_color_like(cfg[key]):
+            raise ValueError(f"{key} = {cfg[key]!r} is no colour")
+    scales = cfg["PT_SCALES"]
+    if not isinstance(scales, dict):
+        raise ValueError("PT_SCALES must be a dict {fill colour: dict(cmap, reference, vmin, vmax)}")
+    import matplotlib
+    for key, val in scales.items():
+        what = f"PT_SCALES[{key!r}]"
+        name = _PT_QUANTITY_ALIASES.get(str(key).lower(), str(key).lower())
+        if name not in _PT_QUANTITIES:
+            raise ValueError(f"{what}: unknown fill colour (one of {', '.join(_PT_QUANTITIES)})")
+        if name == "ptdim":
+            raise ValueError(f"{what}: a map of classes has no colour scale; set colours with "
+                             "DIM_COLORS")
+        if not isinstance(val, dict) or any(k not in _SCALE_KEYS for k in val):
+            raise ValueError(f"{what} must be a dict with keys of {list(_SCALE_KEYS)}")
+        cmap = val.get("cmap")
+        if "cmap" in val and not (isinstance(cmap, matplotlib.colors.Colormap)
+                                  or cmap in matplotlib.colormaps):
+            raise ValueError(f"{what}: cmap {cmap!r} is no matplotlib colour map")
+        for k in ("reference", "vmin", "vmax"):
+            if val.get(k) is not None and not _is_real(val[k]):
+                raise ValueError(f"{what}: {k} = {val[k]!r} must be None or a number")
+
+
+def pt_rows(ds: dict) -> dict:
+    """
+    The rows of the data types MT and PT of a dataset, with observed and calculated
+    values and errors (own data of the member; the DATATYPES filter does not enter).
+    """
+    keep = np.isin(np.asarray(ds["datatype_name"]), ("MT", "PT"))
+    keys = ("freq", "site_id", "datatype_name", "component_name", "obs_re", "obs_im",
+            "cal_re", "cal_im", "err_re", "err_im")
+    return {k: np.asarray(ds[k])[keep] for k in keys}
+
+
+def phase_tensor(z: np.ndarray) -> np.ndarray:
+    """
+    Phase tensors Phi = X^-1 Y (..., 2, 2) of impedances z = X + iY (..., 2, 2)
+    (Caldwell et al., 2004), for the time convention exp(+i w t); NaN where X is
+    singular. The units of z do not matter.
+    """
+    x, y = np.real(z), np.imag(z)
+    a, b, c, d = x[..., 0, 0], x[..., 0, 1], x[..., 1, 0], x[..., 1, 1]
+    e, f, g, h = y[..., 0, 0], y[..., 0, 1], y[..., 1, 0], y[..., 1, 1]
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        det = a * d - b * c
+        det = np.where(det == 0.0, np.nan, det)
+        rows = [np.stack([d * e - b * g, d * f - b * h], axis=-1),
+                np.stack([a * g - c * e, a * h - c * f], axis=-1)]
+        return np.stack(rows, axis=-2) / det[..., None, None]
+
+
+def pt_parameters(pt: np.ndarray) -> Dict[str, np.ndarray]:
+    """
+    Parameters of phase tensors `pt` (..., 2, 2) after Caldwell et al. (2004), as in
+    dimens: phimax, phimin [deg] = arctan of the principal values pmax, pmin (pmin
+    < 0 if det < 0); alpha, beta [deg]; azimuth [deg, 0 .. 180) = alpha - beta, the
+    direction of the major axis of the ellipse of the tensor, clockwise from the x
+    axis of the data; ellipticity = (pmax - pmin) / (pmax + pmin).
+    """
+    p11, p12 = pt[..., 0, 0], pt[..., 0, 1]
+    p21, p22 = pt[..., 1, 0], pt[..., 1, 1]
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        beta = 0.5 * np.rad2deg(np.arctan2(p12 - p21, p11 + p22))
+        alpha = 0.5 * np.rad2deg(np.arctan2(p12 + p21, p11 - p22))
+        half_diff = 0.5 * np.hypot(p11 - p22, p12 + p21)
+        half_sum = 0.5 * np.hypot(p11 + p22, p12 - p21)
+        pmax, pmin = half_sum + half_diff, half_sum - half_diff
+        return dict(phimax=np.rad2deg(np.arctan(pmax)), phimin=np.rad2deg(np.arctan(pmin)),
+                    pmax=pmax, pmin=pmin, alpha=alpha, beta=beta,
+                    azimuth=np.mod(alpha - beta, 180.0), ellipticity=half_diff / half_sum)
+
+
+def circular_mean(angle: Any, period: float = 180.0) -> float:
+    """
+    Mean of angles [deg] that repeat after `period` (180 for the direction of an
+    axis): the angle of the mean of the unit vectors at `period` / 360 x the
+    angle, in (-period / 2, period / 2]; NaN without a finite value or if they cancel.
+    """
+    a = np.asarray(angle, float)
+    a = a[np.isfinite(a)]
+    if a.size == 0:
+        return float("nan")
+    m = np.mean(np.exp(2j * np.pi * a / period))
+    if abs(m) < 1e-9:
+        return float("nan")
+    return float(np.angle(m) * period / (2.0 * np.pi))
+
+
+def ft_sign(tensors: Sequence[np.ndarray], convention: str) -> Tuple[float, float, int]:
+    """
+    (sign, agreement, n): the factor for phase tensors so that they follow the time
+    convention exp(+i w t), the share of the n tensors whose trace has the sign
+    that this convention gives (positive), NaN without a finite trace. "auto" = -1
+    if more traces are negative than positive; "e+iwt" = +1, "e-iwt" = -1 (a
+    tensor changes its sign with the conjugate of Z).
+    """
+    parts = [np.asarray(t)[..., 0, 0] + np.asarray(t)[..., 1, 1] for t in tensors]
+    trace = np.concatenate(parts) if parts else np.zeros(0)
+    trace = trace[np.isfinite(trace)]
+    pos, neg = int(np.sum(trace > 0)), int(np.sum(trace < 0))
+    if convention == "auto":
+        sign = -1.0 if neg > pos else 1.0
+    else:
+        sign = 1.0 if convention == "e+iwt" else -1.0
+    share = (pos if sign > 0 else neg) / trace.size if trace.size else float("nan")
+    return sign, float(share), int(trace.size)
+
+
+def tensors_per_site(rows: dict, id_to_site: Dict[int, int],
+                     kind: str) -> Tuple[Dict[int, dict], dict]:
+    """
+    ({site index: dict(freq, obs, cal, how)}, stats) of the rows `rows` (pt_rows).
+    kind "Z": data type MT, the phase tensors are computed from the observed and
+    the calculated impedances; "PT": data type PT, the rows are the tensors. freq
+    is descending; obs and cal (n, 2, 2) are the tensors as they are (no time
+    convention applied); how = kind. Used are frequencies with all four components,
+    finite observed and calculated values and observed errors > 0 (as in the
+    misfit); a row that repeats site, frequency and component is ignored (the
+    first one counts). stats = n_repeated (rows), n_incomplete (frequencies).
+    """
+    datatype, comps = ("MT", _PT_Z_COMPONENTS) if kind == "Z" else ("PT", _PT_P_COMPONENTS)
+    sel = np.asarray(rows["datatype_name"]) == datatype
+    if not sel.any():
+        return {}, dict(n_repeated=0, n_incomplete=0)
+    r = {k: np.asarray(v)[sel] for k, v in rows.items()}
+    ids = np.asarray(r["site_id"]).astype(np.int64)
+    uniq, inv = np.unique(ids, return_inverse=True)
+    lut = np.array([id_to_site.get(int(u), -1) for u in uniq], dtype=np.int64)
+    site = lut[inv]
+    freq = np.asarray(r["freq"], float)
+    code = np.full(ids.size, -1)
+    for k, name in enumerate(comps):
+        code[np.asarray(r["component_name"]) == name] = k
+    cols = ["obs_re", "cal_re", "err_re"] + (["obs_im", "cal_im", "err_im"] if kind == "Z" else [])
+    vals = {k: np.asarray(r[k], float) for k in cols}
+    ok = (site >= 0) & (code >= 0) & np.isfinite(freq) & (freq > 0.0)
+    for k in cols:
+        ok &= np.isfinite(vals[k])
+    ok &= vals["err_re"] > 0.0
+    if kind == "Z":
+        ok &= vals["err_im"] > 0.0
+    seen = (site >= 0) & (code >= 0)       # every frequency of a site, usable or not
+    n_seen = len(set(zip(site[seen].tolist(), freq[seen].tolist())))
+    rows_ok = np.flatnonzero(ok)
+    order = rows_ok[np.lexsort((code[rows_ok], -freq[rows_ok], site[rows_ok]))]   # stable
+    first = np.ones(order.size, bool)
+    if order.size > 1:
+        first[1:] = ((np.diff(site[order]) != 0) | (np.diff(freq[order]) != 0)
+                     | (np.diff(code[order]) != 0))
+    n_repeated = int(order.size - first.sum())
+    order = order[first]
+    out: Dict[int, dict] = {}
+    n_full = 0
+    groups = np.split(order, np.flatnonzero(np.diff(site[order])) + 1) if order.size else []
+    for g in groups:
+        f, pos = np.unique(-freq[g], return_inverse=True)
+        dtype = complex if kind == "Z" else float
+        obs = np.full((f.size, 4), np.nan, dtype=dtype)
+        cal = np.full((f.size, 4), np.nan, dtype=dtype)
+        if kind == "Z":
+            obs[pos, code[g]] = vals["obs_re"][g] + 1j * vals["obs_im"][g]
+            cal[pos, code[g]] = vals["cal_re"][g] + 1j * vals["cal_im"][g]
+        else:
+            obs[pos, code[g]] = vals["obs_re"][g]
+            cal[pos, code[g]] = vals["cal_re"][g]
+        full = np.all(np.isfinite(obs), axis=1) & np.all(np.isfinite(cal), axis=1)
+        if full.any():
+            o, c = obs[full].reshape(-1, 2, 2), cal[full].reshape(-1, 2, 2)
+            if kind == "Z":
+                o, c = phase_tensor(o), phase_tensor(c)
+            out[int(site[g[0]])] = dict(freq=-f[full], obs=o, cal=c, how=kind)
+            n_full += int(full.sum())
+    return out, dict(n_repeated=n_repeated, n_incomplete=int(n_seen - n_full))
+
+
+def build_pt_sites(rows: dict, id_to_site: Dict[int, int],
+                   cfg: Dict[str, Any]) -> Tuple[Dict[int, dict], dict]:
+    """
+    ({site index: dict(freq, obs, cal, how, par_obs, par_cal)}, stats) of the rows
+    `rows` (pt_rows) of a member, as PT_SOURCE says: "auto" = the PT rows of a site if
+    it has them, else its tensors computed from the impedances. The time convention
+    (PT_FT_CONVENTION) is applied to the tensors of all sites together; par_obs and
+    par_cal = pt_parameters of the observed and the calculated tensors. stats =
+    n_pt, n_z (sites from PT rows / from impedances), n_repeated, n_incomplete,
+    sign, agreement, n_trace (see ft_sign).
+    """
+    src = cfg["PT_SOURCE"]
+    from_z, st_z = tensors_per_site(rows, id_to_site, "Z") if src in ("auto", "impedance") \
+        else ({}, dict(n_repeated=0, n_incomplete=0))
+    from_p, st_p = tensors_per_site(rows, id_to_site, "PT") if src in ("auto", "results") \
+        else ({}, dict(n_repeated=0, n_incomplete=0))
+    merged = dict(from_z)
+    merged.update(from_p)                                  # PT rows win in "auto"
+    sign, agree, n_trace = ft_sign([s["obs"] for s in merged.values()], cfg["PT_FT_CONVENTION"])
+    sites: Dict[int, dict] = {}
+    for j in sorted(merged):
+        s = merged[j]
+        obs, cal = sign * s["obs"], sign * s["cal"]
+        sites[j] = dict(freq=s["freq"], obs=obs, cal=cal, how=s["how"],
+                        par_obs=pt_parameters(obs), par_cal=pt_parameters(cal))
+    stats = dict(n_pt=sum(1 for s in sites.values() if s["how"] == "PT"),
+                 n_z=sum(1 for s in sites.values() if s["how"] == "Z"),
+                 n_repeated=st_z["n_repeated"] + st_p["n_repeated"],
+                 n_incomplete=st_z["n_incomplete"] + st_p["n_incomplete"],
+                 sign=sign, agreement=agree, n_trace=n_trace)
+    return sites, stats
+
+
+def same_tensors(a: Dict[int, dict], b: Dict[int, dict]) -> bool:
+    """True if two results of build_pt_sites hold the same observed tensors (not the calculated ones)."""
+    if set(a) != set(b):
+        return False
+    return all(a[j]["freq"].shape == b[j]["freq"].shape
+               and np.allclose(a[j]["freq"], b[j]["freq"], rtol=1e-6, atol=0.0)
+               and np.allclose(a[j]["obs"], b[j]["obs"], rtol=1e-6, atol=1e-12, equal_nan=True)
+               for j in a)
+
+
+def pt_class_codes(beta: np.ndarray, ellipticity: np.ndarray, beta_threshold: float,
+                   ellipticity_threshold: float) -> np.ndarray:
+    """Phase tensor class per frequency (_PT_CLASS_NAMES), as dimens: |beta| above the threshold 3D, else
+    ellipticity above its threshold 2D, else 1D; 0 where a value is not finite."""
+    beta = np.asarray(beta, float)
+    ell = np.asarray(ellipticity, float)
+    code = np.where(np.abs(beta) > beta_threshold, 3, np.where(ell > ellipticity_threshold, 2, 1))
+    return np.where(np.isfinite(beta) & np.isfinite(ell), code, 0).astype(int)
+
+
+def band_average(par: Dict[str, np.ndarray], members: np.ndarray, *, beta_threshold: float,
+                 ellipticity_threshold: float) -> Dict[str, float]:
+    """
+    The tensor of a site in a band, from the parameters `par` (pt_parameters of its
+    frequencies) of the rows `members`, the averages of dimens.summarise_band: the
+    mean of phimax, phimin and ellipticity; the circular mean (period 180 deg) of the
+    azimuth (returned in 0 .. 180) and of beta; pmax, pmin = tan(phimax), tan(phimin);
+    cls = the most frequent class of the frequencies (the higher one in a tie; 0 if
+    none is defined, -1 without a frequency); n_freq = number of frequencies.
+    """
+    out: Dict[str, float] = {}
+    for k in ("phimax", "phimin", "ellipticity"):
+        v = np.asarray(par[k])[members]
+        v = v[np.isfinite(v)]
+        out[k] = float(v.mean()) if v.size else float("nan")
+    az = circular_mean(np.asarray(par["azimuth"])[members], 180.0)
+    out["azimuth"] = float(np.mod(az, 180.0)) if np.isfinite(az) else float("nan")
+    out["beta"] = circular_mean(np.asarray(par["beta"])[members], 180.0)
+    with np.errstate(invalid="ignore", over="ignore"):
+        out["pmax"] = float(np.tan(np.deg2rad(out["phimax"])))
+        out["pmin"] = float(np.tan(np.deg2rad(out["phimin"])))
+    codes = pt_class_codes(np.asarray(par["beta"])[members], np.asarray(par["ellipticity"])[members],
+                           beta_threshold, ellipticity_threshold)
+    number = np.bincount(codes, minlength=len(_PT_CLASS_NAMES))
+    if not members.size:
+        out["cls"] = -1.0
+    elif not number[1:].any():
+        out["cls"] = 0.0
+    else:                                   # the last of the largest counts: the higher class in a tie
+        out["cls"] = float(number.size - 1 - np.argmax(number[:0:-1]))
+    out["n_freq"] = float(members.size)
+    return out
+
+
+def _pt_drawable(a: Dict[str, float]) -> bool:
+    """
+    True if a band average can be drawn and coloured. The azimuth may be undefined
+    (the circular mean of the frequencies cancels) if the tensor is round, e.g. the
+    response of a 1-D model: a circle has no direction.
+    """
+    if not all(np.isfinite(a[k]) for k in ("phimax", "phimin", "pmax", "pmin", "beta",
+                                           "ellipticity")):
+        return False
+    if np.isfinite(a["azimuth"]):
+        return True
+    big = max(abs(a["pmax"]), abs(a["pmin"]))
+    return bool(abs(a["pmax"] - a["pmin"]) <= _PT_ROUND * big)
+
+
+def _pt_blank(n_sites: int) -> Dict[str, np.ndarray]:
+    return {k: np.full(n_sites, np.nan) for k in _PT_FIELDS}
+
+
+def pt_selections(data: Dict[int, dict], used: np.ndarray, n_sites: int,
+                  cfg: Dict[str, Any]) -> List[dict]:
+    """
+    One selection per frequency band of BANDS for the sites `used` that have data in
+    `data` (build_pt_sites), the bands made as for the dimensionality (from the
+    frequencies of these sites, a site frequency counting as four rows for
+    BAND_MIN_N): ib, band, comp "", head, n (sites with a tensor in the band),
+    period (shortest, longest period of the data in the band), site_m {"pt:<colour>":
+    value per site index; a class as its position on the colour bar}, codes {"pt:ptdim":
+    class codes}, glob_m, sub_m, and pt = dict(fill, outline, how): the band tensors of
+    every site as arrays per site index (fill = what is filled and coloured: observed,
+    or calculated for PT_DATA "cal"; outline = the calculated ones for "both", else
+    None) with the keys of _PT_FIELDS, and how = "PT" / "Z" per site. Sites without a
+    drawable tensor in a band are NaN there.
+    """
+    have = [int(j) for j in used if int(j) in data]
+    if not have:
+        return []
+    quantities = pt_quantities(cfg)
+    freq = np.concatenate([data[j]["freq"] for j in have])
+    bounds = np.cumsum([0] + [data[j]["freq"].size for j in have])
+    bands = band_selections(np.repeat(freq, 4), cfg["BANDS"], axis=cfg["BAND_AXIS"],
+                            per_decade=cfg["BAND_PER_DECADE"], min_n=cfg["BAND_MIN_N"])
+    fill_key = "par_cal" if cfg["PT_DATA"] == "cal" else "par_obs"
+    line_key = "par_cal" if cfg["PT_DATA"] == "both" else None
+    kw = dict(beta_threshold=float(cfg["DIM_PT_BETA_THRESHOLD"]),
+              ellipticity_threshold=float(cfg["DIM_PT_ELLIPTICITY_THRESHOLD"]))
+    sels: List[dict] = []
+    for ib, (label, mask4) in enumerate(bands):
+        mask = mask4[::4]
+        if not mask.any():
+            continue
+        tmin, tmax = float(1.0 / freq[mask].max()), float(1.0 / freq[mask].min())
+        fill = _pt_blank(n_sites)
+        line = _pt_blank(n_sites) if line_key else None
+        how = np.full(n_sites, "", dtype="U4")
+        n = 0
+        for k, j in enumerate(have):
+            members = np.flatnonzero(mask[bounds[k]:bounds[k + 1]])
+            if not members.size:
+                continue
+            a = band_average(data[j][fill_key], members, **kw)
+            if not _pt_drawable(a):
+                continue
+            for key in _PT_FIELDS:
+                fill[key][j] = a[key]
+            how[j] = data[j]["how"]
+            n += 1
+            if line is not None:
+                c = band_average(data[j][line_key], members, **kw)
+                if _pt_drawable(c):
+                    for key in _PT_FIELDS:
+                        line[key][j] = c[key]
+        site_m, codes, glob_m, sub_m = {}, {}, {}, {}
+        for q in quantities:
+            key = f"pt:{q}"
+            if q == "ptdim":
+                cls = fill["cls"]
+                codes[key] = cls
+                site_m[key] = np.array([_PT_CODES.index(int(c)) if np.isfinite(c) else np.nan
+                                        for c in cls])
+                c = cls[used]
+                c = c[np.isfinite(c)].astype(int)
+                found = sorted(((int(np.sum(c == t)), -t) for t in np.unique(c)), reverse=True)
+                text = ", ".join(f"{_PT_CLASS_NAMES[-t]} {num}" for num, t in found[:3])
+                glob_m[key] = float("nan")
+                sub_m[key] = f"n = {n}: {text}" + (", ..." if len(found) > 3 else "")
+            else:
+                site_m[key] = fill[q].copy()      # q is also the name of the parameter
+                v = site_m[key][used]
+                v = v[np.isfinite(v)]
+                glob_m[key] = float(np.median(v)) if v.size else float("nan")
+                shown = f"{glob_m[key]:.2f}" if v.size else "-"
+                sub_m[key] = f"median of the sites = {shown}, n = {n}"
+        sels.append(dict(ib=ib, ic=0, band=label, comp="", head=label, n=n, period=(tmin, tmax),
+                         site_m=site_m, codes=codes, glob_m=glob_m, sub_m=sub_m,
+                         pt=dict(fill=fill, outline=line, how=how)))
+    return sels
+
+
+def slice_pt_selection(s: dict, used: np.ndarray) -> dict:
+    """The selection `s` of pt_selections with the arrays per site index cut to the sites `used`."""
+    def cut(d: Optional[Dict[str, np.ndarray]]) -> Optional[Dict[str, np.ndarray]]:
+        return None if d is None else {k: v[used] for k, v in d.items()}
+    pt = s["pt"]
+    return dict(s, site_m={q: v[used] for q, v in s["site_m"].items()},
+                pt=dict(fill=cut(pt["fill"]), outline=cut(pt["outline"]), how=pt["how"][used]))
+
+
+def pt_scale(quantity: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """dict(cmap, reference, vmin, vmax) of the fill colour `quantity`, updated by PT_SCALES."""
+    if quantity in ("phimin", "phimax"):
+        out = dict(cmap="RdBu_r", reference=45.0, vmin=None, vmax=None)
+    elif quantity == "beta":
+        out = dict(cmap="RdBu_r", reference=0.0, vmin=-10.0, vmax=10.0)
+    else:
+        out = dict(cmap=cfg["CMAP_SPREAD"], reference=None, vmin=0.0, vmax=0.5)
+    for key, val in (cfg["PT_SCALES"] or {}).items():
+        if _PT_QUANTITY_ALIASES.get(str(key).lower(), str(key).lower()) == quantity:
+            out.update(val)
+    return out
+
+
+def pt_style(quantity: str, sels: Sequence[dict], used: np.ndarray, cfg: Dict[str, Any]) -> dict:
+    """dict(cmap, norm, extend, ticks, reference) of the maps of the fill colour `quantity`."""
+    if quantity == "ptdim":
+        from matplotlib.colors import BoundaryNorm, ListedColormap
+        names = [_PT_CLASS_NAMES[k] for k in _PT_CODES]
+        colors = dict(_DIM_CLASS_COLORS, **cfg["DIM_COLORS"])
+        cmap = ListedColormap([colors[t] for t in names])
+        norm = BoundaryNorm(np.arange(len(names) + 1) - 0.5, cmap.N)
+        return dict(cmap=cmap, norm=norm, extend="neither", reference=None,
+                    ticks=(list(range(len(names))), names))
+    scale = pt_scale(quantity, cfg)
+    allv = np.concatenate([s["site_m"][f"pt:{quantity}"][used] for s in sels] or [[]])
+    norm, extend = make_norm(allv, vmin=scale["vmin"], vmax=scale["vmax"],
+                             reference=scale["reference"],
+                             floor=None if quantity == "beta" else 0.0,
+                             name=f"the reference of the PT_SCALES of {quantity}")
+    return dict(cmap=scale["cmap"], norm=norm, extend=extend, reference=scale["reference"],
+                ticks=None)
+
+
+def auto_pt_size_km(lon: np.ndarray, lat: np.ndarray, fallback_km: float) -> float:
+    """
+    _PT_SIZE_FRACTION x the median distance [km] of a site to its nearest neighbour
+    (flat earth), for PT_SIZE_KM = None; `fallback_km` if there are fewer than two
+    sites at different places.
+    """
+    lon = np.asarray(lon, float)
+    lat = np.asarray(lat, float)
+    if lon.size < 2:
+        return float(fallback_km)
+    x, y = local_km(lon, lat, float(lon.mean()), float(lat.mean()))
+    nn = np.empty(x.size)
+    for i0 in range(0, x.size, 512):                    # in chunks: no n x n matrix for large n
+        i1 = min(i0 + 512, x.size)
+        d = np.hypot(x[i0:i1, None] - x[None, :], y[i0:i1, None] - y[None, :])
+        d[np.arange(i1 - i0), np.arange(i0, i1)] = np.inf
+        nn[i0:i1] = d.min(axis=1)
+    nn = nn[np.isfinite(nn) & (nn > 0.0)]
+    return _PT_SIZE_FRACTION * float(np.median(nn)) if nn.size else float(fallback_km)
+
+
+def ellipse_polygons(x: np.ndarray, y: np.ndarray, par: Dict[str, np.ndarray], *,
+                     size_km: float, normalize: bool, frame: dict,
+                     rotate_deg: float = 0.0, n: int = _PT_ELLIPSE_POINTS) -> np.ndarray:
+    """
+    The ellipses of the tensors `par` (arrays of pmax, pmin, azimuth; _PT_FIELDS) as
+    polygons (m, n, 2) in plot coordinates, centred on (x, y). The semi-axes in km are
+    size_km / 2 and size_km / 2 x |pmin| / |pmax| (`normalize`), or size_km / 2 x |pmax|
+    and size_km / 2 x |pmin|. The major axis points at the azimuth + rotate_deg,
+    clockwise from north (the map's north is up, east to the right), the km are
+    converted to the plot coordinates of `frame`.
+    """
+    pmax = np.abs(np.asarray(par["pmax"], float))
+    pmin = np.abs(np.asarray(par["pmin"], float))
+    half = 0.5 * float(size_km)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        a = np.full(pmax.shape, half) if normalize else half * pmax
+        b = half * pmin / pmax if normalize else half * pmin
+    az = np.asarray(par["azimuth"], float)
+    az = np.deg2rad(np.where(np.isfinite(az), az, 0.0) + float(rotate_deg))   # NaN: round tensor
+    t = np.linspace(0.0, 2.0 * np.pi, int(n), endpoint=False)[None, :]
+    ca, sa = np.cos(az)[:, None], np.sin(az)[:, None]
+    major_e, major_n = sa, ca                          # (east, north) of the major axis
+    minor_e, minor_n = ca, -sa                         # of the minor axis
+    east = a[:, None] * np.cos(t) * major_e + b[:, None] * np.sin(t) * minor_e
+    north = a[:, None] * np.cos(t) * major_n + b[:, None] * np.sin(t) * minor_n
+    if frame["display"] == "latlon":
+        east, north = east / frame["kx"], north / frame["ky"]
+    xs = np.asarray(x, float)[:, None] + east
+    ys = np.asarray(y, float)[:, None] + north
+    return np.stack([xs, ys], axis=-1)
+
+
+def draw_ellipses(ax, *, frame: dict, x: np.ndarray, y: np.ndarray, ok: np.ndarray,
+                  values: np.ndarray, ellipses: dict, cmap, norm):
+    """
+    The filled ellipses of the sites `ok` (mask) at plot coordinates (x, y), coloured by
+    `values` (cmap, norm); the outlines of ellipses["outline"] (PT_DATA "both") on top.
+    `ellipses` = dict(fill, outline, size_km, normalize, rotate_deg, edgecolor, lw,
+    alpha, cal_color, cal_lw). Returns the collection of the filled ellipses.
+    """
+    from matplotlib.collections import PolyCollection
+    idx = np.flatnonzero(ok)
+    common = dict(size_km=ellipses["size_km"], normalize=ellipses["normalize"], frame=frame,
+                  rotate_deg=ellipses["rotate_deg"])
+    fill = {k: np.asarray(v)[idx] for k, v in ellipses["fill"].items()}
+    pc = PolyCollection(ellipse_polygons(x[idx], y[idx], fill, **common), cmap=cmap, norm=norm,
+                        edgecolors=ellipses["edgecolor"], linewidths=float(ellipses["lw"]),
+                        alpha=float(ellipses["alpha"]), zorder=5)
+    pc.set_array(np.asarray(values, float)[idx])
+    ax.add_collection(pc)
+    line = ellipses.get("outline")
+    if line is not None:
+        sel = np.isfinite(np.asarray(line["pmax"], float)[idx])
+        if sel.any():
+            part = {k: np.asarray(v)[idx][sel] for k, v in line.items()}
+            ax.add_collection(PolyCollection(
+                ellipse_polygons(x[idx][sel], y[idx][sel], part, **common), facecolors="none",
+                edgecolors=ellipses["cal_color"], linewidths=float(ellipses["cal_lw"]), zorder=5.2))
+    return pc
+
+
+def pt_legend_handles(cfg: Dict[str, Any]) -> list:
+    """Legend entries of PT_DATA "both": filled = observed, outline = calculated."""
+    if cfg["PT_DATA"] != "both":
+        return []
+    from matplotlib.patches import Patch
+    return [Patch(facecolor="0.75", edgecolor=cfg["PT_EDGECOLOR"], linewidth=float(cfg["PT_LW"]),
+                  label="observed"),
+            Patch(facecolor="none", edgecolor=cfg["PT_CAL_COLOR"], linewidth=float(cfg["PT_CAL_LW"]),
+                  label="calculated")]
+
+
+def _pt_site_columns(d: Dict[str, np.ndarray], j: int) -> List[str]:
+    """Table cells of site j: phimax, phimin, azimuth, beta, ellipticity, class name."""
+    names = ("phimax", "phimin", "azimuth", "beta", "ellipticity")
+    out = [_fmt(float(d[k][j]), 3) for k in names]
+    c = d["cls"][j]
+    return out + [_PT_CLASS_NAMES[int(c)] if np.isfinite(c) else ""]
+
+
+def write_pt_table(stem: str, rows: Sequence[dict], sels: Sequence[dict], used: np.ndarray,
+                   cfg: Dict[str, Any]) -> str:
+    """
+    <stem>_phase_tensor.csv: one row per site with a tensor and band: site, lat, lon,
+    band, period_min_s, period_max_s (of the data in the band over all sites), n_freq
+    (frequencies of the site in the band), source ("PT" rows or "Z"), then phimax_deg,
+    phimin_deg, azimuth_deg, beta_deg, ellipticity and class of the filled tensors
+    (prefix obs_ or cal_), and, for PT_DATA "both", the same of the calculated ones
+    (prefix cal_). azimuth = direction of the major axis, clockwise from the x axis of
+    the data; it is empty for a round tensor whose azimuths cancel (a 1-D response).
+    """
+    p = f"{stem}_phase_tensor.csv"
+    names = ("phimax_deg", "phimin_deg", "azimuth_deg", "beta_deg", "ellipticity", "class")
+    first = "cal" if cfg["PT_DATA"] == "cal" else "obs"
+    head = ["site", "lat", "lon", "band", "period_min_s", "period_max_s", "n_freq", "source"]
+    head += [f"{first}_{n}" for n in names]
+    if cfg["PT_DATA"] == "both":
+        head += [f"cal_{n}" for n in names]
+    with open(p, "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(head)
+        for s in sels:
+            fill, line, how = s["pt"]["fill"], s["pt"]["outline"], s["pt"]["how"]
+            for j in used:
+                if not np.isfinite(fill["pmax"][j]):
+                    continue
+                r = rows[j]
+                row = [r["name"], f"{r['lat']:.6f}", f"{r['lon']:.6f}", s["band"],
+                       f"{s['period'][0]:.6g}", f"{s['period'][1]:.6g}",
+                       str(int(fill["n_freq"][j])), str(how[j])]
+                row += _pt_site_columns(fill, j)
+                if line is not None:
+                    row += (_pt_site_columns(line, j) if np.isfinite(line["pmax"][j])
+                            else [""] * len(names))
+                w.writerow(row)
+    return p
+
+
+def format_pt(sels: Sequence[dict], used: np.ndarray, *, header: Sequence[str]) -> str:
+    """Plain-text table for the summary: per band the sites with a tensor, the median of their
+    phi_min, phi_max, |beta| and ellipticity, and the sites per class."""
+    cols = ("band", "sites", "phi_min", "phi_max", "|beta|", "ellipt", "1D", "2D", "3D")
+    body = []
+    for s in sels:
+        f = s["pt"]["fill"]
+        have = used[np.isfinite(f["pmax"][used])]
+        def med(v: np.ndarray, absolute: bool = False) -> str:
+            v = np.abs(v[have]) if absolute else v[have]
+            v = v[np.isfinite(v)]
+            return f"{float(np.median(v)):.3g}" if v.size else "-"
+        cls = f["cls"][have]
+        body.append((s["band"], str(have.size), med(f["phimin"]), med(f["phimax"]),
+                     med(f["beta"], True), med(f["ellipticity"]),
+                     *[str(int(np.sum(cls == k))) for k in (1, 2, 3)]))
+    w = [max(len(c), *(len(r[i]) for r in body)) if body else len(c) for i, c in enumerate(cols)]
+    line = "-" * (sum(w) + 2 * (len(w) - 1))
+    fmtrow = lambda r: "  ".join(                                    # noqa: E731
+        (str(x).ljust(w[i]) if i == 0 else str(x).rjust(w[i])) for i, x in enumerate(r))
+    out = list(header) + ["", "median over the sites of the band tensors (angles in deg), sites "
+                          "per phase tensor class", "=" * len(line), fmtrow(cols), line]
+    out += [fmtrow(r) for r in body]
+    out += [line]
+    return "\n".join(out) + "\n"
+
+
+# ---------------------------------------------------------------------------
 # Ensemble: members and statistics over the members
 # ---------------------------------------------------------------------------
 class DataTypeError(ValueError):
@@ -2088,9 +2853,11 @@ def load_member(path: str, cfg: Dict[str, Any]) -> dict:
     Read one member: dict(res, ds, base, n_rows) with the resolve_run result `res`
     (without its data), the dataset of the member (own observed data) restricted
     to DATATYPES, and the number of rows of the file; mt = the impedance rows (for
-    the dimensionality measures with DIM_SOURCE "results", else None), all_ids =
-    the ids of all rows if they are needed besides the filtered ones. OSError,
-    ValueError, KeyError (DataTypeError) if it cannot be read.
+    the dimensionality measures with DIM_SOURCE "results", else None), pt = the
+    rows of the data types MT and PT with observed and calculated values (for the
+    phase tensor ellipses, else None), all_ids = the ids of all rows if they are
+    needed besides the filtered ones. OSError, ValueError, KeyError (DataTypeError)
+    if it cannot be read.
     """
     res = fm.resolve_run(path, iteration=cfg["ITERATION"], pattern=cfg["ITER_PATTERN"])
     ds = fm.build_dataset([res["data"]])
@@ -2098,12 +2865,14 @@ def load_member(path: str, cfg: Dict[str, Any]) -> dict:
     res = {k: v for k, v in res.items() if k != "data"}
     measures = parse_measures(cfg["SITE_MEASURES"])
     dim_here = bool(dim_names(measures)) and cfg["DIM_SOURCE"] == "results"
+    pt_here = _PT in measures
     all_ids = None             # distortion and impedances are of MT ids, also if DATATYPES leaves MT out
-    if cfg["DATATYPES"] and (_DISTORTION in measures or dim_here):
+    if cfg["DATATYPES"] and (_DISTORTION in measures or dim_here or pt_here):
         all_ids = {k: ds[k] for k in ("freq", "site_id", "datatype_name", "site_x", "site_y")}
     mt = mt_rows(ds) if dim_here else None
+    pt = pt_rows(ds) if pt_here else None
     ds, base = apply_datatypes(ds, cfg["DATATYPES"])
-    return dict(res=res, ds=ds, base=base, n_rows=n_rows, all_ids=all_ids, mt=mt)
+    return dict(res=res, ds=ds, base=base, n_rows=n_rows, all_ids=all_ids, mt=mt, pt=pt)
 
 
 def member_selections(lm: dict, site_index: np.ndarray, n_sites: int,
@@ -3660,13 +4429,16 @@ def draw_panel(ax, *, frame: dict, bbox: Tuple[float, float, float, float], reli
                lon: np.ndarray, lat: np.ndarray, values: np.ndarray,
                names: Optional[Sequence[str]], cmap, norm, cfg: Dict[str, Any],
                credit: Optional[str] = None, overlays: Optional[dict] = None,
-               signed: bool = False):
+               signed: bool = False, ellipses: Optional[dict] = None):
     """
     One map: relief, then the sites as icons coloured by `values` (NaN = open
     icon, no data), and the profiles and lines of `overlays` (draw_overlays).
     Returns the scatter of the coloured icons (None if there is none). bbox =
     (lon_min, lon_max, lat_min, lat_max) of the map. The largest values are drawn
-    on top (`signed`: the largest absolute values).
+    on top (`signed`: the largest absolute values). `ellipses` (dict, see
+    draw_ellipses): the sites with a value are drawn as filled phase tensor ellipses
+    coloured by `values` instead of icons (the open icons stay); returns their
+    collection.
     """
     from matplotlib import patheffects
     from matplotlib.ticker import MaxNLocator
@@ -3697,7 +4469,10 @@ def draw_panel(ax, *, frame: dict, bbox: Tuple[float, float, float, float], reli
     if (~ok).any():
         ax.scatter(x[~ok], y[~ok], facecolors="none", edgecolors=cfg["SITE_NODATA_EDGECOLOR"],
                    linewidths=float(cfg["SITE_LW"]), **kw)
-    if ok.any():
+    if ok.any() and ellipses is not None:
+        sc = draw_ellipses(ax, frame=frame, x=x, y=y, ok=ok, values=v, ellipses=ellipses,
+                           cmap=cmap, norm=norm)
+    elif ok.any():
         order = np.argsort(np.abs(v[ok]) if signed else v[ok])     # the largest value on top
         sc = ax.scatter(x[ok][order], y[ok][order], c=v[ok][order], cmap=cmap, norm=norm,
                         edgecolors=cfg["SITE_EDGECOLOR"], linewidths=float(cfg["SITE_LW"]), **kw)
@@ -3922,7 +4697,8 @@ def plot_page(page: Sequence[dict], *, site_lon: np.ndarray, site_lat: np.ndarra
               cfg: Dict[str, Any], title: str, credit: Optional[str],
               cbar_label: str = "nRMS", overlays: Optional[dict] = None,
               measure: str = "nrms",
-              cbar_ticks: Optional[Tuple[Sequence[float], Sequence[str]]] = None):
+              cbar_ticks: Optional[Tuple[Sequence[float], Sequence[str]]] = None,
+              ellipses: Optional[dict] = None, legend_handles: Sequence[Any] = ()):
     """
     One figure with the maps of `measure` of the selections of `page`; returns the
     figure. CMAP_NRMS and NRMS_REFERENCE of `cfg` are the colour map and the
@@ -3932,7 +4708,11 @@ def plot_page(page: Sequence[dict], *, site_lon: np.ndarray, site_lat: np.ndarra
     value). The first line is s["head"] if given, else band | components. `overlays` (profiles, lines) are drawn in every
     panel; the legend (LEGEND_LOC, first panel) holds the no-data icon and the
     profiles and lines that have a label. `cbar_ticks` = (positions, texts) of
-    the colour bar of a map of classes.
+    the colour bar of a map of classes. `ellipses` = the style of the phase tensor
+    ellipses (size_km, normalize, rotate_deg, edgecolor, lw, alpha, cal_color,
+    cal_lw): every selection of `page` then holds s["pt"] = dict(fill, outline) (arrays
+    per plotted site) and its sites are drawn as ellipses (draw_panel); `legend_handles`
+    = further entries of the legend.
     """
     import matplotlib.pyplot as plt
     n = len(page)
@@ -3950,10 +4730,12 @@ def plot_page(page: Sequence[dict], *, site_lon: np.ndarray, site_lat: np.ndarra
             used.append(ax)
             glob_v, vals = sel_values(s, measure)
             any_open = any_open or bool(np.isnan(vals).any())
+            ell = (dict(ellipses, fill=s["pt"]["fill"], outline=s["pt"]["outline"])
+                   if ellipses is not None else None)
             draw_panel(ax, frame=frame, bbox=bbox, relief=relief, relief_extent=relief_extent,
                        lon=site_lon, lat=site_lat, values=vals, names=site_names, cmap=cmap,
                        norm=norm, cfg=cfg, credit=credit, overlays=overlays,
-                       signed=measure in mm.SIGNED_MEASURES)
+                       signed=measure in mm.SIGNED_MEASURES, ellipses=ell)
             if measure == "nrms":
                 second = s.get("sub") or f"global nRMS = {s['nrms']:.2f}, n = {s['n']}"
             else:
@@ -3983,6 +4765,7 @@ def plot_page(page: Sequence[dict], *, site_lon: np.ndarray, site_lat: np.ndarra
             from matplotlib.lines import Line2D
             handles.append(Line2D([], [], ls="", marker=cfg["SITE_MARKER"], mfc="none",
                                   mec=cfg["SITE_NODATA_EDGECOLOR"], label="no data"))
+        handles += list(legend_handles)
         handles += overlay_handles(overlays, cfg)
         leg_loc = cfg.get("LEGEND_LOC", "upper left")
         if handles and leg_loc:
@@ -4298,6 +5081,8 @@ def run(cfg: Dict[str, Any]) -> int:
     measures = parse_measures(cfg["SITE_MEASURES"])
     fits = fit_names(measures)
     dims = dim_names(measures)
+    want_pt = _PT in measures
+    quantities = pt_quantities(cfg) if want_pt else ()
 
     def ids_of_all_rows(member: dict, lm: dict) -> Dict[int, int]:
         """{site id: site index} of all rows of a member (also those DATATYPES leaves out)."""
@@ -4313,6 +5098,13 @@ def run(cfg: Dict[str, Any]) -> int:
         if lm.get("mt") is not None:
             member["z"], member["z_stats"] = impedance_per_site(lm["mt"],
                                                                 ids_of_all_rows(member, lm))
+
+    def add_tensors(member: dict, lm: dict) -> None:
+        """member["pt_sites"] = build_pt_sites of a loaded member (phase tensor ellipses)."""
+        if lm.get("pt") is not None:
+            member["pt_sites"], member["pt_stats"] = build_pt_sites(lm["pt"],
+                                                                    ids_of_all_rows(member, lm),
+                                                                    cfg)
 
     def add_distortion(member: dict, lm: dict) -> None:
         """member["dist"] (None = not available) of a loaded member."""
@@ -4339,6 +5131,7 @@ def run(cfg: Dict[str, Any]) -> int:
                     id_to_site=st["id_to_site"])]
     add_distortion(members[0], first)
     add_impedances(members[0], first)
+    add_tensors(members[0], first)
     for k in range(k0 + 1, n_paths):
         try:
             lm = load_member(paths[k], cfg)
@@ -4361,6 +5154,7 @@ def run(cfg: Dict[str, Any]) -> int:
                             used=np.unique(idx[idx >= 0]), id_to_site=st_k["id_to_site"]))
         add_distortion(members[-1], lm)
         add_impedances(members[-1], lm)
+        add_tensors(members[-1], lm)
         if n_paths <= 20 or len(members) % 10 == 0 or k == n_paths - 1:
             _say(f"member {names[k]} ({k + 1} of {n_paths}): iteration {lm['res']['iter']}, "
                  f"nRMS = {lm['res']['rms']:.3f}.")
@@ -4478,6 +5272,52 @@ def run(cfg: Dict[str, Any]) -> int:
             _say("WARNING: dimensionality: no impedances at a site with data (data type MT "
                  "in the results file, or DIM_SOURCE). No dimensionality map.")
 
+    # --- phase tensors ---
+    pt_sels: List[dict] = []
+    pt_from = ""
+    pt_stats: dict = {}
+    if want_pt:
+        ref = kept[0]
+        pt_data = ref.get("pt_sites", {})
+        pt_stats = ref.get("pt_stats", {})
+        pt_from = f"member {ref['name']}" if ens else ref["res"]["path"]
+        if pt_stats.get("n_pt") or pt_stats.get("n_z"):
+            _say(f"phase tensors of {pt_stats['n_pt'] + pt_stats['n_z']} sites: "
+                 f"{pt_stats['n_pt']} from PT rows, {pt_stats['n_z']} computed from the "
+                 f"impedances (PT_SOURCE = {cfg['PT_SOURCE']!r}); the trace of the tensor is "
+                 f"positive for {100.0 * pt_stats['agreement']:.0f} % of {pt_stats['n_trace']} "
+                 f"observed tensors with the sign {pt_stats['sign']:+.0f} "
+                 f"(PT_FT_CONVENTION = {cfg['PT_FT_CONVENTION']!r}).")
+            if cfg["PT_FT_CONVENTION"] == "auto" and pt_stats["agreement"] < 0.8:
+                _say("WARNING: phase tensors: less than 80 % of the traces have the same sign; "
+                     "the time convention is uncertain (set PT_FT_CONVENTION).")
+            if pt_stats["n_repeated"]:
+                _say(f"WARNING: phase tensors: {pt_stats['n_repeated']} repeated rows (several "
+                     "ids of one site?); the first one counts.")
+            if pt_stats["n_incomplete"]:
+                _say(f"phase tensors: {pt_stats['n_incomplete']} site frequencies without four "
+                     "usable components left out.")
+            other = [m["name"] for m in kept[1:]
+                     if not same_tensors(pt_data, m.get("pt_sites", {}))]
+            if other:
+                _say(f"WARNING: phase tensors: the observed tensors of {len(other)} members "
+                     f"differ from those of {ref['name']} (perturbed data?); those of "
+                     f"{ref['name']} are used.")
+            if ens and cfg["PT_DATA"] != "obs":
+                _say(f"WARNING: phase tensors: the calculated tensors are those of member "
+                     f"{ref['name']} only.")
+        try:
+            with _print_once(seen):
+                pt_sels = pt_selections(pt_data, used, len(sites), cfg)
+        except ValueError as exc:
+            print(f"{_TAG} phase tensors: {exc}", file=sys.stderr)
+            return 1
+        if pt_sels:
+            _say(f"phase tensors: {len(pt_data)} sites with tensors, {pt_from}.")
+        else:
+            _say("WARNING: phase tensors: no impedances (data type MT) or PT rows at a site "
+                 f"with data (PT_SOURCE = {cfg['PT_SOURCE']!r}). No phase tensor map.")
+
     # --- profiles and lines ---
     lon_s = np.array([site_rows[j]["lon"] for j in used])
     lat_s = np.array([site_rows[j]["lat"] for j in used])
@@ -4505,6 +5345,8 @@ def run(cfg: Dict[str, Any]) -> int:
             extra.append((_DISTORTION, dsel["site_m"][_DISTORTION]))
         extra += [(f"{m} | {s['band']}", s["codes"].get(m, s["site_m"][m]))
                   for m in dims for s in dim_sels]
+        extra += [(f"pt {q} | {s['band']}", s["codes"].get(f"pt:{q}", s["site_m"][f"pt:{q}"]))
+                  for q in quantities for s in pt_sels]
         files += write_profile_tables(stem, profiles, site_rows, used, sels, extra)
     if ens:
         rms_k = np.array([m["res"]["rms"] for m in kept], float)
@@ -4555,6 +5397,20 @@ def run(cfg: Dict[str, Any]) -> int:
             dim_banded, out_dir, name=f"{cfg['OUTPUT_BASENAME']}_dimensionality",
             header=about)]
         txt += "\n" + format_dimensionality(dim_sels, dim_banded, header=about)
+    if pt_sels:
+        data_words = _PT_DATA_WORDS[cfg["PT_DATA"]]
+        about_pt = [f"phase tensors of the sites: {pt_from}",
+                    f"data: {data_words}; PT_SOURCE = {cfg['PT_SOURCE']!r}: "
+                    f"{pt_stats['n_pt']} sites from PT rows, "
+                    f"{pt_stats['n_z']} computed from the impedances",
+                    f"band values: mean of phi_max, phi_min, ellipticity, circular mean of "
+                    f"azimuth and beta over the frequencies of the band; classes with |beta| "
+                    f"{cfg['DIM_PT_BETA_THRESHOLD']:g} deg, ellipticity "
+                    f"{cfg['DIM_PT_ELLIPTICITY_THRESHOLD']:g}",
+                    "angles refer to the x axis of the data (azimuth = direction of the major "
+                    "axis, clockwise)"]
+        files.append(write_pt_table(stem, site_rows, pt_sels, used, cfg))
+        txt += "\n" + format_pt(pt_sels, used, header=about_pt)
     with open(stem + "_summary.txt", "w") as fh:
         fh.write(txt)
     files.append(stem + "_summary.txt")
@@ -4641,8 +5497,54 @@ def run(cfg: Dict[str, Any]) -> int:
         else:
             plt.close(fig)                   # many measures x pages: do not keep them all
 
+    pt_size = None
+    if pt_sels:
+        if cfg["PT_SIZE_KM"] is not None:
+            pt_size = float(cfg["PT_SIZE_KM"])
+            _say(f"phase tensor ellipses: major axis {pt_size:g} km (PT_SIZE_KM).")
+        else:
+            width_km = abs(bbox[1] - bbox[0]) * frame["kx"]
+            pt_size = auto_pt_size_km(lon_s, lat_s, 0.05 * width_km)
+            _say(f"phase tensor ellipses: major axis {pt_size:.3g} km ({_PT_SIZE_FRACTION:g} x the "
+                 "median distance to the nearest site; PT_SIZE_KM = None).")
+
     with plt.rc_context(font_rc(cfg)):             # also for the text made when saving / showing
         for measure in measures:
+            if measure == _PT:
+                if not pt_sels:
+                    continue
+                pt_art = dict(size_km=pt_size, normalize=bool(cfg["PT_NORMALIZE"]),
+                              rotate_deg=float(cfg["PT_ROTATE_DEG"]),
+                              edgecolor=cfg["PT_EDGECOLOR"], lw=float(cfg["PT_LW"]),
+                              alpha=float(cfg["PT_ALPHA"]), cal_color=cfg["PT_CAL_COLOR"],
+                              cal_lw=float(cfg["PT_CAL_LW"]))
+                for q in quantities:
+                    key = f"pt:{q}"
+                    label = _PT_LABELS[q]
+                    if not any(np.isfinite(s["site_m"][key][used]).any() for s in pt_sels):
+                        _say(f"{label}: no value at a site, no map.")
+                        continue
+                    style = pt_style(q, pt_sels, used, cfg)
+                    pcfg = dict(cfg, CMAP_NRMS=style["cmap"], NRMS_REFERENCE=style["reference"])
+                    if cfg["TITLE"] == "auto":
+                        title = (f"Site phase tensors, {_PT_DATA_WORDS[cfg['PT_DATA']]}; fill: "
+                                 f"{label}" + (", major axes normalized" if cfg["PT_NORMALIZE"]
+                                               else ""))
+                    else:
+                        m_ens = dict(M=len(kept), stat=cfg["ENS_STAT"], iters=its) if ens else None
+                        title = make_title(cfg["TITLE"], ens=m_ens, label=label, **run_title)
+                    for tag, page in build_pages(pt_sels, cfg["PT_PAGE"]):
+                        page_sels = [slice_pt_selection(s, used) for s in page]
+                        fig = plot_page(page_sels, site_lon=lon_s, site_lat=lat_s,
+                                        site_names=[site_rows[j]["name"] for j in used],
+                                        frame=frame, bbox=bbox, relief=relief,
+                                        relief_extent=relief_extent, norm=style["norm"],
+                                        extend=style["extend"], cfg=pcfg, title=title,
+                                        credit=credit, cbar_label=label, overlays=overlays,
+                                        measure=key, cbar_ticks=style["ticks"], ellipses=pt_art,
+                                        legend_handles=pt_legend_handles(cfg))
+                        emit(fig, f"pt_{q}_{tag.rstrip('_')}")
+                continue
             if measure in _DIM_MEASURES:
                 if not dim_sels:
                     continue
@@ -4751,7 +5653,7 @@ def main(argv: Sequence[str]) -> int:
                          "(replaces ENS_STAT)")
     ap.add_argument("--measures", nargs="+", default=None, metavar="NAME",
                     help="what the maps show: " + ", ".join(mm.FIT_MEASURE_NAMES)
-                         + ", distortion, " + ", ".join(_DIM_MEASURES)
+                         + ", distortion, " + ", ".join(_DIM_MEASURES) + ", " + _PT
                          + " (replaces SITE_MEASURES)")
     ap.add_argument("--dim-source", nargs="+", default=None, metavar="PATH",
                     help="data of the dimensionality measures: \"results\", EDI directories "

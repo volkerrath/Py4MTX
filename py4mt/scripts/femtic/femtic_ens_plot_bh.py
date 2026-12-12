@@ -181,6 +181,20 @@ AI-generated code -- review before production use.
               Needs femtic.py and femtic_viz.py of the same date. Tested on
               synthetic data only.
               AI-generated; review before production use.
+
+2026-12-12  Claude Sonnet 5.5 (Anthropic)
+              Radius average / median around a borehole: new settings
+              MOD_BH_RADIUS (km, None = off), MOD_BH_RADIUS_STAT,
+              MOD_BH_RADIUS_POINTS, MOD_BH_RADIUS_MIN_FRAC, entry keys
+              "radius" / "radius_stat", "what" items "rad_avg" / "rad_med",
+              MOD_BH_STYLE keys of the same names. The disc statistic is taken
+              member by member, then averaged ("avg") or the median taken
+              ("med") over the members. The .npz gets rad_avg_<name>,
+              rad_med_<name>, ensemble_rad_*_<name> (per member) and
+              rad_n_<name>. Without a radius figures and results are
+              unchanged. Needs femtic.py and femtic_viz.py of the same date.
+              Tested on synthetic data only.
+              AI-generated; review before production use.
 """
 
 from __future__ import annotations
@@ -401,6 +415,24 @@ ENS_MODEL_SOURCE = "auto"  # "auto" | "converged" | "perturbed" | "both"
 #: of a "perturbed" run).
 ENS_PERTURBED_SUFFIX = "_perturbed"
 
+# ---------------------------------------------------------------------------
+# Radius average / median around a borehole (optional)
+# ---------------------------------------------------------------------------
+#: Radius (km) of a horizontal disc around every borehole; at each depth level
+#: the resistivity over that disc is drawn next to the borehole profile.
+#: None or 0 = off (figures as before). A MOD_BH entry's "radius" wins.
+MOD_BH_RADIUS = None          # e.g. 1.0
+#: ["avg"] (mean of log10 rho = geometric mean), ["med"] or both. An entry's
+#: "radius_stat" wins; "rad_avg" / "rad_med" listed in "what" win over both.
+#: Members: the disc statistic is taken for every member first; "avg" is then
+#: the mean and "med" the median over the members.
+MOD_BH_RADIUS_STAT = ["avg", "med"]
+#: Points spread evenly by area over the disc. More = smoother and slower.
+MOD_BH_RADIUS_POINTS = 500
+#: A depth level is left blank unless at least this fraction of the points is
+#: in the ground (inside the mesh and not air), e.g. above the valleys.
+MOD_BH_RADIUS_MIN_FRAC = 0.25
+
 # --- Borehole profiles (optional) --------------------------------------------
 #: 1-D resistivity-depth profiles through the ensemble at vertical "boreholes".
 #: One panel per entry, all panels in one figure (MOD_BH_FILE). An empty list
@@ -483,6 +515,9 @@ ENS_PERTURBED_SUFFIX = "_perturbed"
 #:             of depth below "z_top", starting z_first km below it (default
 #:             0.0001 = 0.1 m) down to "z_bot". Replaces the fixed "dz" for
 #:             this entry (dz is then only the scan step of z_top="surface").
+#:   "radius" : km, horizontal disc around the borehole for the statistics
+#:             over an area (default MOD_BH_RADIUS; None or 0 = off).
+#:   "radius_stat" : "avg", "med" or both (default MOD_BH_RADIUS_STAT).
 #:   "style" : dict of per-entry style overrides, keyed like MOD_BH_STYLE.
 #: Air and out-of-mesh levels are left as gaps.
 MOD_BH = [
@@ -517,6 +552,9 @@ MOD_BH = [
     #      z_top="surface", z_bot=2., dz=0.05,
     #      what=["heatmap", "med", "sigma1", "sigma2", ],
     #      alpha=0.4, xlim=[1., 10000.],),
+    # dict(name="Epagny1998 r=1 km",       # with mean and median within 1 km
+    #      x=(6.0883, "latlon"), y=(45.9383, "latlon"), z_bot=3.0,
+    #      what=["med"], radius=1.0),
     dict(name="Epagny1998",
          x=(6.0883, "latlon"), y=(45.9383, "latlon"),
          z_top="surface", z_bot=3.0,
@@ -739,6 +777,9 @@ MOD_BH_STYLE = {
     "sigma1": dict(color="red", lw=2.0, ls="-"),
     "sigma2": dict(color="red", lw=1.2, ls="--"),
     "ref": dict(color="black", lw=2.2, ls="--"),
+    # statistics over the disc (MOD_BH_RADIUS): mean and median
+    "rad_avg": dict(color="tab:green", lw=1.8, ls="-"),
+    "rad_med": dict(color="tab:green", lw=1.8, ls="-."),
     # heat map: any pcolormesh keyword, and "cmap" to override
     # MOD_BH_HEAT_CMAP (the colour scale itself: MOD_BH_HEAT_SCALE / _VMIN /
     # _VMAX; the colour bar uses the cmap of the first panel with a heat map)
@@ -953,6 +994,10 @@ try:
         display_coords=MOD_DISPLAY_COORDS,
         heat_bins=MOD_BH_HEAT_BINS,
         xlim=fem.borehole_global_xlim(MOD_BH_XLIM, MOD_CLIM),
+        radius_km=MOD_BH_RADIUS,
+        radius_stat=MOD_BH_RADIUS_STAT,
+        radius_points=MOD_BH_RADIUS_POINTS,
+        radius_min_frac=MOD_BH_RADIUS_MIN_FRAC,
     )
 except ValueError as _exc:
     sys.exit(f"femtic_ens_plot_bh.py: {_exc}")

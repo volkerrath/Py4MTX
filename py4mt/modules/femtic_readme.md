@@ -545,7 +545,7 @@ member directories except where a block file is named.
 
 | Function | Purpose |
 |---|---|
-| `read_ensemble_results(path, prefix=None, *, percentiles=None, out=True)` | Read the results `.npz` of `femtic_ens_post.py` into a dict: `ens`, `pert` (perturbed models of the same members or `None`), `model_source`, `avg`/`var`/`err`/`med`/`mad`, `prc`/`prc_levels`, `qdiff`, `var_boot`/`err_boot`/`var_boot_se`, `sens` (`{suffix: vector}`), `sens_kinds`/`sens_suffixes` (the kinds the `sens` keys hold and their key suffixes, or `None` for files from before 2026-11-15), `sens_ranges` (`{kind: {stat: (min, max)}}`, the native range of each stored statistic, or `None` for files from before 2026-11-15 (c)), `simrc_coef`/`simrc_corr`, `qiter0`/`qiter0_info` (`{key: vector}` of the iter0 spreads `qdiff0_*` and the ratios `qratio_*` = iterX / iter0 of 2026-11-22, `{}` / `None` for older files), `diff_prior`/`prior`/`diff_prior_info` (the signed log10 difference model(ens) - model(prior), the prior itself and `[stat, source kind, text]`, or `None` for files from before 2026-11-15 (d) or when no prior could be used), `model_list`, `best_index`/`best_member`/`best_file`/`best_iter`/`best_nrms`, `nrms_table`, `nrms_max`, `perturbed_file`, `subsample` (`idx`, `n_accepted`, `seed`, or `None`). `prefix=None` detects the file's only ensemble. Statistics missing from the file are derived from the stored members. |
+| `read_ensemble_results(path, prefix=None, *, percentiles=None, out=True)` | Read the results `.npz` of `femtic_ens_post.py` into a dict: `ens`, `pert` (perturbed models of the same members or `None`), `model_source`, `avg`/`var`/`err`/`med`/`mad`, `prc`/`prc_levels`, `qdiff`, `var_boot`/`err_boot`/`var_boot_se`, `sens` (`{suffix: vector}`), `sens_kinds`/`sens_suffixes` (the kinds the `sens` keys hold and their key suffixes, or `None` for files from before 2026-11-15), `sens_ranges` (`{kind: {stat: (min, max)}}`, the native range of each stored statistic, or `None` for files from before 2026-11-15 (c)), `simrc_coef`/`simrc_corr`, `qiter0`/`qiter0_info` (`{key: vector}` of the iter0 spreads `qdiff0_*` and the ratios `qratio_*` = iterX / iter0 of 2026-11-22, `{}` / `None` for older files), `initial` / `reference` / `stored_models` / `initial_file` / `reference_file` (the initial models of the members, the unperturbed reference model and what the file holds, written with `ENS_MODEL_SOURCE` as a list of 2026-12-04; `None` / `[model_source]` for older files), `diff_prior`/`prior`/`diff_prior_info` (the signed log10 difference model(ens) - model(prior), the prior itself and `[stat, source kind, text]`, or `None` for files from before 2026-11-15 (d) or when no prior could be used), `model_list`, `best_index`/`best_member`/`best_file`/`best_iter`/`best_nrms`, `nrms_table`, `nrms_max`, `perturbed_file`, `subsample` (`idx`, `n_accepted`, `seed`, or `None`). `prefix=None` detects the file's only ensemble. Statistics missing from the file are derived from the stored members. |
 | `ensemble_stat_map(res)` | `(stat_map, value_keys)`: every plottable statistic `key -> (vector, description)` (avg, var, err, med, mad, `p<level>`, `qdiff_*`, `qdiff0_*` / `qratio_*` (iter0 spread and the ratio iterX / iter0), bootstrap, `sens_*`, `simrc_*`, `diff_prior` = signed difference to the prior model and `abs_diff_prior` = its absolute value, made here) and the keys on the resistivity scale (usable as borehole lines). |
 | `resolve_sens_stat(name, available, *, stored_kinds=None, stored_suffixes=None, kind="auto")` | `(key, note)`: the stored key that a `sens_*` panel / blanking name stands for, for the wanted sensitivity kind (`"auto"`, `"raw"`, `"volume_normalised"`; see `normalise_sens_kind`, `strip_sens_suffix`). `key` is `None` if nothing fits or the file holds only the other kind. Maps the dropped names `sens_<stat>_an` / `_na` too (see the 2026-11-15 (c) changelog). |
 | `resolve_results_template(res, template=None, *, ocean=None)` | Block file supplying header / region structure for the panels: the best member's own file, or `template`. Returns `(path, from_vector)`; `from_vector` is `True` when the "best" panel must be rebuilt from the stored best vector. |
@@ -558,6 +558,9 @@ member directories except where a block file is named.
 | `km_to_m`, `lim_km_to_m`, `slices_km_to_m`, `plane_spec_km_to_m`, `plane_point_km_to_m`, `polylines_km_to_m`, `markers_km_to_m` | Script settings are in km, UTM coordinates too (2026-11-26); the library (`femtic_viz`, model code) works in metres; these convert scalars, limit pairs, `MOD_SLICES` lists and `kind="plane"` entries. The plane `point` may be model-local km (plain list or `([x, y, z], "model")`), `([E, N, z], "utm")` (E / N in UTM km), `([lat, lon, z], "latlon")` or `([lon, lat, z], "lonlat")` (degrees, in the order the tag names; 2026-11-29); `z` is always km, depth positive down. The tagged UTM / geographic forms need the keyword arguments `zone`, `northern`, `origin_E`, `origin_N` of `plane_spec_km_to_m` (2026-11-09). `polylines_km_to_m(polylines)` converts the `MOD_POLYLINES` dict `{name: entry}` of `femtic_ens_plot_slices.py` for `fviz.plot_model_slices(polylines=...)`: `points` (model-local km, `z` = depth in km) are multiplied by 1000 (`x`, `y`, `z`), for `(pts, "utm")` E / N in UTM km -> m as well as `z` and for `(pts, "latlon")` (latitude first) / `(pts, "lonlat")` (longitude first) only `z` (degrees stay); `max_dist` and `z_range` are km; `style` / `label` / `kinds` pass through; the input is not modified; `None` / `{}` -> `None`; `ValueError` / `TypeError` for malformed entries (2026-11-11). `markers_km_to_m(markers)` converts the `MOD_MAP_MARKERS` list of `femtic_ens_plot_slices.py` for `fviz.plot_model_slices(map_markers=...)`: `depth`, `depth_err` and `max_dist` of an entry are km (-> m); `latlon` / `lonlat`, `marker`, `color`, `ms`, `name`, `kinds`, `is_model_centre` and all other keys pass through; the input is not modified; `None` / `[]` -> `[]`; `TypeError` for a non-list or a non-dict entry (2026-11-15). `slices_km_to_m` converts `x0` / `y0` (also `(value, "utm")`), `z0`, `z_top`, `z_bot`, `point`, `p1`, `p2` and per-panel `xlim` / `ylim` / `zlim`; `limit_km` / `fade_km` stay. |
 | `check_km`, `utm_km_to_m`, `pos_km_to_m`, `KM_LIMIT`, `KM_LIMIT_RANGE`, `UTM_KM_LIMITS`, `KmUnitError` | Guard against settings still given in metres: `check_km(value, name=, limit=)` raises `KmUnitError` (a `ValueError`) above the limit (lengths 1000 km, axis limits and coordinates 5000 km, UTM easting / northing 2000 / 20000 km); `utm_km_to_m(easting, northing)` -> metres; `pos_km_to_m(raw)` converts a plain or CRS-tagged position. Smaller values given in metres cannot be recognised (2026-11-26). |
 | `parse_alpha_source(expr)` | `"sens_median > -3."` -> `(name, op, value)`; regex, never `eval`. |
+| `parse_alpha_expression(expr)` | `"sens_median > -3. and err < 0.2"` -> tree: `("cmp", name, op, value)`, `("and", (t, ...))` or `("or", (t, ...))`. Comparisons combined with `and` / `or` (`and` binds tighter, parentheses, `&` `&&` `\|` `\|\|` accepted); tokenizer + recursive descent, never `eval`; `ValueError` with the position. A single comparison is the old syntax. |
+| `alpha_expression_names(tree)`, `format_alpha_expression(tree, rename=None)` | The names in an expression (once each, in order) / its text, with the names mapped by `rename` (printed summary). |
+| `alpha_from_expression(tree, arrays, mode, width)` | Alpha of a tree from `{name: values}`: every comparison by `alpha_from_condition`, `and` = smaller alpha, `or` = larger. `width`: a number or `{name: width, "default": width}`. For one comparison identical to `alpha_from_condition`. |
 | `alpha_from_condition(arr, op, thr, mode, width)` | Per-free-parameter alpha in [0, 1] (`"blank"` hard cut, `"fade"` linear over `width`). |
 | `write_alpha_block(alpha, template, path, ocean=None, out=True)` | Block file whose raw values are the alpha values (read by `plot_model_slices(alpha_mode="direct")`). |
 | `STATS_AIR_RHO`, `STATS_AIR_LOG10_THRESH`, `STATS_OCEAN_RHO` | Sentinels (`1e30`, `29.0`, `1e-30`) written for air / ocean in statistics block files, so that a statistic near the ordinary air / ocean values is not painted as air / ocean. |
@@ -683,7 +686,39 @@ Optional for visualisation and export:
 
 ## Version / provenance
 
-Updated: 2026-12-02
+Updated: 2026-12-04
+
+### Changelog (2026-12-04, b) --- `MOD_ALPHA_SOURCE` with several conditions
+- New `parse_alpha_expression()`, `alpha_expression_names()`,
+  `alpha_from_expression()` and `format_alpha_expression()`: the blanking /
+  fading condition of the slice plot scripts may combine comparisons with
+  `and` / `or` (`and` binds tighter, parentheses, `&` / `|` accepted). Per
+  comparison the alpha is that of `alpha_from_condition()`; `and` takes the
+  smaller, `or` the larger alpha (for `"blank"` plain logic). The fade width
+  may be a number or a dict `{name: width, "default": width}`.
+- `parse_alpha_source()` and `alpha_from_condition()` are unchanged (single
+  comparison); one comparison gives the same alpha through the new functions
+  (compared bit for bit). Used by `femtic_ens_plot_slices.py`, `_profile.py`
+  and `_map.py` of the same date.
+- Tested on synthetic arrays (435 checks: logic against boolean evaluation of
+  random expressions, fade combination, NaN, syntax errors) and by running the
+  script block with the drawing stubbed. AI-generated; review before use.
+
+### Changelog (2026-12-04) --- initial and reference models of the results `.npz`
+- `read_ensemble_results()` returns `initial` (initial models of the members,
+  row for row as `ens`, or `None`), `reference` (the unperturbed reference
+  model, or `None`), `initial_file`, `reference_file` and `stored_models` (the
+  kinds of model the file holds); `model_source` may now be `"initial"`. They are
+  written by `femtic_ens_post.py` with `ENS_MODEL_SOURCE` as a list
+  (`["all"]`, `["converged", "initial", "reference"]`, ...).
+- `RESULTS_KEY_DOC` / `results_key_doc()` describe `<P>_ens_initial`,
+  `<P>_initial_file_name`, `<P>_reference`, `<P>_reference_file_name`,
+  `<P>_stored_models`; the directory scan report knows `no_initial_file`.
+- `select_ensemble_source()` keeps `initial` / `reference` when the perturbed
+  models are drawn alone, updates `stored_models`, and names the held models in
+  its error message. Needs `femtic_ens_post.py` of the same date for the new keys;
+  files without them read as before. Tested on synthetic results only.
+  AI-generated; review before use.
 
 ### Changelog (2026-12-02, c) --- colour-scale norm "count"
 - `heat_scale_check()` / `heat_scale_defaults()` accept the colour-scale norm
@@ -1481,3 +1516,18 @@ before production use.
   `femtic_viz.py` of the same date.
 - Tested on synthetic files only. AI-generated (Claude Sonnet 5.5, Anthropic);
   review before production use.
+
+## Radius statistics around a borehole (2026-12-12)
+
+- `BoreholeMesh.locate_many(x_m, y_m, depths_m)`: `locate()` for many positions
+  at once, same elements, returns `(n_points, n_levels)`.
+- `borehole_disc_points(radius_m, n_points=500)`: offsets spread evenly by area.
+- `borehole_disc_stats(mat, reg, fixed_log10, free_pos, stats=..., min_frac=0.25)`:
+  mean / median of log10 rho over the disc for every member.
+- `sample_boreholes()` / `sample_model_boreholes()`: new `radius_km` (default
+  `None` = off), `radius_stat`, `radius_points`, `radius_min_frac`; per-entry
+  `radius` / `radius_stat`. Ensemble: statistic per member first, then mean
+  (`rad_avg`) or median (`rad_med`) over the members. Unchanged without a
+  radius. Needs `femtic_viz.py` of the same date.
+- Tested on synthetic data only. AI-generated (Claude Sonnet 5.5, Anthropic,
+  2026-12-12); review before production use.

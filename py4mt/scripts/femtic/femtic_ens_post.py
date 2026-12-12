@@ -13,7 +13,8 @@ SimRC) and the empirical covariance, and writes
 
   - the results ``.npz`` (``ENSEMBLE_RESULTS``): everything the plotting
     scripts need -- ensemble matrix, statistics, member list, best member,
-    perturbed models (``ENS_MODEL_SOURCE = "both"``), and the nRMS table of
+    perturbed models, initial models and the reference model
+    (``ENS_MODEL_SOURCE = "both"``, ``["all"]``, ...), and the nRMS table of
     all scanned members;
   - the nRMS table as CSV (``NRMS_CSV``);
   - the parameter summary ``femtic_ens_post_summary.md`` with the directory
@@ -1092,6 +1093,28 @@ Provenance
             femtic.py of the same date). The list is read back from the
             file, so it shows what was really stored (e.g. which optional
             keys are present). Nothing else changes. AI-generated code -- review before production use.
+2026-12-04  Claude Sonnet 5.5 (Anthropic)
+            ENS_MODEL_SOURCE can be a LIST (or a string) of "converged",
+            "perturbed", "initial", "reference", "both" (= converged +
+            perturbed) and "all"; the old strings behave as before.
+            New: "initial" = each member's starting model (ENS_INITIAL_FILE,
+            default resistivity_block_iter0.dat) -> <P>_ens_initial
+            (+ <P>_initial_file_name); a member lacking it is skipped
+            ("no_initial_file"); a symbolic link (the shared template)
+            gives a note. "reference" = the unperturbed reference model
+            (ENS_REFERENCE_FILE, None = PRIOR_DIFF_FILE) -> <P>_reference
+            (+ <P>_reference_file_name); an unusable file is reported and
+            left out, the run goes on. <P>_stored_models lists what the file
+            holds. The run's ensemble (<P>_ens) is the first of converged,
+            perturbed, initial in the list; without "converged" the prefix
+            gets ENS_PERTURBED_SUFFIX / ENS_INITIAL_SUFFIX ("_initial", new)
+            and COMPUTE_SIMRC is switched off. The prior difference and the
+            iter0 spread/ratio need "converged" and "perturbed" in the list
+            (as with "both"). New helper _parse_model_sources(). The default
+            stays "both", so a run without a change writes the same keys as
+            before (+ <P>_stored_models). The plotting side reads the keys
+            with the femtic.py of the same date. Tested on synthetic
+            members only. AI-generated code -- review before production use.
 
     This script targets FEMTIC's current HDF5 output layout only.
     AI-generated code -- review before production use.
@@ -1161,11 +1184,20 @@ print(titstrng + "\n\n")
 # #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
 # ENSEMBLE_PREFIX = "ann_rto_hom"
 
-ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/sabancaya2026/saba_rto/"
-ENSEMBLE_NAME = "sab_rto_"
-#: Prefix used for .npz output keys and default file/figure names.
-#: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
-ENSEMBLE_PREFIX = "sab_rto"
+# ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/sabancaya2026/saba_rto/"
+# ENSEMBLE_NAME = "sab_rto_"
+# #: Prefix used for .npz output keys and default file/figure names.
+# #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
+# ENSEMBLE_PREFIX = "sab_rto"
+
+ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/krafla2026/krafla_fine/krafla_ens_fine_paired/"
+ENSEMBLE_NAME = "kra_rto_"
+#: Prefix of femtic_ens_post.py's ENSEMBLE_PREFIX (including the suffix it adds
+#: for ENS_MODEL_SOURCE = "perturbed" or for a random subsample). It names the
+#: results file and the figures.
+ENSEMBLE_PREFIX = "kra_rto"
+
+
 
 #: Expected member numbers as (first, last), inclusive, e.g. (0, 255) for 256
 #: members named <ENSEMBLE_NAME>0 ... <ENSEMBLE_NAME>255. Only used by the
@@ -1206,7 +1238,34 @@ ENSEMBLE_INDEX_RANGE = None
 #:     results .npz (<P>_ens_perturbed); femtic_ens_plot_bh.py then draws every
 #:     borehole for both ensembles on one common colour scale. Nothing else
 #:     changes (statistics, slices, covariance are those of the converged run).
-ENS_MODEL_SOURCE = "both"  # "converged" | "perturbed" | "both"
+#: "initial" -- the member's INITIAL (starting) model, the file
+#:     ENS_INITIAL_FILE (default resistivity_block_iter0.dat) inside the
+#:     member directory. Written to the .npz as <P>_ens_initial (one row per
+#:     member, same order as <P>_ens). Without "converged" the initial models
+#:     are the run's ensemble (see below). A member lacking the file is
+#:     skipped ("no_initial_file"). The file is the shared, unperturbed
+#:     template (a symbolic link) unless the ensemble was prepared with
+#:     MOD_PERTURB_ITER0, MOD_START_FROM_PERTURBED or MOD_ITER0_HOMOGENEOUS.
+#: "reference" -- the unperturbed REFERENCE model (the base of the RTO draws):
+#:     ONE model for the whole ensemble, read from ENS_REFERENCE_FILE (None =
+#:     PRIOR_DIFF_FILE) and written to the .npz as <P>_reference. It is an
+#:     add-on to at least one of the others. A file that cannot be read or
+#:     has another model structure is reported and left out; the run goes on.
+#: "all" -- "converged", "perturbed", "initial" and "reference".
+#:
+#: ENS_MODEL_SOURCE is one of the strings above ("both" = "converged" +
+#: "perturbed", as before) or a LIST of them, in any order, e.g.
+#:     ENS_MODEL_SOURCE = ["all"]
+#:     ENS_MODEL_SOURCE = ["perturbed", "converged"]      # same as "both"
+#:     ENS_MODEL_SOURCE = ["converged", "initial", "reference"]
+#: Which models are the run's ENSEMBLE (<P>_ens: statistics, slices, boreholes,
+#: covariance, "best" panel) is the first of "converged", "perturbed",
+#: "initial" that is in the list; the other ones are stored next to it
+#: (<P>_ens_perturbed, <P>_ens_initial, <P>_reference), row for row, and change
+#: nothing else. Only a run whose ensemble is not the converged one gets a
+#: suffix on ENSEMBLE_PREFIX (ENS_PERTURBED_SUFFIX / ENS_INITIAL_SUFFIX) and has
+#: COMPUTE_SIMRC switched off. <P>_stored_models lists what the file holds.
+ENS_MODEL_SOURCE = "both"  # str or list of "converged" | "perturbed" | "initial" | "reference" | "both" | "all"
 
 #: File of the perturbed reference inside each member directory.
 #: femtic_rto_prep.py writes the RTO draw to "referencemodel.dat" (a real
@@ -1216,18 +1275,85 @@ ENS_MODEL_SOURCE = "both"  # "converged" | "perturbed" | "both"
 #: set of identical members, is reported as a warning.
 ENS_PERTURBED_FILE = "referencemodel.dat"
 
-#: Appended to ENSEMBLE_PREFIX when ENS_MODEL_SOURCE = "perturbed", so that the
+#: Appended to ENSEMBLE_PREFIX when the run's ensemble is the perturbed models
+#: (ENS_MODEL_SOURCE = "perturbed", no "converged"), so that the
 #: results .npz, nRMS table, figures and .npz keys of the two ensembles never
 #: overwrite each other. Set the same ENS_MODEL_SOURCE in the plotting
 #: scripts (they read it from the .npz and need no setting, but the file name
 #: ENSEMBLE_RESULTS must match).
 ENS_PERTURBED_SUFFIX = "_perturbed"
 
-if ENS_MODEL_SOURCE not in ("converged", "perturbed", "both"):
+#: File of the INITIAL (starting) model inside each member directory
+#: (ENS_MODEL_SOURCE with "initial"). femtic_rto_prep.py's MOD_ITER0_FILE.
+ENS_INITIAL_FILE = "resistivity_block_iter0.dat"
+
+#: Appended to ENSEMBLE_PREFIX when the run's ensemble is the initial models
+#: (ENS_MODEL_SOURCE = "initial", or "initial" with "perturbed" but without
+#: "converged"), like ENS_PERTURBED_SUFFIX.
+ENS_INITIAL_SUFFIX = "_initial"
+
+#: Block file of the unperturbed REFERENCE model (ENS_MODEL_SOURCE with
+#: "reference"). None = PRIOR_DIFF_FILE, i.e. <ENSEMBLE_DIR>/templates/
+#: referencemodel.dat, the base of the RTO draws. It must have the members'
+#: mesh and free regions.
+ENS_REFERENCE_FILE = None
+
+#: The model kinds ENS_MODEL_SOURCE can name; "both" and "all" are shortcuts.
+_ENS_KINDS = ("converged", "perturbed", "initial", "reference")
+
+
+def _parse_model_sources(value):
+    """Normalise ENS_MODEL_SOURCE: a string or a list of strings.
+
+    Returns ``(sources, primary)``: ``sources`` = the kinds to load, a tuple in
+    the order of _ENS_KINDS; ``primary`` = the kind whose models are the run's
+    ensemble (<P>_ens): the first of "converged", "perturbed", "initial" that
+    is in ``sources``. "both" = "converged" + "perturbed", "all" = every kind;
+    case and blanks do not matter. Raises ValueError for an unknown name, an
+    empty list, or "reference" without any ensemble to go with it.
+    """
+    items = [value] if isinstance(value, str) else None
+    if items is None:
+        try:
+            items = list(value)
+        except TypeError:
+            items = [value]
+    if not items:
+        raise ValueError(
+            "ENS_MODEL_SOURCE is empty: name at least one of "
+            f"{list(_ENS_KINDS)}, or use 'both' / 'all'."
+        )
+    chosen = set()
+    for item in items:
+        if not isinstance(item, str):
+            raise ValueError(
+                f"ENS_MODEL_SOURCE={value!r}: every entry must be a string, "
+                f"got {item!r}."
+            )
+        key = item.strip().lower()
+        if key == "both":
+            chosen.update(("converged", "perturbed"))
+        elif key == "all":
+            chosen.update(_ENS_KINDS)
+        elif key in _ENS_KINDS:
+            chosen.add(key)
+        else:
+            raise ValueError(
+                f"ENS_MODEL_SOURCE={value!r}: unknown entry {item!r}; use "
+                f"{list(_ENS_KINDS)}, 'both' or 'all' (a string or a list)."
+            )
+    sources = tuple(k for k in _ENS_KINDS if k in chosen)
+    for primary in ("converged", "perturbed", "initial"):
+        if primary in sources:
+            return sources, primary
     raise ValueError(
-        f"ENS_MODEL_SOURCE={ENS_MODEL_SOURCE!r}: use 'converged', 'perturbed' "
-        f"or 'both'."
+        f"ENS_MODEL_SOURCE={value!r}: 'reference' is a single model and needs "
+        f"an ensemble next to it; add 'converged', 'perturbed' or 'initial' "
+        f"(or use 'all')."
     )
+
+
+ENS_SOURCES, _ENS_SRC = _parse_model_sources(ENS_MODEL_SOURCE)
 if (
     not ENS_PERTURBED_FILE
     or os.path.basename(ENS_PERTURBED_FILE) != ENS_PERTURBED_FILE
@@ -1236,12 +1362,27 @@ if (
         f"ENS_PERTURBED_FILE={ENS_PERTURBED_FILE!r}: give a file name inside the "
         f"member directory, without a path."
     )
-#: Which model the rows of the run's ensemble are ("both": the converged ones).
-#: The plotting scripts read the same information from the .npz
-#: (<P>_model_source).
-_ENS_SRC = "converged" if ENS_MODEL_SOURCE == "both" else ENS_MODEL_SOURCE
-if ENS_MODEL_SOURCE == "perturbed":
+if "initial" in ENS_SOURCES and (
+    not ENS_INITIAL_FILE or os.path.basename(ENS_INITIAL_FILE) != ENS_INITIAL_FILE
+):
+    raise ValueError(
+        f"ENS_INITIAL_FILE={ENS_INITIAL_FILE!r}: give a file name inside the "
+        f"member directory, without a path."
+    )
+#: _ENS_SRC = which model the rows of the run's ensemble are ("converged",
+#: "perturbed" or "initial"). The plotting scripts read the same information
+#: from the .npz (<P>_model_source). The other kinds of ENS_SOURCES are stored
+#: next to it: _LOAD_* = the file is read of every member, _EXTRA_* = it is
+#: stored as its own matrix (<P>_ens_perturbed, <P>_ens_initial).
+_LOAD_PERT = "perturbed" in ENS_SOURCES
+_LOAD_INIT = "initial" in ENS_SOURCES
+_LOAD_REF = "reference" in ENS_SOURCES
+_EXTRA_PERT = _LOAD_PERT and _ENS_SRC != "perturbed"
+_EXTRA_INIT = _LOAD_INIT and _ENS_SRC != "initial"
+if _ENS_SRC == "perturbed":
     ENSEMBLE_PREFIX = ENSEMBLE_PREFIX + ENS_PERTURBED_SUFFIX
+elif _ENS_SRC == "initial":
+    ENSEMBLE_PREFIX = ENSEMBLE_PREFIX + ENS_INITIAL_SUFFIX
 
 #: Name of the FEMTIC convergence file inside each ensemble member
 #: directory. A single name or a list of candidates (first existing wins),
@@ -1325,8 +1466,9 @@ QDIFF_PAIRS = [(15.9, 84.1), (2.3, 97.7)]
 #:   <P>_qdiff0_<lo>_<hi>  |P_hi - P_lo| of the iter0 models, log10(Ohm.m)
 #:   <P>_qratio_<lo>_<hi>  <P>_qdiff_<lo>_<hi> / <P>_qdiff0_<lo>_<hi>
 #: A ratio < 1 means that the data narrowed the ensemble at that block, ~1
-#: that the prior is what is left. Needs ENS_MODEL_SOURCE = "both" (the
-#: iter0 and the converged models of the same members); otherwise a message
+#: that the prior is what is left. Needs "converged" and "perturbed" in
+#: ENS_MODEL_SOURCE (the iter0 and the converged models of the same
+#: members, e.g. "both"); otherwise a message
 #: and no keys, never an error. If ENS_PERTURBED_FILE is a symbolic link or
 #: the members are identical, the iter0 spread is zero and the ratio NaN.
 COMPUTE_QDIFF_ITER0 = True
@@ -1347,8 +1489,8 @@ QRATIO_MIN_ITER0 = 1.0e-6
 COMPUTE_PRIOR_DIFF = True
 
 #: model(ens): the "mean" (default) or the "median" of the models of this run
-#: (the converged models, or the perturbed ones with ENS_MODEL_SOURCE =
-#: "perturbed").
+#: (the converged models, or the perturbed / initial ones when ENS_MODEL_SOURCE
+#: has no "converged").
 PRIOR_DIFF_STAT = "median"
 
 #: model(prior):
@@ -1357,7 +1499,7 @@ PRIOR_DIFF_STAT = "median"
 #:       and free regions of the members, else a message and no difference.
 #:   "perturbed" -- the same statistic (PRIOR_DIFF_STAT) of the members'
 #:       perturbed references ENS_PERTURBED_FILE: the prior ENSEMBLE of the
-#:       same members. Needs ENS_MODEL_SOURCE = "both"; it differs from the
+#:       same members. Needs "converged" and "perturbed" in ENS_MODEL_SOURCE; it differs from the
 #:       reference by the sampling noise of the draws.
 #:   "auto" (default) -- "reference" if PRIOR_DIFF_FILE can be used, else
 #:       "perturbed" if the run has the perturbed models, else no difference.
@@ -1562,10 +1704,11 @@ SIMRC_ERR_WEIGHT = True
 #: forming the full cross-covariance matrix at once.
 SIMRC_CHUNK = 200
 
-if ENS_MODEL_SOURCE == "perturbed" and COMPUTE_SIMRC:
+if _ENS_SRC != "converged" and COMPUTE_SIMRC:
     print(
-        "ENS_MODEL_SOURCE = 'perturbed': COMPUTE_SIMRC switched off (it would "
-        "correlate the perturbed models with the converged responses)."
+        f"ENS_MODEL_SOURCE = {list(ENS_SOURCES)}: the ensemble is made of the "
+        f"{_ENS_SRC} models; COMPUTE_SIMRC switched off (it would correlate "
+        f"them with the converged responses)."
     )
     COMPUTE_SIMRC = False
 
@@ -1638,8 +1781,8 @@ ENSEMBLE_RESULTS = RESULTS_DIR + (ENSEMBLE_PREFIX  #.upper()
 #: Per-member best nRMS table (CSV): member, best iteration, nRMS, status
 #: ("accepted", "accepted_fallback" (see ITER_FALLBACK), "accepted_not_drawn"
 #: (accepted but not in the random draw, see ENS_SUBSAMPLE_N), "rejected_nrms_max",
-#: "no_model_file", and with ENS_MODEL_SOURCE = "perturbed" or "both" also
-#: "no_perturbed_file"). Always written; the same table is stored in the
+#: "no_model_file", and with "perturbed" / "initial" in ENS_MODEL_SOURCE also
+#: "no_perturbed_file" / "no_initial_file"). Always written; the same table is stored in the
 #: results .npz (<P>_nrms_table) for femtic_data_misfit.py (method "nrms").
 NRMS_CSV = RESULTS_DIR + ENSEMBLE_PREFIX + "_nrms.csv"
 
@@ -1927,9 +2070,11 @@ def _simrc_columns(rows):
 # Main
 # ===========================================================================
 
-#: ENS_MODEL_SOURCE = "both": the members' perturbed models, one row per row of
-#: ens_matrix (None otherwise).
+#: "perturbed" in ENS_MODEL_SOURCE next to another ensemble (e.g. "both"): the
+#: members' perturbed models, one row per row of ens_matrix (None otherwise).
 pert_matrix = None
+#: The same for "initial": the members' initial models (ENS_INITIAL_FILE).
+init_matrix = None
 
 dir_list = utl.get_filelist(
     searchstr=[ENSEMBLE_NAME + "*"],
@@ -1954,7 +2099,8 @@ nrms_table = []  # (member, best_iter, nRMS, status) for NRMS_CSV / histogram
 #: covers directories without a usable convergence file.
 scan_not_accepted = []
 scan_fallback = []
-pert_links = []  # ENS_MODEL_SOURCE="perturbed": members whose file is a symlink
+pert_links = []  # "perturbed" loaded: members whose ENS_PERTURBED_FILE is a symlink
+init_links = []  # "initial" loaded: members whose ENS_INITIAL_FILE is a symlink
 model_count = 0
 ens_matrix = None  # will become (n_members, n_free) float64
 
@@ -2120,29 +2266,39 @@ for d in dir_list:
                    f"(best nRMS {nrms:.4f}); {_fb_note}"))
         continue
 
-    # Model that enters the ensemble: the converged one (default) or the
-    # member's perturbed reference (ENS_MODEL_SOURCE = "perturbed").
-    # mod_file (the converged block file) keeps selecting the member and
-    # serves the sensitivity mapping below in both cases.
+    # Model that enters the ensemble: the converged one (default), the
+    # member's perturbed reference or its initial model (_ENS_SRC, see
+    # ENS_MODEL_SOURCE). mod_file (the converged block file) keeps selecting
+    # the member and serves the sensitivity mapping below in every case.
     ens_file = mod_file
-    pert_file = None
-    if ENS_MODEL_SOURCE in ("perturbed", "both"):
+    pert_file = init_file = None
+    _lacking = None  # (status, file name) of the first missing member file
+    if _LOAD_PERT:
         pert_file = os.path.join(d, ENS_PERTURBED_FILE)
         if not os.path.isfile(pert_file):
-            print(f"    {pert_file} not found — skipped.")
-            nrms_table.append(
-                (os.path.basename(os.path.normpath(d)), numit, nrms,
-                 "no_perturbed_file")
-            )
-            scan_not_accepted.append(dict(
-                label=_lbl, reason="no_perturbed_file",
-                detail=f"{ENS_PERTURBED_FILE} not found (member otherwise "
-                       f"accepted: iter {numit}, nRMS {nrms:.4f})"))
-            continue
-        if os.path.islink(pert_file):
-            pert_links.append(d)
-        if ENS_MODEL_SOURCE == "perturbed":
-            ens_file = pert_file
+            _lacking = ("no_perturbed_file", pert_file, ENS_PERTURBED_FILE)
+    if _lacking is None and _LOAD_INIT:
+        init_file = os.path.join(d, ENS_INITIAL_FILE)
+        if not os.path.isfile(init_file):
+            _lacking = ("no_initial_file", init_file, ENS_INITIAL_FILE)
+    if _lacking is not None:
+        print(f"    {_lacking[1]} not found - skipped.")
+        nrms_table.append(
+            (os.path.basename(os.path.normpath(d)), numit, nrms, _lacking[0])
+        )
+        scan_not_accepted.append(dict(
+            label=_lbl, reason=_lacking[0],
+            detail=f"{_lacking[2]} not found (member otherwise "
+                   f"accepted: iter {numit}, nRMS {nrms:.4f})"))
+        continue
+    if pert_file is not None and os.path.islink(pert_file):
+        pert_links.append(d)
+    if init_file is not None and os.path.islink(init_file):
+        init_links.append(d)
+    if _ENS_SRC == "perturbed":
+        ens_file = pert_file
+    elif _ENS_SRC == "initial":
+        ens_file = init_file
 
     nrms_table.append(
         (os.path.basename(os.path.normpath(d)), numit, nrms, _status)
@@ -2159,21 +2315,37 @@ for d in dir_list:
     else:
         ens_matrix = np.vstack((ens_matrix, log_m))  # (k, n_free)
 
-    if ENS_MODEL_SOURCE == "both":
+    if _EXTRA_PERT:
         # the perturbed model of the same member, row for row
         log_p = fem.read_model(
             model_file=pert_file, model_trans="log10", out=OUT
         )
         if log_p.shape != log_m.shape:
             sys.exit(
-                f"ENS_MODEL_SOURCE = 'both': {pert_file} has "
-                f"{log_p.shape[0]} free parameters but {mod_file} has "
+                f"ENS_MODEL_SOURCE {list(ENS_SOURCES)}: {pert_file} has "
+                f"{log_p.shape[0]} free parameters but {ens_file} has "
                 f"{log_m.shape[0]} - not the same model structure."
             )
         if pert_matrix is None:
             pert_matrix = log_p[np.newaxis, :]
         else:
             pert_matrix = np.vstack((pert_matrix, log_p))
+
+    if _EXTRA_INIT:
+        # the initial model of the same member, row for row
+        log_i = fem.read_model(
+            model_file=init_file, model_trans="log10", out=OUT
+        )
+        if log_i.shape != log_m.shape:
+            sys.exit(
+                f"ENS_MODEL_SOURCE {list(ENS_SOURCES)}: {init_file} has "
+                f"{log_i.shape[0]} free parameters but {ens_file} has "
+                f"{log_m.shape[0]} - not the same model structure."
+            )
+        if init_matrix is None:
+            init_matrix = log_i[np.newaxis, :]
+        else:
+            init_matrix = np.vstack((init_matrix, log_i))
 
     model_count += 1
 
@@ -2340,6 +2512,8 @@ if ENS_SUBSAMPLE_N is not None and model_count > 0:
         ens_matrix = ens_matrix[subsample_idx]
         if pert_matrix is not None:
             pert_matrix = pert_matrix[subsample_idx]
+        if init_matrix is not None:
+            init_matrix = init_matrix[subsample_idx]
         # sensitivity / SimRC rows belong to accepted members; keep those drawn
         if sens_matrices:
             _k = [j for j, r in enumerate(sens_keep_idx) if r in _pos]
@@ -2414,35 +2588,61 @@ _report_skips("COMPUTE_SIMRC", COMPUTE_SIMRC, simrc_count, simrc_fail)
 if n_members == 0:
     sys.exit("No converged members found. Nothing to do.")
 
-if ENS_MODEL_SOURCE in ("perturbed", "both"):
-    # Is the "perturbed" ensemble really perturbed?
-    if ENS_MODEL_SOURCE == "perturbed":
-        print(
-            f"\n  ENS_MODEL_SOURCE = 'perturbed': {n_members} member(s) from "
-            f"{ENS_PERTURBED_FILE} (the converged models are not used)."
+if len(ENS_SOURCES) > 1 or _ENS_SRC != "converged":
+    # What the run holds, and are the "perturbed" / "initial" models really
+    # perturbed?
+    _src_file = {
+        "converged": "resistivity_block_iter<N>.dat",
+        "perturbed": ENS_PERTURBED_FILE,
+        "initial": ENS_INITIAL_FILE,
+    }
+    _stored = [k for k in ENS_SOURCES if k != _ENS_SRC]
+    print(
+        f"\n  ENS_MODEL_SOURCE = {list(ENS_SOURCES)}: the ensemble is the "
+        f"{n_members} {_ENS_SRC} model(s) ({_src_file[_ENS_SRC]})"
+        + (
+            f"; stored next to them: {', '.join(_stored)} (statistics, "
+            f"slices and covariance are those of the {_ENS_SRC} models)."
+            if _stored else
+            (" - the converged models are not used." if _ENS_SRC != "converged"
+             else ".")
         )
-    else:
-        print(
-            f"\n  ENS_MODEL_SOURCE = 'both': the {n_members} converged "
-            f"models are the ensemble; the {ENS_PERTURBED_FILE} of the same "
-            f"members is loaded for the borehole figure (MOD_BH) only."
-        )
-    _pm = ens_matrix if ENS_MODEL_SOURCE == "perturbed" else pert_matrix
-    if pert_links:
-        print(
-            f"  WARNING: {ENS_PERTURBED_FILE} is a symbolic link in "
-            f"{len(pert_links)} of {n_members} member(s) (e.g. "
-            f"{os.path.basename(os.path.normpath(pert_links[0]))}) - a "
-            f"link points to the shared template, i.e. an UNPERTURBED model. "
-            f"femtic_rto_prep.py writes the draw to referencemodel.dat; "
-            f"resistivity_block_iter0.dat holds it only with "
-            f"MOD_START_FROM_PERTURBED = True."
-        )
-    if n_members > 1 and not np.any(np.ptp(_pm, axis=0) > 0.0):
-        print(
-            f"  WARNING: all {n_members} members of {ENS_PERTURBED_FILE} are "
-            f"identical - the ensemble is not perturbed (zero spread)."
-        )
+    )
+    for _kind, _mat, _links in (
+        ("perturbed",
+         ens_matrix if _ENS_SRC == "perturbed" else pert_matrix, pert_links),
+        ("initial",
+         ens_matrix if _ENS_SRC == "initial" else init_matrix, init_links),
+    ):
+        if _mat is None:
+            continue
+        _fn = _src_file[_kind]
+        if _links and _kind == "perturbed":
+            print(
+                f"  WARNING: {_fn} is a symbolic link in "
+                f"{len(_links)} of {n_members} member(s) (e.g. "
+                f"{os.path.basename(os.path.normpath(_links[0]))}) - a "
+                f"link points to the shared template, i.e. an UNPERTURBED model. "
+                f"femtic_rto_prep.py writes the draw to referencemodel.dat; "
+                f"resistivity_block_iter0.dat holds it only with "
+                f"MOD_START_FROM_PERTURBED = True."
+            )
+        elif _links:
+            print(
+                f"  NOTE: {_fn} is a symbolic link in {len(_links)} of "
+                f"{n_members} member(s) (e.g. "
+                f"{os.path.basename(os.path.normpath(_links[0]))}) - the "
+                f"shared, unperturbed starting model of the inversion. Only "
+                f"MOD_PERTURB_ITER0, MOD_START_FROM_PERTURBED or "
+                f"MOD_ITER0_HOMOGENEOUS in femtic_rto_prep.py give every "
+                f"member its own file."
+            )
+        if n_members > 1 and not np.any(np.ptp(_mat, axis=0) > 0.0):
+            print(
+                f"  {'WARNING' if _kind == 'perturbed' else 'NOTE'}: all "
+                f"{n_members} members of {_fn} are identical - the {_kind} "
+                f"models are not perturbed (zero spread)."
+            )
 
 # ens_matrix shape: (n_members, n_free)
 # axis=0 → reduce over members  (correct for all aggregate statistics)
@@ -2514,6 +2714,48 @@ if BOOTSTRAP_VAR:
         f"(bootstrap SE of var_boot itself)"
     )
 
+# --- (2a0) The reference model ("reference" in ENS_MODEL_SOURCE) -------------
+# <P>_reference = the unperturbed reference model (the base of the RTO draws),
+# log10(rho), ONE vector in the block order of <P>_ens. It never stops the
+# run: a file that cannot be used is reported and left out of the .npz.
+ref_vec = None  # (n_free,) log10(rho)
+ref_file_used = None  # block file it was read from
+if _LOAD_REF:
+    _ref_path = ENS_REFERENCE_FILE if ENS_REFERENCE_FILE else PRIOR_DIFF_FILE
+    _ref_why = None
+    if not _ref_path:
+        _ref_why = "neither ENS_REFERENCE_FILE nor PRIOR_DIFF_FILE is set"
+    elif not os.path.isfile(_ref_path):
+        _ref_why = f"{_ref_path} not found"
+    else:
+        try:
+            _ref_vec = fem.read_model(
+                model_file=_ref_path, model_trans="log10", out=False
+            )
+        except Exception as _exc:  # unreadable / other structure
+            _ref_why = f"cannot read {_ref_path} ({_exc})"
+        else:
+            if np.shape(_ref_vec) != (ens_matrix.shape[1],):
+                _ref_why = (
+                    f"{_ref_path} has {np.size(_ref_vec)} free parameters, "
+                    f"the ensemble {ens_matrix.shape[1]} - not the same model "
+                    f"structure"
+                )
+            else:
+                ref_vec = np.asarray(_ref_vec, dtype=float)
+                ref_file_used = str(_ref_path)
+    if ref_vec is None:
+        print(
+            f"\nENS_MODEL_SOURCE 'reference': {_ref_why}. {ENSEMBLE_PREFIX}_"
+            f"reference is not written."
+        )
+    else:
+        print(
+            f"\nReference model {ref_file_used}: {ref_vec.size} free "
+            f"parameters, log10(rho) [{np.nanmin(ref_vec):.3f}, "
+            f"{np.nanmax(ref_vec):.3f}]"
+        )
+
 # --- (2a) Difference to the prior model -------------------------------------
 # <P>_diff_prior = model(ens) - model(prior), log10(rho), signed. model(ens)
 # is the PRIOR_DIFF_STAT of this run's ensemble; model(prior) the reference
@@ -2553,7 +2795,7 @@ if COMPUTE_PRIOR_DIFF:
                     _p_kind = "reference"
                     _p_text = f"reference model {PRIOR_DIFF_FILE}"
     if ens_prior is None and PRIOR_DIFF_SOURCE in ("auto", "perturbed"):
-        if pert_matrix is not None and ENS_MODEL_SOURCE == "both":
+        if pert_matrix is not None and _ENS_SRC == "converged":
             ens_prior = _stat_fn(pert_matrix, axis=0)
             _p_kind = "perturbed"
             _p_text = (
@@ -2562,8 +2804,9 @@ if COMPUTE_PRIOR_DIFF:
             )
         else:
             _why.append(
-                "perturbed: needs ENS_MODEL_SOURCE = 'both' (the perturbed "
-                "models of the members)"
+                "perturbed: needs 'converged' and 'perturbed' in "
+                "ENS_MODEL_SOURCE (the perturbed models of the members next "
+                "to the converged ensemble)"
             )
     if ens_prior is None:
         print(
@@ -2597,12 +2840,12 @@ ens_qdiff0 = {}  # key -> (n_free,) array
 ens_qratio = {}  # key -> (n_free,) array
 qratio_info = None  # text -> .npz
 if COMPUTE_QDIFF_ITER0:
-    if ENS_MODEL_SOURCE != "both" or pert_matrix is None:
+    if _ENS_SRC != "converged" or pert_matrix is None:
         print(
-            f"\nCOMPUTE_QDIFF_ITER0: needs ENS_MODEL_SOURCE = 'both' (the "
-            f"iter0 and the converged models of the same members); it is "
-            f"'{ENS_MODEL_SOURCE}'. {P}_qdiff0_* and {P}_qratio_* are not "
-            f"written."
+            f"\nCOMPUTE_QDIFF_ITER0: needs 'converged' and 'perturbed' in "
+            f"ENS_MODEL_SOURCE (the iter0 and the converged models of the "
+            f"same members); it is {list(ENS_SOURCES)}. {P}_qdiff0_* and "
+            f"{P}_qratio_* are not written."
         )
     elif not ens_qdiff:
         print(
@@ -2894,11 +3137,26 @@ ens_dict[f"{P}_best_nrms"] = float(model_list[_bi][2])
 ens_dict[f"{P}_model_source"] = str(_ENS_SRC)
 ens_dict[f"{P}_model_file_name"] = (
     str(ENS_PERTURBED_FILE) if _ENS_SRC == "perturbed"
+    else str(ENS_INITIAL_FILE) if _ENS_SRC == "initial"
     else "resistivity_block_iter<N>.dat"
 )
+# the kinds of model the file holds: "converged" / "perturbed" / "initial" =
+# one row per member (<P>_ens, <P>_ens_perturbed, <P>_ens_initial, the same
+# member order); "reference" = one vector (<P>_reference)
+_stored_models = [_ENS_SRC]
 if pert_matrix is not None:
     ens_dict[f"{P}_ens_perturbed"] = pert_matrix  # log10(rho), free blocks
     ens_dict[f"{P}_perturbed_file_name"] = str(ENS_PERTURBED_FILE)
+    _stored_models.append("perturbed")
+if init_matrix is not None:
+    ens_dict[f"{P}_ens_initial"] = init_matrix  # log10(rho), free blocks
+    ens_dict[f"{P}_initial_file_name"] = str(ENS_INITIAL_FILE)
+    _stored_models.append("initial")
+if ref_vec is not None:
+    ens_dict[f"{P}_reference"] = ref_vec  # log10(rho), free blocks
+    ens_dict[f"{P}_reference_file_name"] = str(ref_file_used)
+    _stored_models.append("reference")
+ens_dict[f"{P}_stored_models"] = np.array(_stored_models, dtype=str)
 if ens_diff_prior is not None:
     # model(ens) - model(prior), log10(rho), signed; <P>_prior = model(prior)
     ens_dict[f"{P}_diff_prior"] = ens_diff_prior

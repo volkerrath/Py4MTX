@@ -140,6 +140,45 @@ The default reference line is black and dashed. Without `color` in
 `MOD_BH_STYLE["ref"]` or the entry's style it takes the colour of the model
 line.
 
+## Radius average / median (2026-12-12)
+
+The mean and / or median resistivity within a radius of the borehole, drawn
+level by level next to the profile. Off by default.
+
+```python
+MOD_BH_RADIUS = 1.0                  # km, every borehole; None or 0 = off
+MOD_BH_RADIUS_STAT = ["avg", "med"]  # or ["med"] / ["avg"]
+# or per borehole (wins over the settings above):
+MOD_BH = [dict(sites="all", z_bot=4.0, radius=0.5, radius_stat="med")]
+```
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `MOD_BH_RADIUS` | `None` | radius of a horizontal disc, km |
+| `MOD_BH_RADIUS_STAT` | `["avg", "med"]` | `"avg"` = mean of log10 rho (geometric mean), `"med"` = median |
+| `MOD_BH_RADIUS_POINTS` | `500` | points spread evenly by area over the disc |
+| `MOD_BH_RADIUS_MIN_FRAC` | `0.25` | a level is blank if less than this fraction of the points is in the ground |
+
+- Entry keys `radius` (km; `None` / `0` = off) and `radius_stat`; `"rad_avg"` /
+  `"rad_med"` in `what` choose the statistics and their drawing order.
+- The disc is **horizontal**: all points at the same model-datum depth, not at
+  the same depth below the local surface.
+- Area-weighted, independent of how finely the mesh is divided. For a sharp
+  boundary crossing the disc the area fraction is good to about 1 % with 500
+  points.
+- Air and points outside the mesh are left out. Fixed regions, ocean included,
+  count with their fixed value, as in the profile itself.
+- The profile starts at the borehole's own `z_top`; ground higher than that
+  elsewhere in the disc is not used.
+- Line styles: `MOD_BH_STYLE["rad_avg"]` / `["rad_med"]` (green, solid /
+  dash-dot). With all boreholes on one axes (`shared`) the lines take the
+  borehole's colour and a solid mean is drawn dotted.
+- Radii are km: a value above 1000 stops with `fem.KmUnitError`, smaller values
+  meant as metres cannot be recognised.
+- `.npz`: `rad_avg_<name>`, `rad_med_<name>` (Ohm.m), `rad_n_<name>` (points
+  used per level); header keys `radius_km`, `radius_n_points`,
+  `radius_min_frac`.
+
 ## Figure
 
 | Setting | Default | Meaning |
@@ -234,3 +273,4 @@ two), `numpy`, `matplotlib`; `scipy` for the mesh search.
 | 2026-11-26c | Claude Sonnet 5.5 (Anthropic) | Defaults replaced by those of `femtic_ens_plot_bh.py` (paths in `templates/`, `RUN_PATHS = ["ann*/"]`, one panel per site to 4 km, black dashed reference, `MOD_CLIM` [0, 4], panel and font sizes). No change of the code. Tested on synthetic files only. AI-generated; review before production use. |
 | 2026-11-26d | Claude Sonnet 5.5 (Anthropic) | All user settings are km, UTM coordinates too: `MOD_UTM_ORIGIN_E / _N` and `(value, "utm")` borehole positions (before: metres). A value that looks like metres stops with an error (`fem.KmUnitError`); smaller values given in metres cannot be recognised and are read as km. Needs `femtic.py` of the same date. Tested on synthetic data only: same output as before for the same positions. AI-generated; review before production use. |
 | 2026-11-29 | Claude Sonnet 5.5 (Anthropic) | Borehole `x` / `y` may be tagged `"latlon"` or `"lonlat"` (x = longitude, y = latitude with either). Needs `femtic.py`, `femtic_viz.py`, `util.py` of the same date. Tested on synthetic files only. AI-generated; review before production use. |
+| 2026-12-12 | Claude Sonnet 5.5 (Anthropic) | **Radius average / median.** New `MOD_BH_RADIUS`, `MOD_BH_RADIUS_STAT`, `MOD_BH_RADIUS_POINTS`, `MOD_BH_RADIUS_MIN_FRAC`, entry keys `radius` / `radius_stat`. Without a radius figures and `.npz` are unchanged. Needs `femtic.py` and `femtic_viz.py` of the same date. Tested on synthetic files only. AI-generated; review before production use. |

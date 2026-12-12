@@ -218,6 +218,50 @@ Shared with the slice figures: `MOD_PLOT_FORMAT`, `MOD_DPI`, `MOD_CLIM`
 `MOD_OCEAN` / `MOD_OCEAN_RHO`, `MOD_MESH`, and the UTM-origin resolution of
 step (5) (needed for `"utm"` / `"latlon"` positions).
 
+#### Radius average / median (2026-12-12)
+
+The mean and / or median resistivity within a radius of the borehole, drawn
+level by level next to the profile. Off by default.
+
+```python
+MOD_BH_RADIUS = 1.0                  # km, every borehole; None or 0 = off
+MOD_BH_RADIUS_STAT = ["avg", "med"]  # or ["med"] / ["avg"]
+# or per borehole (wins over the settings above):
+MOD_BH = [dict(sites="all", z_bot=4.0, radius=0.5, radius_stat="med")]
+```
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `MOD_BH_RADIUS` | `None` | radius of a horizontal disc, km |
+| `MOD_BH_RADIUS_STAT` | `["avg", "med"]` | `"avg"` = mean of log10 rho (geometric mean), `"med"` = median |
+| `MOD_BH_RADIUS_POINTS` | `500` | points spread evenly by area over the disc |
+| `MOD_BH_RADIUS_MIN_FRAC` | `0.25` | a level is blank if less than this fraction of the points is in the ground |
+
+- Entry keys `radius` (km; `None` / `0` = off) and `radius_stat`; `"rad_avg"` /
+  `"rad_med"` in `what` choose the statistics and their drawing order.
+- The disc is **horizontal**: all points at the same model-datum depth, not at
+  the same depth below the local surface.
+- Area-weighted, independent of how finely the mesh is divided. For a sharp
+  boundary crossing the disc the area fraction is good to about 1 % with 500
+  points.
+- Air and points outside the mesh are left out. Fixed regions, ocean included,
+  count with their fixed value, as in the profile itself.
+- The profile starts at the borehole's own `z_top`; ground higher than that
+  elsewhere in the disc is not used.
+- Line styles: `MOD_BH_STYLE["rad_avg"]` / `["rad_med"]` (green, solid /
+  dash-dot). With all boreholes on one axes (`shared`) the lines take the
+  borehole's colour and a solid mean is drawn dotted.
+- Radii are km: a value above 1000 stops with `fem.KmUnitError`, smaller values
+  meant as metres cannot be recognised.
+- **Ensemble:** the disc statistic is taken for every member first; `"avg"` is
+  then the mean of the member means, `"med"` the median of the member medians.
+  It is not a statistic of all points and members pooled. Perturbed models
+  (`"both"`) are treated the same way.
+- `.npz`: `rad_avg_<name>`, `rad_med_<name>` (Ohm.m), `rad_n_<name>` (points
+  used per level), `ensemble_rad_avg_<name>` / `ensemble_rad_med_<name>`
+  (members x levels, for the spread of the areal value across the ensemble);
+  header keys `radius_km`, `radius_n_points`, `radius_min_frac`.
+
 #### Heat map
 
 `"heatmap"` in `what` shows the whole ensemble as a density image: at every
@@ -478,3 +522,4 @@ perturbed one under the name `MOD_BH_FILE + ENS_PERTURBED_SUFFIX`).
 | 2026-12-02c | Claude Sonnet 5.5 (Anthropic) | **White background on any colour scale.** New `MOD_BH_HEAT_WHITE_BG` (`BoreholeFigureOptions.heat_white_bg`): empty bins and bins below `MOD_BH_HEAT_VMIN` are left blank. Before, a linear / sqrt scale drew empty bins in the lowest colour (`MOD_BH_HEAT_FLOOR` had no effect there), and on every scale bins below `MOD_BH_HEAT_VMIN` were drawn in the lowest colour; the comments of `MOD_BH_HEAT_VMIN` / `MOD_BH_HEAT_FLOOR` and this readme said otherwise and are corrected. Default `False`: figures unchanged. Needs `femtic_viz.py` of the same date. Tested on synthetic data only. AI-generated code -- review before production use. |
 | 2026-12-02d | Claude Sonnet 5.5 (Anthropic) | **Colour-scale norm `"count"`.** `MOD_BH_HEAT_NORM = "count"`: members per bin (fraction x number of members, whole numbers); colour bar `members per bin` (`log10(members per bin)` with `MOD_BH_HEAT_CBAR_LOG10`), integer ticks on a linear / sqrt scale. `MOD_BH_HEAT_VMIN` / `_VMAX` and the isoline levels are then numbers of members. The profile dicts carry `n_ens`; the `.npz` still holds the fractions. Other norms and defaults unchanged. Needs `femtic.py` and `femtic_viz.py` of the same date. Tested on synthetic data only. AI-generated code -- review before production use. |
 | 2026-12-02 | Claude Sonnet 5.5 (Anthropic) | **Density isolines.** New `what` item `"isolines"`: the density of the ensemble as contour lines, an alternative to (or on top of) `"heatmap"` and `"ensemble"`; same histogram, bins and colour scale as the heat map. New settings `MOD_BH_ISO_LEVELS`, `MOD_BH_ISO_CMAP`, `MOD_BH_ISO_SMOOTH`, `MOD_BH_ISO_LABELS`, `MOD_BH_ISO_LABEL_FMT`, entry keys `iso_levels` / `iso_smooth`, style key `MOD_BH_STYLE["isolines"]`. The `.npz` header lists `"isolines"` under the borehole keys. Needs `femtic.py` and `femtic_viz.py` of the same date. Without `"isolines"` the figures are byte-identical to before (checked on five synthetic cases). Tested on synthetic data only. AI-generated; review before production use. |
+| 2026-12-12 | Claude Sonnet 5.5 (Anthropic) | **Radius average / median.** New `MOD_BH_RADIUS`, `MOD_BH_RADIUS_STAT`, `MOD_BH_RADIUS_POINTS`, `MOD_BH_RADIUS_MIN_FRAC`, entry keys `radius` / `radius_stat`, `what` items `rad_avg` / `rad_med`. Without a radius figures and `.npz` are unchanged. Needs `femtic.py` and `femtic_viz.py` of the same date. Tested on synthetic data only. AI-generated; review before production use. |

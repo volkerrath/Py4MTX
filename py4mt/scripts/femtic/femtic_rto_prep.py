@@ -522,6 +522,14 @@ Provenance:
               "sample" gives the earlier figure. Needs the femtic_viz.py of the
               same date. Tested on synthetic observe.dat files only.
               AI-generated; review before production use.
+
+2026-12-12  Claude Sonnet 5.5 (Anthropic)
+              Repair: patches had been applied twice. Removed the second copy of
+              the two 2026-12-03 changelog entries, of the COMPARE_* settings
+              block, of the site selection before the data plots and of the whole
+              PLOT_SLICES_COMPARE plot section (with PLOT_SLICES_COMPARE = True
+              every compare figure was computed and written twice). Figures are
+              unchanged. AI-generated; review before production use.
 """
 
 import os

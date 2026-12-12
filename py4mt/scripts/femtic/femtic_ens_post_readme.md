@@ -8,8 +8,8 @@ and a bootstrap variance, and writes
 
 - the results `.npz` (`ENSEMBLE_RESULTS`) with **everything the plot scripts
   need**: ensemble matrix, statistics, member list, best member, the perturbed
-  models (`ENS_MODEL_SOURCE = "both"`), and the nRMS table of all scanned
-  members;
+  models, initial models and reference model (`ENS_MODEL_SOURCE`, a string or a
+  list, e.g. `"both"`, `["all"]`), and the nRMS table of all scanned members;
 - the nRMS table as CSV (`NRMS_CSV`);
 - the parameter summary `femtic_ens_post_summary.md`, including the directory
   scan report.
@@ -87,9 +87,12 @@ All parameters are in the UPPERCASE user section at the top of the script.
 | `CNV_FILE` | str or list | `["femtic.cnv", "FEMTIC-DABIC.cnv"]` | Name of the convergence file in each member directory; a list gives candidates (first existing wins). |
 | `NRMS_MAX` | float | `1.4` | Members whose final nRMS exceeds this value are skipped. |
 | `ITER_FALLBACK` | bool | `True` | A member's model is taken from its best-nRMS iteration N. If `resistivity_block_iter<N>.dat` does not exist, `True` uses the best iteration that has a block file (iteration > 0, lowest nRMS among those with a file, ties: lower iteration -- usually N-1) and applies `NRMS_MAX` to *that* iteration's nRMS; the member enters with that iteration's model, sensitivity file and nRMS. It is logged and has status `accepted_fallback` in `NRMS_CSV`. With no usable alternative the member is skipped as `no_model_file`. `False` = skip without looking for another iteration. |
-| `ENS_MODEL_SOURCE` | str | `"converged"` | Which model of each member enters the ensemble. `"converged"`: the best-fit model `resistivity_block_iter<N>.dat` (as before). `"perturbed"`: the member's **perturbed reference** (the RTO prior draw), file `ENS_PERTURBED_FILE`, so that the prior ensemble is plotted instead of the converged one; see "Plotting the perturbed references" below. `"both"`: the run is the converged run, and the perturbed models of the same members are loaded in addition for the **borehole figure** (`MOD_BH`), which then lets `femtic_ens_plot_bh.py` show both ensembles on one colour bar; see "Converged and perturbed together" below. |
+| `ENS_MODEL_SOURCE` | str or list | `"both"` | Which models are read and written to the results `.npz`: one string or a list of `"converged"`, `"perturbed"`, `"initial"`, `"reference"`, `"both"` (= converged + perturbed) and `"all"` (all four), in any order. `"converged"`: the best-fit model `resistivity_block_iter<N>.dat` of each member. `"perturbed"`: the member's **perturbed reference** (the RTO prior draw), file `ENS_PERTURBED_FILE`; see "Plotting the perturbed references" below. `"initial"`: the member's **starting model**, file `ENS_INITIAL_FILE`. `"reference"`: the **unperturbed reference model**, one model for the whole ensemble, file `ENS_REFERENCE_FILE`. The run's ensemble (`<P>_ens`, statistics, slices, covariance) is the first of converged, perturbed, initial in the list; the others are stored next to it. `["perturbed", "converged"]` is `"both"`, `["all"]` writes everything; see "Converged and perturbed together" and "Initial and reference models" below. |
 | `ENS_PERTURBED_FILE` | str | `"referencemodel.dat"` | File name, inside each member directory, of the perturbed reference. `femtic_rto_prep.py` writes the draw to `referencemodel.dat` (a real file per member). `resistivity_block_iter0.dat` holds it only if the ensemble was prepared with `MOD_START_FROM_PERTURBED = True`; otherwise it is a link to the shared, unperturbed template. |
-| `ENS_PERTURBED_SUFFIX` | str | `"_perturbed"` | Appended to `ENSEMBLE_PREFIX` when `ENS_MODEL_SOURCE = "perturbed"`, so the results `.npz`, nRMS table, figures and `.npz` keys never overwrite those of the converged run. |
+| `ENS_PERTURBED_SUFFIX` | str | `"_perturbed"` | Appended to `ENSEMBLE_PREFIX` when the run's ensemble is the perturbed models (`ENS_MODEL_SOURCE` has `"perturbed"` but not `"converged"`), so the results `.npz`, nRMS table, figures and `.npz` keys never overwrite those of the converged run. |
+| `ENS_INITIAL_FILE` | str | `"resistivity_block_iter0.dat"` | File name, inside each member directory, of the initial (starting) model (`MOD_ITER0_FILE` of `femtic_rto_prep.py`). Used with `"initial"` in `ENS_MODEL_SOURCE`. |
+| `ENS_INITIAL_SUFFIX` | str | `"_initial"` | Appended to `ENSEMBLE_PREFIX` when the run's ensemble is the initial models (`"initial"` without `"converged"` and `"perturbed"`). |
+| `ENS_REFERENCE_FILE` | str or None | `None` | Block file of the unperturbed reference model for `"reference"`; `None` = `PRIOR_DIFF_FILE` (`<ENSEMBLE_DIR>/templates/referencemodel.dat`). It must have the mesh and free regions of the members. |
 
 
 #### Using the perturbed references
@@ -121,6 +124,32 @@ The run is the **converged** run: `ENSEMBLE_PREFIX` is unchanged, and the statis
 - **Skipped members.** A member without `ENS_PERTURBED_FILE` is skipped *entirely* (`no_perturbed_file` in `NRMS_CSV`), so both matrices always hold the same members. A perturbed model with a different number of free parameters stops the run.
 - **Warnings.** As for `"perturbed"`: symbolic-link or zero-spread perturbed files are reported. `COMPUTE_SIMRC` stays on (the ensemble is the converged one).
 
+#### Initial and reference models, and lists
+
+```python
+ENS_MODEL_SOURCE = ["all"]                      # converged + perturbed + initial + reference
+# ENS_MODEL_SOURCE = ["perturbed", "converged"]  # = "both"
+# ENS_MODEL_SOURCE = ["converged", "initial", "reference"]
+```
+
+The ensemble of the run is the first of `converged`, `perturbed`, `initial` that is in the list (so `["all"]` and `"both"` are converged runs, as before); the other kinds are stored next to it and change nothing else.
+
+| Kind | Stored as | What |
+|---|---|---|
+| `converged` | `<P>_ens` | best-nRMS model of each member |
+| `perturbed` | `<P>_ens_perturbed` (+ `<P>_perturbed_file_name`) | `ENS_PERTURBED_FILE` of each member, row for row as `<P>_ens` |
+| `initial` | `<P>_ens_initial` (+ `<P>_initial_file_name`) | `ENS_INITIAL_FILE` of each member, row for row |
+| `reference` | `<P>_reference` (+ `<P>_reference_file_name`) | one vector, log10 rho, in the block order of `<P>_ens` |
+
+`<P>_stored_models` lists the kinds the file holds. Rules:
+
+- **Skipped members.** A member without `ENS_PERTURBED_FILE` / `ENS_INITIAL_FILE` is skipped entirely (status `no_perturbed_file` / `no_initial_file`), so all matrices hold the same members in the same order (also after a subsample). A model with another number of free parameters stops the run.
+- **Initial = template?** `resistivity_block_iter0.dat` is a link to the shared, unperturbed template unless the ensemble was prepared with `MOD_PERTURB_ITER0`, `MOD_START_FROM_PERTURBED` or `MOD_ITER0_HOMOGENEOUS`. A link, or identical members, gives a *note* (not a warning): the matrix is then n identical rows.
+- **Reference.** One model, not an ensemble: it needs at least one of the other kinds. A file that is missing, unreadable or of another structure is reported and left out; the run goes on.
+- **Not the converged ensemble.** With `"initial"` (and no `"converged"`) `ENSEMBLE_PREFIX` gets `ENS_INITIAL_SUFFIX`, `COMPUTE_SIMRC` is switched off, and `<P>_model_source = "initial"`; the other kinds are stored next to it. `"perturbed"` behaves as before.
+- **Prior difference and iter0 spread.** `PRIOR_DIFF_SOURCE = "perturbed"` and `COMPUTE_QDIFF_ITER0` need `"converged"` and `"perturbed"` in the list; the reference prior (`PRIOR_DIFF_FILE`) does not.
+- **Reading.** `femtic.read_ensemble_results()` returns `res["initial"]`, `res["reference"]`, `res["initial_file"]`, `res["reference_file"]`, `res["stored_models"]`. The plot scripts ignore the new keys.
+
 ### Random subsample
 
 ```python
@@ -150,7 +179,7 @@ Notes:
 |---|---|---|---|
 | `PERCENTILES` | list of float | `[2.3, 15.9, 50.0, 84.1, 97.7]` | Percentile levels (2-σ / 1-σ normal-equivalent). |
 | `QDIFF_PAIRS` | list of `(lo, hi)` | `[(15.9, 84.1), (2.3, 97.7)]` | Percentile-pair differences `\|P_hi - P_lo\|` computed as extra, outlier-robust spread statistics (both values must also appear in `PERCENTILES`). The default gives both a 1-sigma-equivalent (`15.9`/`84.1`) and 2-sigma-equivalent (`2.3`/`97.7`) spread. Saved as `<P>_qdiff_<lo>_<hi>` and plottable under the same key in `MOD_STATS_WHAT`. |
-| `COMPUTE_QDIFF_ITER0` | bool | `True` | Also store the spread of the iter0 models and its ratio to the converged one, for every `QDIFF_PAIRS` entry: `<P>_qdiff0_<lo>_<hi>` and `<P>_qratio_<lo>_<hi>` (see "Spread at iter0 and the ratio iterX / iter0" below). Needs `ENS_MODEL_SOURCE = "both"`; with `"converged"` or `"perturbed"` a message is printed and no keys are written (never an error). |
+| `COMPUTE_QDIFF_ITER0` | bool | `True` | Also store the spread of the iter0 models and its ratio to the converged one, for every `QDIFF_PAIRS` entry: `<P>_qdiff0_<lo>_<hi>` and `<P>_qratio_<lo>_<hi>` (see "Spread at iter0 and the ratio iterX / iter0" below). Needs `"converged"` and `"perturbed"` in `ENS_MODEL_SOURCE` (e.g. `"both"`, `["all"]`); otherwise a message is printed and no keys are written (never an error). |
 | `QRATIO_MIN_ITER0` | float | `1e-6` | The ratio is `NaN` where the iter0 spread (log10 Ohm.m) is not larger than this, so there is no division by zero or by rounding noise (identical iter0 models, e.g. `referencemodel.dat` a symbolic link). |
 | `COMPUTE_PRIOR_DIFF` | bool | `True` | Store the difference to the prior model, `<P>_diff_prior = model(ens) - model(prior)`, per free parameter in log10(Ohm.m) (see "Difference to the prior model" below). **Signed**: positive = the ensemble is more resistive than the prior; no absolute value is taken here (the plot script offers `abs_diff_prior`). A prior that cannot be used gives a message and no keys, never an error. |
 | `PRIOR_DIFF_STAT` | str | `"mean"` | `model(ens)`: the `"mean"` or the `"median"` of this run's models (the converged ones, or the perturbed ones with `ENS_MODEL_SOURCE = "perturbed"`). Anything else is rejected. |
@@ -374,9 +403,12 @@ scripts read the file with `femtic.read_ensemble_results()`.
 |---|---|---|
 | `<P>_model_list` | `(N, 3)` | `[block_file, n_iter, nRMS]` per accepted member. |
 | `<P>_ens` | `(N_members, N_free)` | Stacked ensemble in log₁₀(Ω·m). Rows are the converged models, or the members' perturbed references with `ENS_MODEL_SOURCE = "perturbed"`. |
-| `<P>_model_source` | str | `"converged"` or `"perturbed"`: which model of each member the rows of `<P>_ens` are (`<P>_model_list` then lists the perturbed files). Absent in files from before 2026-10-31 (= converged). |
+| `<P>_model_source` | str | `"converged"`, `"perturbed"` or `"initial"`: which model of each member the rows of `<P>_ens` are (`<P>_model_list` then lists the perturbed files). Absent in files from before 2026-10-31 (= converged). |
 | `<P>_ens_perturbed` | `(N_members, N_free)` | Only with `ENS_MODEL_SOURCE = "both"`: the members' perturbed models in log10(Ohm.m), row for row as `<P>_ens` (which stays the converged ensemble, `<P>_model_source = "converged"`). Read by `femtic_ens_plot_bh.py` for the borehole figure. `<P>_perturbed_file_name` holds the file name. |
-| `<P>_model_file_name` | str | `ENS_PERTURBED_FILE`, or `resistivity_block_iter<N>.dat`. |
+| `<P>_model_file_name` | str | `ENS_PERTURBED_FILE`, `ENS_INITIAL_FILE` or `resistivity_block_iter<N>.dat`, by `<P>_model_source`. |
+| `<P>_ens_initial` | `(N_members, N_free)` | `"initial"` next to another ensemble: the members' initial models in log10(Ohm.m), row for row as `<P>_ens`. `<P>_initial_file_name` holds the file name. |
+| `<P>_reference` | `(N_free,)` | `"reference"`: the unperturbed reference model in log10(Ohm.m), block order of `<P>_ens`. `<P>_reference_file_name` holds the file it was read from. |
+| `<P>_stored_models` | `(k,)` str | The kinds of model in the file: the one of `<P>_ens` first, then `perturbed`, `initial`, `reference` as present. |
 | `<P>_cov` | `(N_free, N_free)` | Empirical covariance matrix. Present only if `COMPUTE_COV=True` and `COV_METHOD="full"`. |
 | `<P>_cov_eigval` | `(r,)` | Covariance eigenvalues, `r = min(N_members, N_free)`. Present only if `COMPUTE_COV=True` and `COV_METHOD="low_rank"`. |
 | `<P>_cov_eigvec` | `(N_free, r)` | Covariance eigenvectors; `C = eigvec @ diag(eigval) @ eigvec.T`. Present only if `COMPUTE_COV=True` and `COV_METHOD="low_rank"`. |
@@ -444,7 +476,8 @@ out:
 | `cnv_no_iterations` | the convergence file has no data rows or no iteration > 0 |
 | `rejected_nrms` | best nRMS (iterations > 0) above `NRMS_MAX` |
 | `no_model_file` | no `resistivity_block_iter<N>.dat` for the best iteration and no usable fallback (the detail names the iteration and why no fallback was possible) |
-| `no_perturbed_file` | `ENS_MODEL_SOURCE` `"perturbed"` / `"both"`: `ENS_PERTURBED_FILE` is missing (the member itself converged) |
+| `no_perturbed_file` | `"perturbed"` in `ENS_MODEL_SOURCE`: `ENS_PERTURBED_FILE` is missing (the member itself converged) |
+| `no_initial_file` | `"initial"` in `ENS_MODEL_SOURCE`: `ENS_INITIAL_FILE` is missing (the member itself converged) |
 
 The section holds the counts (scanned = accepted + not accepted; a warning line
 appears if that does not add up), a count-per-reason table, a per-directory
@@ -495,7 +528,7 @@ it is near zero the prior is what the model still says.
 - `model(prior)` is, by `PRIOR_DIFF_SOURCE`, the unperturbed reference model
   (`PRIOR_DIFF_FILE`, default `ENSEMBLE_DIR/templates/referencemodel.dat`) or
   the same statistic of the members' perturbed references
-  (`ENS_MODEL_SOURCE = "both"`; with the same drawn rows after a subsample).
+  (`"converged"` and `"perturbed"` in `ENS_MODEL_SOURCE`, e.g. `"both"`; with the same drawn rows after a subsample).
   The two differ by the sampling noise of the RTO draws, so with only a few
   members the reference is the cleaner choice; `"auto"` takes it when it can
   be used and says in the log when it fell back.
@@ -536,7 +569,7 @@ Details:
 - One pair of keys per `QDIFF_PAIRS` entry whose levels are in `PERCENTILES`
   (the 1-sigma-equivalent `15.9` / `84.1` and the 2-sigma-equivalent
   `2.3` / `97.7` by default).
-- Needs `ENS_MODEL_SOURCE = "both"` (the default): the iter0 and the converged
+- Needs `"converged"` and `"perturbed"` in `ENS_MODEL_SOURCE` (`"both"`, the default, or a list): the iter0 and the converged
   models of the **same** members are then loaded, row for row (with
   `ENS_SUBSAMPLE_N` the same drawn rows). With `"converged"` there are no iter0
   models, with `"perturbed"` the run itself is the iter0 ensemble and its
@@ -576,7 +609,7 @@ python femtic_ens_plot_bh.py
 python femtic_data_misfit.py          # METHODS = ("nrms",), NRMS_RESULTS = the .npz
 
 # Variants of step 1:
-#   ENS_MODEL_SOURCE = "perturbed" | "both"          prior (perturbed) models
+#   ENS_MODEL_SOURCE = "perturbed" | "both" | ["all"] prior (perturbed), initial, reference models
 #   ENS_SUBSAMPLE_N = 32, ENS_SUBSAMPLE_SEED = 1     32 random members
 ```
 
@@ -675,3 +708,4 @@ correct.
 | 2026-11-15 (d) | Claude Sonnet 5.5 (Anthropic) | **Difference to the prior model.** New switches `COMPUTE_PRIOR_DIFF` (default `True`), `PRIOR_DIFF_STAT` (`"mean"` \| `"median"`), `PRIOR_DIFF_SOURCE` (`"auto"` \| `"reference"` \| `"perturbed"`), `PRIOR_DIFF_FILE`; new keys `<P>_diff_prior` (signed `model(ens) - model(prior)`, log10), `<P>_prior`, `<P>_diff_prior_info`; section "Difference to the prior model". No absolute value in the script, as asked: `femtic.ensemble_stat_map()` offers `abs_diff_prior` for plotting. An unusable prior is reported and skipped. With the feature off, or without a prior, the output is the previous one (checked: every other array bit-identical, also against the original script). Needs the `femtic.py` of the same date to be plotted. Tested by running the whole script on a synthetic ensemble (reference, median, perturbed, auto fallback, missing / mismatching / unreadable prior, subsample, `ENS_MODEL_SOURCE = "perturbed"`); **not run on real ensembles**. AI-generated; review before production use. |
 | 2026-11-22 | Claude Sonnet 5.5 (Anthropic) | **Spread at iter0 and the ratio iterX / iter0.** New switches `COMPUTE_QDIFF_ITER0` (default `True`) and `QRATIO_MIN_ITER0` (default `1e-6`); new keys, per `QDIFF_PAIRS` entry, `<P>_qdiff0_<lo>_<hi>` (`\|P_hi - P_lo\|` of the iter0 models = `ENS_PERTURBED_FILE` of the members) and `<P>_qratio_<lo>_<hi>` (= `<P>_qdiff_<lo>_<hi> / <P>_qdiff0_<lo>_<hi>`, X = the best-nRMS iteration of each member; `NaN` where the iter0 spread `<= QRATIO_MIN_ITER0`) and `<P>_qratio_info`; helper `_iter0_spread_ratio()`; block (2a2). Needs `ENS_MODEL_SOURCE = "both"` (message, no keys otherwise). Nothing else changes. The plot side reads the keys with the `femtic.py` and `femtic_ens_plot_slices.py` of the same date. Tested on synthetic ensembles (48 tests in `test_femtic_ens_post_qratio.py`: the helper, the blocks cut out of this script, the reader, the plot styles; 46 hand-made code changes, 44 caught, the 2 others have no effect on the result); not on member directories. AI-generated; review before production use. |
 | 2026-11-22 (b) | Claude Sonnet 5.5 (Anthropic) | **Contents of the results `.npz`.** The list of the arrays in the `.npz` just written (key, shape, type, meaning) is printed after "Results saved" (if `OUT`) and appended to `femtic_ens_post_summary.md` (`fem.print_results_contents()`, `fem.append_results_contents()`; the `femtic.py` of the same date). Read back from the file. Nothing else changes. Tested on synthetic results files (`test_femtic_results_contents.py`, 87 tests, which also check that every key this script writes has a description); not on a run with member directories. AI-generated; review before production use. |
+| 2026-12-04 | Claude Sonnet 5.5 (Anthropic) | **`ENS_MODEL_SOURCE` as a list; initial and reference models in the `.npz`.** `ENS_MODEL_SOURCE` takes a string or a list of `"converged"`, `"perturbed"`, `"initial"`, `"reference"`, `"both"` (= converged + perturbed) and `"all"`; the old strings behave as before. New `"initial"` (each member's `ENS_INITIAL_FILE`, default `resistivity_block_iter0.dat`) -> `<P>_ens_initial`, `<P>_initial_file_name`; a member lacking it is skipped (`no_initial_file`); a link to the shared template gives a note. New `"reference"` (`ENS_REFERENCE_FILE`, `None` = `PRIOR_DIFF_FILE`) -> `<P>_reference`, `<P>_reference_file_name`; an unusable file is reported and left out. New `<P>_stored_models`. The run's ensemble is the first of converged, perturbed, initial in the list; without `"converged"` the prefix gets `ENS_PERTURBED_SUFFIX` / `ENS_INITIAL_SUFFIX` (new, `"_initial"`) and `COMPUTE_SIMRC` is off. Default stays `"both"` (the settings table said `"converged"`, the script had `"both"`; corrected). `femtic.py` of the same date reads the new keys (`res["initial"]`, `res["reference"]`, ...). Tested on synthetic members only. AI-generated -- review before production use. |

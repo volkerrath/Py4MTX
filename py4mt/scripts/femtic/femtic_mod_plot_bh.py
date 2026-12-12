@@ -64,7 +64,7 @@ production use.
 @author vrath
 @project py4mt
 @created 2026-06-04 (Claude Sonnet 4.6, Anthropic)
-@modified 2026-11-26 (Claude Sonnet 5.5, Anthropic)
+@modified 2026-12-12 (Claude Sonnet 5.5, Anthropic)
 
 Provenance
 ----------
@@ -161,6 +161,17 @@ Provenance
               femtic_viz.py and util.py of the same date. Tested on
               synthetic files only. AI-generated; review before production
               use.
+
+2026-12-12  Claude Sonnet 5.5 (Anthropic)
+              Radius average / median around a borehole: new settings
+              MOD_BH_RADIUS (km, None = off), MOD_BH_RADIUS_STAT,
+              MOD_BH_RADIUS_POINTS, MOD_BH_RADIUS_MIN_FRAC, entry keys
+              "radius" / "radius_stat", MOD_BH_STYLE keys "rad_avg" /
+              "rad_med". The .npz gets rad_avg_<name>, rad_med_<name> and
+              rad_n_<name>. Without a radius figures and results are
+              unchanged. Needs femtic.py and femtic_viz.py of the same date.
+              Tested on synthetic files only.
+              AI-generated; review before production use.
 """
 
 from __future__ import annotations
@@ -313,6 +324,22 @@ MOD_TITLE = "auto"
 MOD_PANEL_TITLES = True
 
 # ---------------------------------------------------------------------------
+# Radius average / median around a borehole (optional)
+# ---------------------------------------------------------------------------
+#: Radius (km) of a horizontal disc around every borehole; at each depth level
+#: the resistivity over that disc is drawn next to the borehole profile.
+#: None or 0 = off (figures as before). A MOD_BH entry's "radius" wins.
+MOD_BH_RADIUS = None          # e.g. 1.0
+#: ["avg"] (mean of log10 rho = geometric mean), ["med"] or both. An entry's
+#: "radius_stat" wins; "rad_avg" / "rad_med" listed in "what" win over both.
+MOD_BH_RADIUS_STAT = ["avg", "med"]
+#: Points spread evenly by area over the disc. More = smoother and slower.
+MOD_BH_RADIUS_POINTS = 500
+#: A depth level is left blank unless at least this fraction of the points is
+#: in the ground (inside the mesh and not air), e.g. above the valleys.
+MOD_BH_RADIUS_MIN_FRAC = 0.25
+
+# ---------------------------------------------------------------------------
 # Boreholes
 # ---------------------------------------------------------------------------
 #: One dict per borehole:
@@ -324,8 +351,12 @@ MOD_PANEL_TITLES = True
 #:   "z_bot"       km (default MOD_ZLIM[1], else 20)
 #:   "dz"          km (default 0.05)
 #:   "xlim"        [rho_min, rho_max] Ohm.m of this panel
-#:   "what"        ["model"] (default), ["model", "ref"]; ensemble items of a
+#:   "what"        ["model"] (default), ["model", "ref"], also "rad_avg" /
+#:                 "rad_med" (needs a radius); ensemble items of a
 #:                 femtic_ens_plot_bh.py entry are ignored
+#:   "radius"      km, disc for the mean / median over an area (default
+#:                 MOD_BH_RADIUS; None or 0 = off)
+#:   "radius_stat" "avg", "med" or both (default MOD_BH_RADIUS_STAT)
 #:   "ref"         False = no reference line in this panel
 #:   "style"       overrides of MOD_BH_STYLE for this borehole
 #: or a template  dict(sites="all" | [names], n_random=None, seed=None, ...):
@@ -340,15 +371,19 @@ MOD_BH = [
     # dict(name="SV-109",
     #      x=(6.05340119, "latlon"), y=(45.940467, "latlon"),
     #      z_top="surface", z_bot=2., dz=0.05, xlim=[1., 10000.]),
+    # dict(sites=["SITE01"], z_bot=4.0, radius=1.0),  # + mean/median in 1 km
     # dict(name="model centre", x=0.0, y=0.0,   # km, model-local
     #      z_top="surface", z_bot=4.0, dz=0.05),
     # dict(sites="all", n_random=6, seed=1, z_bot=5.0),   # 6 random sites
 ]
-#: Line styles ("model", "ref"), any Matplotlib Line2D keyword. A "ref" style
-#: without "color" takes the colour of its model line.
+#: Line styles ("model", "ref", "rad_avg", "rad_med"), any Matplotlib Line2D
+#: keyword. A "ref" style without "color" takes the colour of its model line.
 MOD_BH_STYLE = {
     "model": dict(lw=2.0, ls="-"),
     "ref": dict(color="black", lw=2.2, ls="--"),
+    # statistics over the disc (MOD_BH_RADIUS): mean and median
+    "rad_avg": dict(color="tab:green", lw=1.8, ls="-"),
+    "rad_med": dict(color="tab:green", lw=1.8, ls="-."),
 }
 #: True = all boreholes of a figure on one axes; False = one panel each.
 MOD_BH_SHARED = False
@@ -512,6 +547,10 @@ def _plot_model(model, work_dir, *, meshes, stem=None, catalog=None,
         zlim_km=MOD_ZLIM,
         display_coords=MOD_DISPLAY_COORDS,
         out=OUT,
+        radius_km=MOD_BH_RADIUS,
+        radius_stat=MOD_BH_RADIUS_STAT,
+        radius_points=MOD_BH_RADIUS_POINTS,
+        radius_min_frac=MOD_BH_RADIUS_MIN_FRAC,
     )
     if not smp["profiles"]:
         raise ValueError("MOD_BH: no usable borehole - nothing plotted.")

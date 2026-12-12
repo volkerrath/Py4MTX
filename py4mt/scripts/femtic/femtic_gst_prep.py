@@ -395,6 +395,12 @@ Provenance:
               femtic_viz.py of the same date. Tested on synthetic observe.dat
               files only (the script itself was not run end to end).
               AI-generated; review before production use.
+
+2026-12-12  Claude Sonnet 5.5 (Anthropic)
+              Repair: a patch had been applied twice. Removed the second copy of
+              the DAT_LAYOUT / VIZ_SITE_* settings block, of a paragraph in the
+              data-plot docstring and of the site selection before the data plots.
+              No change in results. AI-generated; review before production use.
 """
 
 import os

@@ -365,12 +365,17 @@ print(titstrng + "\n\n")
 # #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
 # ENSEMBLE_PREFIX = "ann_rto_dual"
 
-ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/sabancaya2026/saba_rto/"
-ENSEMBLE_NAME = "sab_rto_"
-#: Prefix used for .npz output keys and default file/figure names.
-#: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
-ENSEMBLE_PREFIX = "sab_rto"
+# ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/sabancaya2026/saba_rto/"
+# ENSEMBLE_NAME = "sab_rto_"
+# #: Prefix used for .npz output keys and default file/figure names.
+# #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
+# ENSEMBLE_PREFIX = "sab_rto"
 
+ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/krafla2026/krafla_fine/krafla_ens_fine_paired/"
+#: Prefix of femtic_ens_post.py's ENSEMBLE_PREFIX (including the suffix it adds
+#: for ENS_MODEL_SOURCE = "perturbed" or for a random subsample). It names the
+#: results file and the figures.
+ENSEMBLE_PREFIX = "kra_rto"
 #: Where femtic_ens_post.py wrote its results, and where the figures and the
 #: panels' block files go (MOD_STATS_DIR below).
 RESULTS_DIR = os.path.join(ENSEMBLE_DIR, "results") + os.sep
@@ -436,7 +441,7 @@ MOD_OCEAN_RHO = 0.25  # Ω·m  (region 1 when treated as ocean)
 #: Raster formats (png/jpg/tif/webp) are rendered at MOD_DPI; vector
 #: formats (pdf/svg/eps) are resolution-independent and MOD_DPI is ignored
 #: except for any embedded raster elements (e.g. rasterized markers).
-MOD_PLOT_FORMAT = ["pdf",] # "jpg"]
+MOD_PLOT_FORMAT = ["pdf", "png", "jpg"] # "jpg"]
 
 #: Normalised to a list regardless of whether a bare string or a list was
 #: set above.
@@ -634,14 +639,21 @@ MOD_MAP_MARKERS = [
     # star on every map; on a section through it (or within max_dist) at 2 km
     # depth with a bar from 1 to 3 km. The Vuache fault plane (panel=True
     # below) passes ~0.2 km from it at 2 km depth, so it shows on that panel.
-    # dict(latlon=[45.9383, 6.0883], marker="*", color="black",
-         # markerfacecolor="yellow", markeredgecolor="black", ms=24, mew=1.0,
-         # zorder=14, depth=2.0, depth_err=1.0, name="Epagny 1996 (2 +- 1 km)"),
+    dict(latlon=[65.71588, -16.76452], marker="*", color="black",
+         markerfacecolor="white", markeredgecolor="black", ms=24, mew=1.0,
+         zorder=14, name="IDDP1 well"),
     # # Model centre (model-local x = y = 0): a black cross on the maps and, at
     # depth 0, on the sections that pass within max_dist of it. Without this
     # entry the centre is the default yellow star on the maps only.
     dict(is_model_centre=True, marker="+", color="black", ms=16, mew=2.2,
          kinds="all", depth=0.0, name="model centre"),
+    # dict(name=,
+    #      x=(-16.76452, "latlon"), y=(65.71588, "latlon"),
+    #      z_top="surface", z_bot=10.0,
+    #      dz=0.05,   # km: regular depth sampling (linear depth axis)
+    #      what=["heatmap", "med", "sigma1"],   # add "sigma2" for the 2-sigma pair
+    #      alpha=0.4, xlim=[0.1, 10000.],),
+
 ]
 #: Mark the model origin on every "map" panel whenever MOD_DISPLAY_COORDS
 #: is "utm"/"latlon" (no effect for "model"). Override style, panels and
@@ -667,18 +679,24 @@ MOD_SHOW_MODEL_CENTRE = True
 #     dict(kind="ew",  y0=(-16.299593, 'latlon')),    # km
 # ]
 MOD_SLICES = [
+    
     # dict(kind="map", z0=-0.25),  # km
-    dict(kind="map", z0=-2.0),  # km
+    # dict(kind="map", z0=-2.0),  # km
     # dict(kind="map", z0=0.5),  # km
-    dict(kind="map", z0=0.0),  # km
-    dict(kind="map", z0=5.0),  # km
-    # dict(kind="map", z0=2.5),  # km
-    dict(kind="map", z0=10.0),  # km
-    dict(kind="map", z0=20.0),  # km
-    dict(kind="map", z0=50.0),  # km
+    # dict(kind="map", z0=0.),  # km
+    # dict(kind="map", z0=1.0),  # km
+    # dict(kind="map", z0=2.),  # km
+    # dict(kind="map", z0=3.),  # km
+    # dict(kind="map", z0=4.),  # km
+    # dict(kind="map", z0=5.0),  # km
+    # dict(kind="map", z0=7.5),  # km    
+    # dict(kind="map", z0=10.0),  # km
+    # dict(kind="map", z0=15.0),  # km
+    # dict(kind="map", z0=25.0),  # km
+    # dict(kind="map", z0=60.0),  # km
     # dict(kind="plane", point=[0.0, 0.0], strike=45.0, dip=90.0),
-    # dict(kind="ns", x0=0.0),  # km
-    # dict(kind="ew", y0=0.0),  # km
+    dict(kind="ns", x0=0.0),  # km
+    dict(kind="ew", y0=0.0),  # km
     #: Vertical section along a strike through ``point`` (model-local km,
     #: [0, 0] = model origin). strike = geographic azimuth, degrees
     #: clockwise from north: 45 = SW (left) -> NE (right), 135 = NW -> SE.
@@ -729,16 +747,16 @@ MOD_SLICES = [
     #: MOD_ALPHA_MODE="fade" does for cells; 0 = abrupt step. All three also
     #: act on the fault panel (panel=True, the part outside is faded towards
     #: white).
-    # dict(kind="profile",
-    #      p1=([6.030869, 45.962166], "lonlat"),
-    #      p2=([6.115936, 45.910655], "lonlat"),
-    #      dip=110.0,  # = 70 deg to the NE (p1 -> p2 runs NW -> SE; dip < 90
-    #                  # would dip to its right, i.e. SW). Third point of the
-    #                  # same plane: (6.079571, 45.941367) at 2 km depth.
-    #      z_top=0.0, z_bot=20.0,
-    #      overlay=dict(color="k", linewidth=1.5), title="fault",
+    dict(kind="profile",
+          p1=([423977/1000, 7287716/1000], "utm"),     
+          p2=([413169/1000, 7291956/1000], "utm"),
+          dip=90.0,                 # = 70 deg to the NE (p1 -> p2 runs NW -> SE; dip < 90
+                         # would dip to its right, i.e. SW). Third point of the
+                         # same plane: (6.079571, 45.941367) at 2 km depth.
+         z_top=-1.0, z_bot=10.0,
+         overlay=dict(color="k", linewidth=1.5), title="AA'",
     #      limit_km=0.0, alpha_outside=0.25, fade_km=2.0,     # see above
-    #      panel=False),
+        panel=True)
     # dict(kind="ns",  x0=(-71.40723, 'latlon')),    # km
     # dict(kind="ew",  y0=(-16.299593, 'latlon')),    # km
     #: Sections through the MOD_MAP_MARKERS examples (uncomment): the Epagny
@@ -793,14 +811,13 @@ MOD_SLICES = [
 #: keeps plot_model_slices' own per-axis-type formatting unchanged.
 # MOD_TICK_DECIMALS = 0
 #:       points=_p / 1000.0, max_dist=0.0, z_range=[2.0, 2.0])
-MOD_POLYLINES = {}
-# MOD_POLYLINES = {
-#     "fault F1": dict(
-#         points=[[-4.0, -3.0, 0.5], [0.0, 0.0, 2.5], [4.0, 3.0, 4.5]],
-#         style=dict(color="white", linewidth=2.0), max_dist=1.5),
-#     "profile": dict(points=([[6.05, 45.90], [6.15, 45.95]], "lonlat"),
-#                     kinds="map", style=dict(color="k", linestyle=":")),
-# }
+MOD_POLYLINES = {
+    # "fault F1": dict(
+    #     points=[[7287716,423977], [7291956,413169]],
+    #     style=dict(color="mqgenta", linewidth=4.0), max_dist=1.5),
+    "AA'": dict(points=([[423977/1000, 7287716/1000], [413169/1000,7291956/1000]], "utm"),
+                    kinds="map", style=dict(color="magenta", linestyle=":", linewidth=6.0)),
+}
 # --- Reference model (optional) -----------------------------------------------
 #: A reference model to compare the ensemble with: a resistivity block file
 #: (resistivity_block_iterX.dat) on the SAME mesh as MOD_MESH -- e.g. a
@@ -843,8 +860,8 @@ MOD_ZLIM = None  # [zmin, zmax] model-local km; None = auto
 #: exist in femtic_rto_prep.py and femtic_gst_prep.py, so the plot extent
 #: is identical between prep-time and post-time figures.
 MOD_ROI_AUTO = True
-MOD_ROI_PAD_XY = 10.0  # km of padding around the site bbox
-MOD_ROI_ZLIM = [-1.0, 6.0]
+MOD_ROI_PAD_XY = 1.  # km of padding around the site bbox
+MOD_ROI_ZLIM = [-1.0, 50.0]
 #: depth range (km, positive-down) for ns/ew/plane panels; None = leave MOD_ZLIM as-is
 #: Lower bound is negative (above the z=0 datum) to give ~1 km of headroom
 #: so topography (mesh cells with z < 0) is not clipped out of the ns/ew/
@@ -853,7 +870,7 @@ MOD_ROI_ZLIM = [-1.0, 6.0]
 
 MOD_DPI = 400  # figure DPI, used by both MOD_QC and MOD_STATS
 MOD_CMAP = "jet_r"
-MOD_CLIM = [0.0, 4.0]  # [log10_min, log10_max] Ω·m; None = auto
+MOD_CLIM = [-.5, 3.5]  # [log10_min, log10_max] Ω·m; None = auto
 MOD_OCEAN_COLOR = "lightgrey"  # flat colour for ocean cells; None = colormap
 MOD_AIR_COLOR = "whitesmoke"
 MOD_AIR_BGCOLOR = None  # axes facecolor for air; None = figure default
@@ -956,7 +973,7 @@ MOD_STATS_STYLE["abs_diff_prior"] = dict(
 # MOD_ALPHA_FADE_WIDTH = 0.05
 # MOD_ALPHA_EXCLUDE = ("sens_", "simrc_", "diff_prior", "abs_diff_prior")
 
-MOD_ALPHA_SOURCE = "sens_median_vn > -7."
+MOD_ALPHA_SOURCE = "sens_median_vn > -4."
 #: "blank" -- failing cells are removed (hard cut).
 #: "fade"  -- failing cells fade linearly from opaque at the threshold to
 #:            fully transparent MOD_ALPHA_FADE_WIDTH beyond it (same units
@@ -992,7 +1009,7 @@ MOD_HORIZ_KM = True
 #: Adjust to len(MOD_SLICES) if you change the number of panels; None/None
 #: falls back to a single row of len(MOD_SLICES) columns.
 MOD_NROWS = 3  # None = auto (1 row)
-MOD_NCOLS = 3  # None = auto (len(MOD_SLICES) cols)
+MOD_NCOLS = 1  # None = auto (len(MOD_SLICES) cols)
 MOD_PANEL_HEIGHT = 20.0  # cm
 #: None = auto per-column width from each panel's own aspect ratio (needs
 #: MOD_EQUAL_ASPECT=True and real xlim/ylim/zlim -- supplied automatically

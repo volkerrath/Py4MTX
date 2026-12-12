@@ -382,7 +382,10 @@ from 0 … `N_SAMPLES − 1` each run.  The drawn list is printed at runtime.
 | `PLOT_DATA`            | Enable / disable joint data plot (original vs. perturbed `observe.dat`).           |
 | `PLOT_MODEL`           | Enable / disable joint model plot (reference vs. Kriged initial model).            |
 | `VIZ_N_SAMPLES`        | Number of ensemble members to draw for both plots (≤ `N_SAMPLES`).                |
-| `VIZ_N_SITES`          | Number of MT sites drawn per data-plot row; `None` shows all sites.                |
+| `VIZ_N_SITES`          | Number of MT sites per data figure (default `10`); `None` = all.                  |
+| `DAT_LAYOUT`           | `"site"` (default): one row per MT site; `"sample"`: the earlier figure.          |
+| `VIZ_SITE_NAMES`       | Site layout: station names (strings) to show; `None` = draw `VIZ_N_SITES`.        |
+| `VIZ_SITE_SEED`        | Site layout: seed of the draw; `None` = `RANDOM_SEED`.                            |
 | `DAT_WHAT`             | List of panel types: `'rho'`, `'phase'`, `'tipper'`, `'pt'`.                      |
 | `DAT_COMPS`            | Parallel list of component strings (one per entry in `DAT_WHAT`).                  |
 | `DAT_SHOW_ERRORS_ORIG` | Show ±1σ error envelopes on original curves.                                       |
@@ -416,6 +419,18 @@ from 0 … `N_SAMPLES − 1` each run.  The drawn list is printed at runtime.
 | `MOD_MESH_LW`          | Line width for mesh edge overlay (pt).                                             |
 | `MOD_MESH_COLOR`       | Colour for mesh edge overlay.                                                      |
 | `MOD_SLICES`           | List of 1–5 slice dicts, each with `'type'`: `'map'` or `'curtain'`.              |
+
+**Data plot layout** (2026-12-03). With `DAT_LAYOUT = "site"` each selected
+member gets one figure with one row per MT site and one column per panel
+(`DAT_WHAT`); each axes shows one site, its original data (solid) and perturbed
+data (dashed) in the same colour per component. The sites are chosen once per run
+among those with the data of the panels, so all member figures show the same
+ones; with `VIZ_SITE_SEED` and `RANDOM_SEED` both `None` the draw differs from
+run to run. `DAT_ERROR_STYLE_*` = `"bar"` or `"both"` draw error bars in this
+layout only. With the default `VIZ_N_SITES = 10` a figure has ten rows;
+`DAT_LAYOUT = "sample"` gives the earlier figure with the sites overlaid. The
+file is `gst_data<PLOT_STR>.pdf` in the member directory. See
+`plot_data_ensemble` in `femtic_viz_readme.md`.
 
 Model diagnostic figures plot the **generated initial model**
 (`MOD_RESISTIVITY_FILE`, i.e. `resistivity_block_iter0.dat` — the
@@ -541,6 +556,8 @@ Added 2026-11-11 (Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
 | 2026-11-20 | Claude Sonnet 5.5 (Anthropic) | Phase curves of the data plots that leave the +-180 deg window are interrupted and the two points joined by a dotted line: new `DAT_PHASE_WRAP_MODE` / `DAT_PHASE_WRAP_STYLE`, passed to `fviz.plot_data_ensemble`. Needs `femtic_viz.py` / `data_viz.py` of the same date. AI-generated; review before use. |
 | 2026-11-26 | Claude Sonnet 5.5 (Anthropic) | All user settings are km, UTM coordinates too: `MOD_UTM_ORIGIN_E / _N`, `"utm"` positions, profiles and per-panel limits of `MOD_SLICES` / `ENS_SLICES` (before: metres). The local converter is replaced by `fem.slices_km_to_m`, which also converts a plane `point` and profile entries (before: left in km). Pilot-point box / coordinates, variogram range and plot limits were km already and are now checked too. A value that looks like metres stops with an error (`fem.KmUnitError`); smaller values given in metres cannot be recognised and are read as km. Needs `femtic.py` of the same date. Tested on synthetic data only. AI-generated; review before production use. |
 | 2026-12-01 | Claude Sonnet 5.5 (Anthropic) | New `MOD_ITER0_SHIFT` / `MOD_ITER0_SCALE` (defaults `0.0` / `1.0`): shift and scale of the initial model, see "Shift and scale of the initial model". Needs the `ensembles.py` of the same date, which also fixes member files that are symlinks (`referencemodel.dat` in `LINK_LIST`, target `"both"`) being written through to the template. Library tested on synthetic files with a stand-in for gstools; the script was not run end to end. AI-generated; review before production use. |
+| 2026-12-03 | Claude Sonnet 5.5 (Anthropic) | Data plots: new `DAT_LAYOUT` (default `"site"`), `VIZ_SITE_NAMES`, `VIZ_SITE_SEED`, as in `femtic_rto_prep.py`; the same sites in all member figures. Needs `femtic_viz.py` of the same date. Tested on synthetic `observe.dat` files only (script not run end to end). AI-generated; review before production use. |
+| 2026-12-12 | Claude Sonnet 5.5 (Anthropic) | Repair: a patch had been applied twice; removed the duplicated `DAT_LAYOUT` / `VIZ_SITE_*` settings block, docstring paragraph and site-selection block. No change in results. AI-generated; review before production use. Readme: added the 2026-12-03 features, which were missing. |
 
 ## Author
 

@@ -272,9 +272,9 @@ results file (`COMPUTE_SENS` in `femtic_ens_post.py`).
 | `MOD_OCEAN_COLOR` | Flat colour for ocean/lake cells; `None` = colormap. |
 | `MOD_AIR_COLOR` | Flat colour for air cells. |
 | `MOD_AIR_BGCOLOR` | Axes facecolor for air; `None` = figure default. |
-| `MOD_ALPHA_SOURCE` | Single condition `"<name> <op> <value>"` selecting the cells to **show** (e.g. `"sens_median > -3."`); `<name>` is any statistic key stored in the results file (see `MOD_STATS_WHAT`), `<op>` one of `> >= < <=`, `<value>` in that statistic's own units (log10 for sensitivities). Parsed with a regex, never `eval`ed. `None` = off. All names, units and examples: `femtic_ens_plot_slices_alpha.xlsx`, [Fading the model](#fading-the-model-mod_alpha_). |
+| `MOD_ALPHA_SOURCE` | Condition `"<name> <op> <value>"` selecting the cells to **show** (e.g. `"sens_median > -3."`), or several of them combined with `and` / `or` (e.g. `"sens_median > -3. and err < 0.2"`; `and` binds tighter than `or`, parentheses group, `&` / `\|` also work); `<name>` is any statistic key stored in the results file (see `MOD_STATS_WHAT`), `<op>` one of `> >= < <=`, `<value>` in that statistic's own units (log10 for sensitivities). Parsed by a small tokenizer, never `eval`ed. `None` = off. All names, units and examples: `femtic_ens_plot_slices_alpha.xlsx`, [Fading the model](#fading-the-model-mod_alpha_). |
 | `MOD_ALPHA_MODE` | `"blank"` (failing cells removed) or `"fade"` (failing cells fade linearly from opaque at the threshold to transparent `MOD_ALPHA_FADE_WIDTH` beyond it). |
-| `MOD_ALPHA_FADE_WIDTH` | Fade width in the source's units (e.g. `1.0` = one decade). Default `1.0`. |
+| `MOD_ALPHA_FADE_WIDTH` | Fade width in the source's units (e.g. `1.0` = one decade). Default `1.0`. A number applies to every condition of `MOD_ALPHA_SOURCE`; for statistics with different units give one width per name, as a dict with the names as written in `MOD_ALPHA_SOURCE`: `{"sens_median_vn": 1., "err": 0.1, "default": 0.5}` (`"default"` = names not listed; a name without entry and without `"default"` stops the run). Used for `"fade"` only. |
 | `MOD_ALPHA_QC` | Also apply the mask to the `MOD_QC` best-member figure. Default `True`. |
 | `MOD_ALPHA_EXCLUDE` | Tuple of statistic-key prefixes whose panels are drawn **without** the mask. Default `("sens_", "simrc_")`: a sensitivity map is not shaded by sensitivity (circular; the unmasked panel shows where the threshold cuts). `()` = mask every panel, as before 2026-10-28. |
 | `MOD_STATS_STYLE` | Per-panel `dict(cmap=..., clim=..., label=...)` keyed as in `MOD_STATS_WHAT`; missing fields fall back to `MOD_CMAP`, `MOD_CLIM` (value-scale panels `avg`/`med`/`p*`) or auto-scaling (all others, `clim=None`), and a default colourbar label. Sensitivity/SimRC panels default to `viridis`; normalised sensitivities to `clim=[-4, 0]` (log10). |
@@ -311,11 +311,39 @@ reference for them:
 
 The rules in short:
 
-- `MOD_ALPHA_SOURCE = "<name> <op> <value>"`: **one** comparison, `<op>` one of
+- `MOD_ALPHA_SOURCE = "<name> <op> <value>"`: a comparison, `<op>` one of
   `> >= < <=`, `<value>` in the units of the statistic (log10 for the
   sensitivities; they are divided by their own max, so <= 0). The cells that
-  satisfy it are shown; NaN cells always get alpha 0. It is parsed with a
-  regex, never evaluated, so two conditions cannot be combined.
+  satisfy it are shown; NaN cells get alpha 0. Several comparisons can be
+  combined with `and` / `or` (`&` / `&&` and `|` / `||` also work, any case):
+  `and` binds tighter than `or`, parentheses group. It is read by a small
+  tokenizer / parser (`fem.parse_alpha_expression`), never evaluated.
+
+  | `MOD_ALPHA_SOURCE` | Cells shown |
+  |---|---|
+  | `"sens_median_vn > -6."` | the median sensitivity is above -6 |
+  | `"sens_median_vn > -6. and err < 0.3"` | both hold |
+  | `"sens_median_vn > -6. or abs_diff_prior > 0.3"` | at least one holds |
+  | `"(sens_median_vn > -6. and err < 0.3) or abs_diff_prior > 0.3"` | parentheses; without them `and` is still evaluated first |
+
+  Every name is resolved as described below (`MOD_SENS_KIND`). If one of
+  them cannot be resolved, a message is printed for it and the fading is
+  **switched off** (not just that condition). A syntax error stops the run
+  with the position of the problem. `and` / `or` are reserved words: no
+  statistic is called that.
+- With several conditions, `"blank"` is plain logic. With `"fade"` every
+  condition gets its own alpha (1 where it holds, falling linearly to 0 over
+  its width beyond its threshold, 0 for NaN), and the conditions are combined
+  as in fuzzy logic: `and` = the **smaller** alpha, `or` = the **larger**. A
+  cell that is NaN in one statistic is still shown by an `or` whose other
+  condition holds. One condition gives exactly the alpha of the earlier
+  versions.
+- **Widths.** A number in `MOD_ALPHA_FADE_WIDTH` applies to every condition,
+  which is right only when the statistics share their units (several
+  log10 / decade quantities). `"sens_median_vn > -6. and abs_diff_prior > 0.1"`
+  with width `1.` would fade `abs_diff_prior` (range 0 ... 1) over its whole
+  range, i.e. hardly mask at all; give a dict instead:
+  `MOD_ALPHA_FADE_WIDTH = {"sens_median_vn": 1., "abs_diff_prior": 0.05}`.
 - `MOD_ALPHA_MODE = "blank"`: the other cells are removed. `"fade"`: their alpha
   is `1 - distance / MOD_ALPHA_FADE_WIDTH` clipped to `0 ... 1`, `distance`
   being how far the value lies beyond the threshold. With `"sens_median > -5."`
@@ -731,3 +759,4 @@ the file.
 | 2026-11-26d | Claude Sonnet 5.5 (Anthropic) | All user settings are km, UTM coordinates too: `MOD_UTM_ORIGIN_E / _N`, `(value, "utm")` positions of `MOD_SLICES` and of plane points, profile `p1` / `p2` / `z_top` / `z_bot` / `xlim` / `ylim`, per-panel limits and `"utm"` polyline points (before: metres). Personal settings in metres must be converted; a value that looks like metres stops the run (`fem.KmUnitError`: lengths above 1000 km, axis limits above 5000 km, UTM easting / northing above 2000 / 20000 km). Smaller values given in metres cannot be recognised and are read as km. Coordinates read from files (`site.dat`) stay in metres. Needs `femtic.py` of the same date. Tested on synthetic data only: figures as before for the same positions. AI-generated; review before production use. |
 | 2026-11-29 | Claude Sonnet 5.5 (Anthropic) | **`"latlon"` and `"lonlat"`.** The tag now states the order: `"latlon"` = `[lat, lon]`, `"lonlat"` = `[lon, lat]`. The Vuache `p1` / `p2` entry (`[45.96, 6.03]`, `"latlon"`) is correct as written and the fault trace appears; before, it was read as `[lon, lat]` and lay outside the maps. An earlier change of the same date which swapped the numbers is withdrawn. **Breaking:** own `[lon, lat]` pairs need `"lonlat"`. Positions far outside the UTM zone raise `ValueError`. Needs `femtic.py`, `femtic_viz.py`, `util.py` of the same date. Tested on a synthetic mesh only. AI-generated; review before production use. |
 | 2026-11-30 | Claude Sonnet 5.5 (Anthropic) | New `MOD_PANEL_ALIGN` (`"center"` default, `"left"`, `"right"`, `"point"`) and `MOD_ALIGN_POINT`; section "Panel alignment". In `femtic_ens_plot_slices_profile.py` also: the profile entry of `MOD_SLICES` is replaced by the fault as trace only plus a vertical section rotated by 90 deg. Needs the `femtic_viz.py` of the same date. Tested on a synthetic mesh only. AI-generated; review before production use. |
+| 2026-12-04 | Claude Sonnet 5.5 (Anthropic) | **`MOD_ALPHA_SOURCE` with several conditions.** Comparisons `"<name> <op> <value>"` can be combined with `and` / `or` (`and` binds tighter, parentheses, `&` / `\|` accepted), e.g. `"sens_median_vn > -6. and err < 0.3"`. `"blank"`: plain logic; `"fade"`: every condition fades by itself, `and` = smaller alpha, `or` = larger. `MOD_ALPHA_FADE_WIDTH` may be a dict `{name: width, "default": width}` for statistics with different units. A single condition gives the same alpha and the same message as before (compared with the previous script bit for bit, all three scripts: `femtic_ens_plot_slices.py`, `_profile.py`, `_map.py`). A name that cannot be resolved still switches the fading off, with a message per name. Commented examples next to the setting. Needs the `femtic.py` of the same date (`parse_alpha_expression`, `alpha_from_expression`). Tested on synthetic arrays and with the drawing stubbed; the figures themselves were not drawn here. `femtic_ens_plot_slices_alpha.xlsx`: the text of `MOD_ALPHA_SOURCE` / `MOD_ALPHA_FADE_WIDTH` (sheets `About`, `Settings`) is updated; the `Fade calculator` still computes one condition. AI-generated; review before production use. |

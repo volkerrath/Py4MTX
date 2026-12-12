@@ -4,7 +4,9 @@ Site map of a FEMTIC run, or of a whole ensemble, on a DEM background. Every
 site is an icon coloured by its normalized RMS misfit (nRMS), for frequency bands
 and data components, or by other measures of data fit or the strength of its
 galvanic distortion (see "Measures and distortion strength"), or by the
-dimensionality of the observed impedances (see "Dimensionality"). For an ensemble (`WORK_DIR` = the ensemble root with the
+dimensionality of the observed impedances (see "Dimensionality"), or the icons are
+replaced by the phase tensors of the sites, drawn as filled ellipses for frequency
+bands (see "Phase tensor ellipses"). For an ensemble (`WORK_DIR` = the ensemble root with the
 member directories and `templates/`) the colour is a statistic of the member
 nRMS at the site (median by default; mean, min, max, a percentile or the std).
 The DEM is the Copernicus DEM GLO-30 by default (GeoTIFF tiles that are
@@ -24,7 +26,7 @@ the tables and the DEM sources.
 Needs in `modules/`: `femtic_misfit.py` (with the modules it imports),
 `misfit_measures.py`, `util.py` (which also holds the DEM routines, see
 `util_readme.md`) and `version.py`. For the dimensionality measures also `dimens.py`
-(and, for EDI input, `data_proc.py`).
+(and, for EDI input, `data_proc.py`); the phase tensor ellipses do not need it.
 
 ---
 
@@ -99,6 +101,10 @@ python femtic_plot_sitemap.py -w /data/krafla/krafla_rto_26 --measures distortio
 # dimensionality of the observed impedances (see "Dimensionality")
 python femtic_plot_sitemap.py -w /data/krafla/krafla_rto_26 --measures dim ptdim ptskew
 python femtic_plot_sitemap.py -w /data/krafla --measures dim --dim-source ../edi
+
+# phase tensors as filled ellipses for the frequency bands (see "Phase tensor ellipses")
+python femtic_plot_sitemap.py -w /data/krafla/krafla_rto_26 --measures pt
+python femtic_plot_sitemap.py -w /data/krafla/krafla_rto_26 --measures nrms pt   # nRMS maps and ellipses
 
 # a whole ensemble: WORK_DIR = the root with krafla_rto_NN/ and templates/
 python femtic_plot_sitemap.py -w /data/krafla --dem none                  # median of all members
@@ -383,6 +389,87 @@ https://doi.org/10.1016/0031-9201(91)90101-M.
 
 ---
 
+## Phase tensor ellipses
+
+`SITE_MEASURES = "pt"` (also `"ellipses"`, `"ptell"`, `"ptellipse"`, `"ptellipses"`) draws the phase tensor of every
+site as a filled ellipse at the site, one panel per frequency band. The bands are
+those of the dimensionality maps (`BANDS`, `BAND_AXIS`, `BAND_PER_DECADE`,
+`BAND_MIN_N`; a site frequency counts as four rows; `COMPONENTS` and `DATATYPES` do
+not enter). The WAL classes of the dimensionality maps are not offered as a fill
+colour; the phase tensor class (`"ptdim"`) is.
+
+**Phase tensor** (Caldwell et al., 2004): Phi = X^-1 Y with Z = X + iY. The
+principal values are Phi_max, Phi_min; phi_max = atan(Phi_max) and phi_min =
+atan(Phi_min) are the phase angles, beta is the skew angle, alpha the rotation of
+the tensor, and ellipticity = (Phi_max - Phi_min) / (Phi_max + Phi_min). The ellipse is the image of the unit circle under Phi:
+a circle for a 1-D response, an ellipse whose major axis points at the **azimuth**
+alpha - beta (clockwise from the x axis of the data, mod 180 deg) for 2-D and 3-D.
+The map's north is up (`PT_ROTATE_DEG` turns the ellipses if the x axis of the data
+is not north). With `PT_NORMALIZE = True` (default) every major axis is
+`PT_SIZE_KM` long and the minor axis follows the ratio of the principal values;
+with `False` the axes are proportional to the principal values (a phase of 45 deg
+is a circle of diameter `PT_SIZE_KM`). `PT_SIZE_KM = None` takes 0.8 x the median
+distance of a site to its nearest neighbour (a message gives the value). The
+ellipses are drawn in km, so they stay round on a map in lon / lat.
+
+**Source (`PT_SOURCE`).** `"results"`: the data type `PT` (PTxx, PTxy, PTyx, PTyy)
+of the results file, as they are. `"impedance"`: computed from the data type `MT`
+(Zxx .. Zyy). `"auto"` (default): per site, `PT` rows if it has all four
+components at a frequency, else the impedances. Only frequencies with all four
+components and finite values are used; repeated rows count once (the first), and
+the numbers of incomplete and repeated rows are reported. The column `source` of
+the table says `PT` or `Z`. **Time convention** (impedances only; `PT_FT_CONVENTION`):
+the trace of Phi is positive for exp(+i w t). `"auto"` takes the sign for which the
+traces of most observed tensors are positive and reports the share (100 % for clean
+data); `"e+iwt"` and `"e-iwt"` force it. Tensors of `PT` rows are not changed.
+
+**Observed, calculated (`PT_DATA`).** `"obs"` (default), `"cal"`, or `"both"`:
+filled = observed, outline = calculated (`PT_CAL_COLOR`, `PT_CAL_LW`), with a legend.
+Observed tensors are those of `re_val` (and `im_val`) of the rows, calculated
+ones those of `cal_re`, `cal_im`.
+
+**Band values** are those of `dimens.summarise_band`: the mean of phi_max, phi_min and
+ellipticity over the frequencies of the band, the circular mean (period 180 deg) of
+the azimuth and of beta, the principal values tan(mean phi), and the class = the
+most frequent class of the frequencies (3D if \|beta\| > `DIM_PT_BETA_THRESHOLD`, else
+2D if ellipticity > `DIM_PT_ELLIPTICITY_THRESHOLD`, else 1D; the higher one in a
+tie). A tensor that is round (axes equal to 1e-6) is drawn as a circle even if its
+azimuth is undefined (the azimuths of an exact 1-D response are noise and can
+cancel); the azimuth is then empty in the table. A band tensor whose azimuth or
+skew is undefined for another reason is not drawn (open icon, "no data").
+
+**Fill colour (`PT_COLOR`).** One name, or a list for one set of maps each:
+
+| `PT_COLOR` | Fill | Default scale |
+|---|---|---|
+| `"phimin"` | phi_min [deg] | `"RdBu_r"`, centred at 45 deg |
+| `"phimax"` | phi_max [deg] | `"RdBu_r"`, centred at 45 deg |
+| `"beta"` | skew angle beta [deg] | `"RdBu_r"`, centred at 0, -10 .. 10 deg |
+| `"ellipticity"` | ellipticity | `CMAP_SPREAD`, 0 .. 0.5 |
+| `"ptdim"` | class 1D / 2D / 3D | fixed colours (`DIM_COLORS`), colour bar of names |
+
+`PT_SCALES` changes the scale of a fill colour (`cmap`, `reference`, `vmin`,
+`vmax`), e.g. `{"phimin": dict(vmin=20.0, vmax=70.0)}`; `"ptdim"` has no scale.
+Aliases of the fill colours (`"skew"`, `"ellipt"`, `"ptclass"`, ...) are accepted. `PT_PAGE = "all"` makes one figure per colour with a panel
+per band, `"band"` one figure per colour and band.
+
+**Ensemble.** The tensors are those of the first used member (as for the
+dimensionality maps). A warning is given if the observed data of other members
+differ (perturbed data of an RTO ensemble), and for `PT_DATA` `"cal"` / `"both"` a
+note says that the calculated tensors are those of that one member, not a
+statistic over the members.
+
+**Output** (see "Output"): the maps `<OUTPUT_BASENAME>_pt_<colour>_all.<fmt>` or
+`_pt_<colour>_<tag>.<fmt>`, the table `<OUTPUT_BASENAME>_phase_tensor.csv`, a
+section of `_summary.txt` (median of the band tensors and the sites per class), and
+the columns `pt <colour> | <band>` of `_profile_sites.csv`.
+
+Reference: Caldwell, T.G., Bibby, H.M., Brown, C. (2004): The magnetotelluric phase
+tensor. Geophysical Journal International 158(2), 457-469.
+https://doi.org/10.1111/j.1365-246X.2004.02281.x.
+
+---
+
 ## Settings
 
 Everything in the CONFIG block; relative paths refer to `WORK_DIR`. The tables
@@ -476,6 +563,22 @@ components) stretch it, set `NRMS_VMAX` (for the Krafla data 3.0 shows the struc
 | `DIM_PT_BETA_THRESHOLD`, `DIM_PT_ELLIPTICITY_THRESHOLD` | `3.0`, `0.1` | phase tensor class: 3D if \|beta\| [deg] above the first; else 2D if the ellipticity is above the second; else 1D |
 | `DIM_OPTIONS` | `{}` | further keywords of `dimens.classify_dimensionality` (`n_realizations`, `seed`, `waldim_compat`, `ft_convention`, `n_bootstrap`, `stability_thresholds`, `edi_options`, `use_filename_as_station`) |
 | `DIM_COLORS` | `{}` | colours of classes by name, e.g. `{"3D": "black"}` |
+
+**Phase tensor ellipses** (only for the measure `"pt"`, see "Phase tensor ellipses")
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `PT_SOURCE` | `"auto"` | `"auto"` (`PT` rows where a site has them, else impedances), `"results"` (`PT` rows only), `"impedance"` (from the `MT` rows only) |
+| `PT_DATA` | `"obs"` | `"obs"`, `"cal"` or `"both"` (filled = observed, outline = calculated) |
+| `PT_COLOR` | `"phimin"` | fill colour: `"phimin"`, `"phimax"`, `"beta"`, `"ellipticity"`, `"ptdim"`, or a list |
+| `PT_SIZE_KM` | `None` | length of the major axis in **km**; `None` = 0.8 x the median distance of a site to its nearest neighbour |
+| `PT_NORMALIZE` | `True` | all major axes `PT_SIZE_KM` long; `False`: axes proportional to the principal values |
+| `PT_FT_CONVENTION` | `"auto"` | sign of tensors computed from impedances: `"auto"`, `"e+iwt"`, `"e-iwt"` |
+| `PT_ROTATE_DEG` | `0.0` | the x axis of the data lies this far clockwise from north of the map |
+| `PT_PAGE` | `"all"` | `"all"`: a figure per colour; `"band"`: per colour and band |
+| `PT_EDGECOLOR`, `PT_LW`, `PT_ALPHA` | `"black"`, `0.6`, `1.0` | edge of the filled ellipses (colour, width in pt) and opacity of the fill |
+| `PT_CAL_COLOR`, `PT_CAL_LW` | `"limegreen"`, `1.2` | outline of the calculated ellipses (`PT_DATA = "both"`) |
+| `PT_SCALES` | `{}` | colour scale per fill colour: any of `cmap`, `reference`, `vmin`, `vmax` |
 
 **Fonts**
 
@@ -889,7 +992,8 @@ Further files with other `SITE_MEASURES` (`<m>` = the measure):
 
 `_nrms.csv`, `_n.csv` and the nRMS part of the summary are written whatever
 `SITE_MEASURES` is; `_members.csv` lists the nRMS only. `_profile_sites.csv` gets
-extra columns `<m> | band | components` and `distortion`.
+extra columns `<m> | band | components` and `distortion`, and `pt <colour> | band`
+(classes as codes) for the phase tensor maps.
 
 With dimensionality measures:
 
@@ -897,6 +1001,13 @@ With dimensionality measures:
 |---|---|
 | `<OUTPUT_BASENAME>_<measure>_all.<fmt>` or `_<measure>_<tag>.<fmt>` | maps (`DIM_PAGE`) |
 | `<OUTPUT_BASENAME>_dimensionality.txt`, `.csv`, `.npz` | band summaries of all sites |
+
+With phase tensor ellipses (`SITE_MEASURES` with `"pt"`):
+
+| File | Content |
+|---|---|
+| `<OUTPUT_BASENAME>_pt_<colour>_all.<fmt>` or `_pt_<colour>_<tag>.<fmt>` | maps (`PT_PAGE`), one set per `PT_COLOR` |
+| `<OUTPUT_BASENAME>_phase_tensor.csv` | one row per site and band with a tensor: `site`, `lat`, `lon`, `band`, `period_min_s`, `period_max_s`, `n_freq` (frequencies of the site in the band), `source` (`PT` or `Z`), then `obs_` (`cal_` for `PT_DATA = "cal"`) `phimax_deg`, `phimin_deg`, `azimuth_deg`, `beta_deg`, `ellipticity`, `class`, and for `"both"` the same with `cal_` |
 
 Only sites with data are listed; sites of `site.dat` without data in the selection
 are drawn as open icons (legend "no data"). The summary lists the profiles (length,
@@ -921,6 +1032,32 @@ all bands       Zdiag        8608  1.167    100  0.825   1.159  1.565           
 ---
 
 ## Verification performed
+
+**2026-12-05** (phase tensor ellipses): new test file `tests/test_sitemap_pt.py` (47
+tests, all pass) on made-up impedances of 1-D, 2-D (strike 30 deg) and 3-D (skew
+about 5 deg) sites, through a stand-in for `femtic.read_results_data`. Tensor and
+azimuth against an SVD of Phi (random tensors, including det < 0); the ellipse
+polygons against the image of the unit circle under Phi^-1 (exact, with the swap
+of north and east), the lengths of the axes in km on a km and on a lon / lat map,
+`PT_ROTATE_DEG`; the circular mean; the sign for exp(-i w t) data; the band averages
+against `dimens.summarise_band`; the tensors of `PT` rows against those computed
+from the `MT` rows (equal to 1e-10), `"auto"` with `PT` rows for some sites only,
+incomplete and repeated rows; whole runs with every fill colour, `"obs"`, `"cal"`,
+`"both"`, `PT_PAGE`, conjugated impedances with `"auto"` and a wrongly forced
+convention, an ensemble with perturbed members (the warnings), `DATATYPES`, no `PT`
+rows with `PT_SOURCE = "results"`, 17 wrong settings, the table values of the 1-D and 2-D
+sites against their known band means, and a round tensor with cancelling azimuths.
+Regression: the original script of the archive and this one were run on the same
+made-up two-member ensemble with a profile and `SITE_MEASURES` `nrms`, `r_mae`,
+`mean`, `ptdim`, `ptskew`, `ellipt`, `dim`: the 39 output files are identical (tables
+byte by byte, PNG pixels) and so is the console text. Maps were looked at. **Not
+tested**: a real results file, and any results file with `PT` rows (none was available;
+`h5py` and `pyproj` were not installed, their imports in `util.py` were replaced by
+stand-ins), so the component names, the units, the time convention and the sign of the
+phase tensors of real FEMTIC output rest on the code of `femtic.py` and on the sign
+check of `"auto"`; a DEM background with these maps; the `PT_SCALES` option beyond its
+settings check. The earlier test files of this script were not available and have not
+been run.
 
 **2026-11-28 (b)** (dimensionality measures): 27 checks on made-up data (14 sites:
 synthetic 1-D, 2-D, distorted 2-D and 3-D tensors and the four sample EDI files of
@@ -1096,10 +1233,19 @@ no network where the script was written.
   small area still costs a tile of about 4 - 40 MB the first time.
 - The colour scale is common to all pages and has no robust automatic limit; set
   `NRMS_VMAX` if outliers dominate.
-- Dimensionality: band values only (no map per frequency), no strike bars or phase
-  tensor ellipses; the errors of the results file include the floors of the
+- Dimensionality: band values only (no map per frequency), no strike bars (the phase
+  tensors have their own maps, see "Phase tensor ellipses"); the errors of the results file include the floors of the
   inversion; the values of an ensemble are those of one data set, not statistics
   over members; only data type `MT`.
+- Phase tensor ellipses: band values only (no map per frequency, no pseudosections);
+  the class of the WAL invariants is not a fill colour; the tensors of an ensemble are
+  those of one member (the first used), not statistics over the members; the
+  ellipses of neighbouring sites overlap if `PT_SIZE_KM` is larger than their
+  distance (and for `PT_NORMALIZE = False` with phases far from 45 deg); the strike
+  convention of the data is the one of the x axis of the data, so `PT_ROTATE_DEG` is
+  needed if that is not north; tensors computed from impedances follow the time
+  convention by the sign of the traces (`PT_FT_CONVENTION`), which fails for data
+  whose tensors are mostly distorted beyond a positive trace.
 - A horizontal colour bar below many rows of panels can have its title cut off at
   the lower edge (seen with 17 panels, also before this change); use the bar at
   the right or fewer panels per page.
@@ -1126,5 +1272,6 @@ no network where the script was written.
 | 2026-11-28 | Claude Sonnet 5.5 (Anthropic) | Wording only: `DIM_ERROR_PERCENT` is a percentage of max(\|Re\|, \|Im\|) of each element, not of \|Z\|. AI-generated, review before use. |
 | 2026-11-29 | Claude Sonnet 5.5 (Anthropic) | Documentation only: `"latlon"` / `"lonlat"` now mean the same in the slice scripts as here. AI-generated; review before production use. |
 | 2026-11-29 | Claude Sonnet 5.5 (Anthropic) | The DEM routines are imported from `modules/util.py`; `modules/dem.py` was merged into it and removed. No other change. AI-generated; review before production use. |
+| 2026-12-05 | Claude Sonnet 5.5 (Anthropic) | New `SITE_MEASURES` entry `"pt"`: phase tensors of the sites as filled ellipses, one panel per frequency band (the bands of the dimensionality maps), read from the data type `PT` of the results file or computed from the impedances (`MT`); observed, calculated or both; fill colours phi_min, phi_max, beta, ellipticity, class. Settings `PT_*`, table `_phase_tensor.csv`, summary section, `_profile_sites.csv` columns, `--measures pt`. Other measures and their outputs are unchanged (39 files compared). AI-generated; review before production use. Tested on made-up data through a stand-in results reader; not run on a real results file. |
 
 Author: Volker Rath (DIAS)

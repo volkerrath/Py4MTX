@@ -454,6 +454,43 @@ Modified: 2026-12-02 (c) by Claude Sonnet 5.5 (Anthropic) -- colour-scale
     the profile arrays are unchanged. Needs femtic_viz.py of the same date.
     Tested on synthetic data only. AI-generated; review before production
     use.
+Modified: 2026-12-04 by Claude Sonnet 5.5 (Anthropic) -- the initial models
+    and the reference model written by femtic_ens_post.py (ENS_MODEL_SOURCE
+    as a list, e.g. ["all"]): read_ensemble_results() returns them as
+    res["initial"] (members x free parameters, row for row as res["ens"]),
+    res["reference"] (free parameters), res["initial_file"],
+    res["reference_file"] and res["stored_models"] (None / [model_source]
+    for older files); res["model_source"] may now also be "initial".
+    results_key_doc() / RESULTS_KEY_DOC describe the new keys
+    (<P>_ens_initial, <P>_initial_file_name, <P>_reference,
+    <P>_reference_file_name, <P>_stored_models); the directory scan report
+    knows the status "no_initial_file". select_ensemble_source() keeps
+    "initial" and "reference" when the perturbed models are drawn alone and
+    names the held models in its error message. Nothing else changed.
+    Tested on synthetic results only. AI-generated; review before
+    production use.
+Modified: 2026-12-04 (b) by Claude Sonnet 5.5 (Anthropic) -- blanking /
+    fading (MOD_ALPHA_SOURCE) by several conditions: parse_alpha_expression()
+    reads comparisons "<name> <op> <value>" combined with and / or (and
+    binds tighter, parentheses, "&" "|" accepted); alpha_expression_names(),
+    alpha_from_expression() (and = smaller alpha, or = larger, per condition
+    via alpha_from_condition; MOD_ALPHA_FADE_WIDTH may be a dict
+    {name: width, "default": width}) and format_alpha_expression() are new.
+    parse_alpha_source() and alpha_from_condition() are unchanged; a single
+    comparison gives the same alpha as before (checked bit for bit).
+    Tested on synthetic arrays only. AI-generated; review before production
+    use.
+Modified: 2026-12-12 by Claude Sonnet 5.5 (Anthropic) -- radius average /
+    median around a borehole. New BoreholeMesh.locate_many(),
+    borehole_disc_points(), borehole_disc_stats(), BOREHOLE_RADIUS_KEYS
+    ("rad_avg", "rad_med"). sample_boreholes() and sample_model_boreholes():
+    new keywords radius_km (default None = off), radius_stat, radius_points,
+    radius_min_frac; per-entry keys "radius" and "radius_stat". The disc is
+    horizontal (same model-datum depth), sampled area-uniformly; air and
+    outside-mesh points are left out; for an ensemble the statistic over the
+    disc is taken member by member first. Without a radius the results are
+    unchanged. Needs femtic_viz.py of the same date. Tested on synthetic data
+    only. AI-generated; review before production use.
 """
 from __future__ import annotations
 
@@ -9357,7 +9394,9 @@ def markers_km_to_m(markers):
 def parse_alpha_source(expr: str):
     """Parse MOD_ALPHA_SOURCE ("name op value") -> (name, op, value).
 
-    Only a single comparison is allowed; nothing is evaluated.
+    Only a single comparison is allowed; nothing is evaluated. Kept for
+    existing callers; the plot scripts use parse_alpha_expression(), which
+    also takes several comparisons combined by and / or (2026-12-04 (b)).
     """
     m = _ALPHA_EXPR_RE.match(expr)
     if m is None:
@@ -9399,6 +9438,240 @@ def alpha_from_condition(
         )
     alpha[~np.isfinite(arr)] = 0.0
     return alpha
+
+
+#: Tokens of an MOD_ALPHA_SOURCE expression (parse_alpha_expression).
+_ALPHA_TOKEN_RE = re.compile(
+    r"\s*(?:"
+    r"(?P<num>[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)"
+    r"|(?P<op>>=|<=|>|<)"
+    r"|(?P<lp>\()|(?P<rp>\))"
+    r"|(?P<and>&&|&)|(?P<or>\|\||\|)"
+    r"|(?P<name>[A-Za-z_]\w*)"
+    r")"
+)
+
+_ALPHA_SYNTAX_HELP = (
+    "expected comparisons '<name> <op> <value>' (op one of > >= < <=) "
+    "combined with 'and' / 'or' ('and' binds tighter; use parentheses), "
+    "e.g. 'sens_median > -3. and err < 0.2'"
+)
+
+
+def _alpha_tokens(expr: str):
+    """Tokens (kind, text, position) of an alpha expression; ValueError if
+    a piece of the text is none of name, number, operator, and / or, ( )."""
+    toks, pos, n = [], 0, len(expr)
+    while pos < n and expr[pos:].strip():
+        m = _ALPHA_TOKEN_RE.match(expr, pos)
+        if m is None or m.end() == pos:
+            at = pos + len(expr[pos:]) - len(expr[pos:].lstrip())
+            raise ValueError(
+                f"MOD_ALPHA_SOURCE={expr!r}: cannot read {expr[at:at + 12]!r} "
+                f"at position {at}; {_ALPHA_SYNTAX_HELP}"
+            )
+        kind = m.lastgroup
+        text = m.group(kind)
+        if kind == "name" and text.lower() in ("and", "or"):
+            kind = text.lower()
+        toks.append((kind, text, m.start(kind)))
+        pos = m.end()
+    return toks
+
+
+def parse_alpha_expression(expr: str):
+    """Parse MOD_ALPHA_SOURCE: comparisons combined by and / or -> tree.
+
+    Grammar (nothing is evaluated)::
+
+        expr   := term   ("or"  term)*
+        term   := factor ("and" factor)*
+        factor := "(" expr ")" | NAME OP NUMBER          OP: > >= < <=
+
+    ``and`` binds tighter than ``or``; ``&`` / ``&&`` and ``|`` / ``||`` are
+    accepted for ``and`` / ``or``, in any case. A single comparison
+    ("sens_median > -3.") is the old syntax and gives the same condition as
+    parse_alpha_source().
+
+    Returns
+    -------
+    tree : tuple
+        ``("cmp", name, op, value)`` for a comparison, ``("and", (t1, t2,
+        ...))`` or ``("or", (t1, t2, ...))`` for combined ones (same-kind
+        nodes are merged, so ``a and (b and c)`` is one three-part "and").
+
+    Raises
+    ------
+    ValueError
+        Anything that is not in the grammar, with the position.
+
+    Added 2026-12-04, Claude Sonnet 5.5 (Anthropic).
+    """
+    if not isinstance(expr, str):
+        raise TypeError(
+            f"MOD_ALPHA_SOURCE must be a string, got {type(expr).__name__}."
+        )
+    toks = _alpha_tokens(expr)
+    if not toks:
+        raise ValueError(f"MOD_ALPHA_SOURCE={expr!r}: empty; {_ALPHA_SYNTAX_HELP}")
+    i = [0]  # index of the next token
+
+    def fail(what):
+        k = i[0]
+        if k < len(toks):
+            where = f"at {toks[k][1]!r} (position {toks[k][2]})"
+        else:
+            where = "at the end"
+        raise ValueError(
+            f"MOD_ALPHA_SOURCE={expr!r}: {what} {where}; {_ALPHA_SYNTAX_HELP}"
+        )
+
+    def take(kind):
+        if i[0] < len(toks) and toks[i[0]][0] == kind:
+            i[0] += 1
+            return toks[i[0] - 1][1]
+        return None
+
+    def join(kind, parts):
+        flat = []
+        for t in parts:
+            flat.extend(t[1] if t[0] == kind else (t,))
+        return parts[0] if len(flat) == 1 else (kind, tuple(flat))
+
+    def p_factor():
+        if take("lp") is not None:
+            t = p_expr()
+            if take("rp") is None:
+                fail("expected ')'")
+            return t
+        name = take("name")
+        if name is None:
+            fail("expected a statistic name or '('")
+        op = take("op")
+        if op is None:
+            fail(f"expected one of > >= < <= after '{name}'")
+        num = take("num")
+        if num is None:
+            fail(f"expected a number after '{name} {op}'")
+        return ("cmp", name, op, float(num))
+
+    def p_term():
+        parts = [p_factor()]
+        while take("and") is not None:
+            parts.append(p_factor())
+        return join("and", parts)
+
+    def p_expr():
+        parts = [p_term()]
+        while take("or") is not None:
+            parts.append(p_term())
+        return join("or", parts)
+
+    tree = p_expr()
+    if i[0] != len(toks):
+        fail("unexpected text")
+    return tree
+
+
+def alpha_expression_names(tree) -> list:
+    """Statistic names of an alpha expression tree, once each, in the order
+    in which they first appear (``["sens_median", "err"]`` for
+    ``"sens_median > -3. and err < 0.2"``)."""
+    if tree[0] == "cmp":
+        return [tree[1]]
+    names: list = []
+    for sub in tree[1]:
+        for nm in alpha_expression_names(sub):
+            if nm not in names:
+                names.append(nm)
+    return names
+
+
+def format_alpha_expression(tree, rename=None) -> str:
+    """Text of an alpha expression tree, e.g. for a printed summary.
+
+    `rename` maps the names as written to the keys that were used
+    ({"sens_median": "sens_median_vn"}); parentheses only where an "or"
+    sits inside an "and" or the other way round."""
+    rename = rename or {}
+
+    def fmt(t, parent):
+        if t[0] == "cmp":
+            return f"{rename.get(t[1], t[1])} {t[2]} {t[3]:g}"
+        word = f" {t[0]} "
+        txt = word.join(fmt(sub, t[0]) for sub in t[1])
+        return f"({txt})" if parent not in (None, t[0]) else txt
+
+    return fmt(tree, None)
+
+
+def _alpha_fade_width(width, name: str) -> float:
+    """Fade width of the statistic `name`: `width` is a number (all names)
+    or a dict {name: width, "default": width} (names as written in the
+    expression)."""
+    if isinstance(width, dict):
+        if name in width:
+            return float(width[name])
+        if "default" in width:
+            return float(width["default"])
+        raise ValueError(
+            f"MOD_ALPHA_FADE_WIDTH has no entry for '{name}' and no "
+            f"'default' (entries: {sorted(width)})."
+        )
+    return float(width)
+
+
+def alpha_from_expression(tree, arrays, mode: str, width) -> np.ndarray:
+    """Per-free-parameter alpha in [0, 1] from an alpha expression tree.
+
+    Every comparison gives its own alpha as alpha_from_condition() does
+    (1 where it holds; where it fails 0 for "blank", or a linear fade
+    reaching 0 at its `width` beyond the threshold for "fade"; NaN -> 0).
+    The comparisons are combined with the usual fuzzy rule: "and" = the
+    smaller alpha, "or" = the larger. For "blank" (alphas 0 / 1) that is
+    exactly the logical and / or. A cell that is NaN in one statistic is
+    still shown by an "or" if the other comparison holds.
+
+    Parameters
+    ----------
+    tree : tuple
+        From parse_alpha_expression().
+    arrays : dict
+        Statistic values per name of the expression, e.g.
+        ``{"sens_median": vec1, "err": vec2}`` (same length).
+    mode : {"blank", "fade"}
+    width : float | dict
+        MOD_ALPHA_FADE_WIDTH. A number applies to every comparison; a dict
+        {name: width, "default": width} gives one per statistic (needed when
+        the statistics have different units; names as written in the
+        expression). Used for "fade" only.
+
+    Returns
+    -------
+    numpy.ndarray
+        For a single comparison identical to alpha_from_condition().
+
+    Added 2026-12-04, Claude Sonnet 5.5 (Anthropic).
+    """
+    if tree[0] == "cmp":
+        _, name, op, thr = tree
+        if name not in arrays:
+            raise KeyError(
+                f"alpha expression: no values for '{name}' "
+                f"(given: {sorted(arrays)})."
+            )
+        w = _alpha_fade_width(width, name) if mode == "fade" else 0.0
+        return alpha_from_condition(arrays[name], op, thr, mode, w)
+    if tree[0] not in ("and", "or"):
+        raise ValueError(f"alpha expression: unknown node {tree[0]!r}.")
+    parts = [alpha_from_expression(t, arrays, mode, width) for t in tree[1]]
+    if any(a.shape != parts[0].shape for a in parts[1:]):
+        raise ValueError(
+            "alpha expression: the statistics have different lengths "
+            f"({sorted({a.shape for a in parts})})."
+        )
+    comb = np.minimum if tree[0] == "and" else np.maximum
+    return comb.reduce(parts)
 
 
 def write_alpha_block(
@@ -9619,7 +9892,18 @@ def read_ensemble_results(path, prefix=None, *, percentiles=None, out=True):
         prefix, path
         ens (n_members, n_free)        log10(rho) of the ensemble's models
         pert (n_members, n_free)|None  perturbed models of the same members
-        model_source                   "converged" | "perturbed"
+        initial (n_members, n_free)|None  initial (starting) models of the same
+                                        members, row for row as ``ens``
+                                        (ENS_MODEL_SOURCE with "initial" of
+                                        femtic_ens_post.py of 2026-12-04)
+        reference (n_free,)|None       the unperturbed reference model
+                                        (ENS_MODEL_SOURCE with "reference")
+        model_source                   "converged" | "perturbed" | "initial"
+        stored_models list[str]        the kinds of model the file holds:
+                                        the one of ``ens`` first, then
+                                        "perturbed", "initial", "reference"
+                                        as present (derived from the arrays
+                                        of the file)
         avg, var, err, med, mad (n_free,) ; prc (n_prc, n_free) ; prc_levels
         qdiff {key: (n_free,)} ; var_boot, err_boot, var_boot_se | None
         qiter0 {key: (n_free,)}        the iter0 spreads "qdiff0_<lo>_<hi>"
@@ -9658,6 +9942,9 @@ def read_ensemble_results(path, prefix=None, *, percentiles=None, out=True):
         nrms_max float | None
         perturbed_file str | None       name of the perturbed reference file inside
                                         the member directories ("both"/"perturbed")
+        initial_file str | None         name of the initial model file inside the
+                                        member directories
+        reference_file str | None       block file the reference model was read from
         subsample dict | None           random draw: idx (rows of the accepted
                                         members), n_accepted, seed (None = unseeded)
 
@@ -9724,6 +10011,27 @@ def read_ensemble_results(path, prefix=None, *, percentiles=None, out=True):
                         f"{pert.shape}, the ensemble {ens.shape} - ignored."
                     )
                 pert = None
+        initial = None
+        if f"{pk}_ens_initial" in keys:
+            initial = _arr("ens_initial")
+            if initial.shape != ens.shape:
+                if out:
+                    print(
+                        f"  results: '{pk}_ens_initial' has shape "
+                        f"{initial.shape}, the ensemble {ens.shape} - ignored."
+                    )
+                initial = None
+        reference = None
+        if f"{pk}_reference" in keys:
+            reference = _arr("reference")
+            if reference.shape != (ens.shape[1],):
+                if out:
+                    print(
+                        f"  results: '{pk}_reference' has shape "
+                        f"{reference.shape}, expected ({ens.shape[1]},) - "
+                        f"ignored."
+                    )
+                reference = None
 
         avg = _get("avg", lambda: np.mean(ens, axis=0))
         var = _get("var", lambda: np.var(ens, axis=0))
@@ -9880,6 +10188,22 @@ def read_ensemble_results(path, prefix=None, *, percentiles=None, out=True):
             if f"{pk}_perturbed_file_name" in keys
             else None
         )
+        initial_file = (
+            str(z[f"{pk}_initial_file_name"])
+            if f"{pk}_initial_file_name" in keys
+            else None
+        )
+        reference_file = (
+            str(z[f"{pk}_reference_file_name"])
+            if f"{pk}_reference_file_name" in keys
+            else None
+        )
+        stored_models = [model_source]
+        for _kd, _have in (("perturbed", pert is not None),
+                           ("initial", initial is not None),
+                           ("reference", reference is not None)):
+            if _have and _kd not in stored_models:
+                stored_models.append(_kd)
         subsample = None
         if f"{pk}_subsample_idx" in keys:
             _sd = int(z[f"{pk}_subsample_seed"]) if f"{pk}_subsample_seed" in keys else -1
@@ -9901,6 +10225,8 @@ def read_ensemble_results(path, prefix=None, *, percentiles=None, out=True):
             f"  prefix '{pk}', {n_members} members, {ens.shape[1]} free "
             f"parameters, {model_source} models"
             + (", perturbed models too" if pert is not None else "")
+            + (", initial models too" if initial is not None else "")
+            + (", reference model too" if reference is not None else "")
             + (
                 f", random draw from {subsample['n_accepted']} accepted members"
                 if subsample is not None
@@ -9911,6 +10237,8 @@ def read_ensemble_results(path, prefix=None, *, percentiles=None, out=True):
         )
     return dict(
         prefix=pk, path=path, ens=ens, pert=pert, model_source=model_source,
+        initial=initial, reference=reference, stored_models=stored_models,
+        initial_file=initial_file, reference_file=reference_file,
         avg=avg, var=var, err=err, med=med, mad=mad, prc=prc,
         prc_levels=levels, qdiff=qdiff, qiter0=qiter0, qiter0_info=qiter0_info,
         var_boot=var_boot,
@@ -10044,14 +10372,17 @@ def select_ensemble_source(res, source="auto", *, out=True):
         if held != "converged":
             raise ValueError(
                 f"ENS_MODEL_SOURCE = 'converged', but {path} holds {what} "
-                f"only (femtic_ens_post.py ran with ENS_MODEL_SOURCE = "
-                f"'perturbed'). Use 'auto' or 'perturbed', or the results "
-                f"file of the converged run."
+                f"only (femtic_ens_post.py ran with an ensemble of "
+                f"'{held}' models). Use 'auto' or 'perturbed', or the "
+                f"results file of the converged run."
             )
         if not has_pert:
             return res
         new = dict(res)
         new["pert"] = None
+        new["stored_models"] = [
+            k for k in res.get("stored_models", []) if k != "perturbed"
+        ]
         if out:
             print("  ENS_MODEL_SOURCE = 'converged': the perturbed models of "
                   "the file are left out.")
@@ -10101,6 +10432,9 @@ def select_ensemble_source(res, source="auto", *, out=True):
         prior=None,
         diff_prior_info=None,
         source_swapped=True,
+        stored_models=["perturbed"] + [
+            k for k in res.get("stored_models", ()) if k in ("initial", "reference")
+        ],
     )
     if out:
         print("  ENS_MODEL_SOURCE = 'perturbed': the perturbed models of the "
@@ -10528,6 +10862,65 @@ class BoreholeMesh:
                 elem[i] = cand[sel[hit[0]]]
         return elem
 
+    def locate_many(self, x_m, y_m, depths_m):
+        """locate() for many horizontal positions at once.
+
+        x_m, y_m : (n_points,) model-local m; depths_m : (n_levels,) m.
+        Returns an int array (n_points, n_levels), -1 outside the mesh, with
+        the same elements as locate() called point by point.  The candidate
+        elements are prepared once for all points.
+
+        Added 2026-12-12, Claude Sonnet 5.5 (Anthropic); AI-generated -- review.
+        """
+        x = np.asarray(x_m, dtype=float).ravel()
+        y = np.asarray(y_m, dtype=float).ravel()
+        depths = np.asarray(depths_m, dtype=float).ravel()
+        elem = np.full((x.size, depths.size), -1, dtype=np.int64)
+        if x.size == 0 or depths.size == 0:
+            return elem
+        cand = np.where(
+            (self.xmin <= x.max()) & (self.xmax >= x.min())
+            & (self.ymin <= y.max()) & (self.ymax >= y.min())
+            & (self.zmin <= depths.max()) & (self.zmax >= depths.min())
+        )[0]
+        if cand.size == 0:
+            return elem
+        V = self.verts[cand]
+        v0 = V[:, 0, :]
+        T = np.transpose(V[:, 1:, :] - v0[:, None, :], (0, 2, 1))
+        det = np.linalg.det(T)
+        ok = np.isfinite(det) & (np.abs(det) > 0.0)
+        cand, v0, T = cand[ok], v0[ok], T[ok]
+        if cand.size == 0:
+            return elem
+        Tinv = np.linalg.inv(T)
+        order = np.argsort(depths, kind="stable")
+        zs = depths[order]
+        xlo, xhi = self.xmin[cand], self.xmax[cand]
+        ylo, yhi = self.ymin[cand], self.ymax[cand]
+        zlo, zhi = self.zmin[cand], self.zmax[cand]
+        tol = 1.0e-10
+        for p in range(x.size):
+            sel = np.nonzero(
+                (xlo <= x[p]) & (x[p] <= xhi) & (ylo <= y[p]) & (y[p] <= yhi)
+            )[0]
+            # (element, level) pairs: the levels within each element's z range
+            first = np.searchsorted(zs, zlo[sel], side="left")
+            cnt = np.searchsorted(zs, zhi[sel], side="right") - first
+            total = int(cnt.sum())
+            if total == 0:
+                continue
+            e = np.repeat(sel, cnt)
+            lev = np.repeat(first - (np.cumsum(cnt) - cnt), cnt) + np.arange(total)
+            q = np.empty((total, 3))
+            q[:, 0], q[:, 1], q[:, 2] = x[p], y[p], zs[lev]
+            lam = np.einsum("nij,nj->ni", Tinv[e], q - v0[e])
+            inside = (lam.min(axis=1) >= -tol) & (lam.sum(axis=1) <= 1.0 + tol)
+            e, lev = e[inside], lev[inside]
+            # locate() takes the first element: write in reverse so it is kept
+            elem[p, order[lev[::-1]]] = cand[e[::-1]]
+        return elem
+
     def surface_m(self, x_m, y_m, dz_m, z_bot_m, elem_region):
         """z (m, z-down) of the top of the first non-air element at (x_m, y_m).
 
@@ -10638,6 +11031,94 @@ BOREHOLE_SIGMA_Q = {
 BOREHOLE_DENSITY_KEYS = ("heatmap", "isolines")
 
 
+#: Draw keys of the statistics over a disc around the borehole (radius set):
+#: mean of log10(rho) (geometric mean) and median.
+BOREHOLE_RADIUS_KEYS = ("rad_avg", "rad_med")
+
+
+def borehole_disc_points(radius_m, n_points=500):
+    """(dx, dy) offsets (m) of ``n_points`` points spread evenly by AREA over a
+    disc of radius ``radius_m`` (golden-angle spiral; deterministic).
+
+    Equal area per point, so a plain mean / median over the points is area
+    weighted and does not depend on how finely the mesh is divided.
+
+    Added 2026-12-12, Claude Sonnet 5.5 (Anthropic); AI-generated -- review.
+    """
+    n = int(n_points)
+    if n < 1:
+        raise ValueError(f"borehole radius: n_points must be >= 1, got {n_points!r}.")
+    k = np.arange(n)
+    r = float(radius_m) * np.sqrt((k + 0.5) / n)
+    phi = k * np.pi * (3.0 - np.sqrt(5.0))
+    return r * np.cos(phi), r * np.sin(phi)
+
+
+def borehole_disc_stats(mat, reg, fixed_log10, free_pos, *, stats, min_frac=0.25):
+    """Mean / median over the disc, level by level, for every member.
+
+    mat : (n_members, n_free) log10(rho) of the free regions.
+    reg : (n_points, n_levels) region index of the disc points, -1 = no element.
+    fixed_log10, free_pos : as for borehole_values().
+    stats : any of "avg", "med".
+    min_frac : a level is NaN unless at least this fraction of the points (and
+        at least one) lies in the ground (in the mesh and not air).
+
+    Returns ``(res, n_ground)``: res[stat] = (n_members, n_levels) log10(rho),
+    n_ground = (n_levels,) number of points used.
+
+    Added 2026-12-12, Claude Sonnet 5.5 (Anthropic); AI-generated -- review.
+    """
+    mat = np.atleast_2d(np.asarray(mat, dtype=float))
+    r0 = np.maximum(reg, 0)
+    ground = (reg >= 0) & ((free_pos[r0] >= 0) | np.isfinite(fixed_log10[r0]))
+    n_ground = ground.sum(axis=0)
+    need = max(1, int(np.ceil(float(min_frac) * reg.shape[0] - 1.0e-9)))
+    func = {"avg": np.mean, "med": np.median}
+    res = {s: np.full((mat.shape[0], reg.shape[1]), np.nan) for s in stats}
+    for j in np.where(n_ground >= need)[0]:
+        val = borehole_values(
+            mat, reg[ground[:, j], j], fixed_log10, free_pos, rho_out=False
+        )
+        for s in stats:
+            res[s][:, j] = func[s](val, axis=1)
+    return res, n_ground
+
+
+def _borehole_radius_request(spec, order, radius_km, radius_stat, name):
+    """(radius in m or None, draw keys) of the disc statistics of one entry.
+
+    The entry's "radius" (km) replaces ``radius_km``; None or 0 = off. Keys
+    "rad_avg" / "rad_med" listed in "what" are used as listed; otherwise
+    "radius_stat" (entry) or ``radius_stat`` decides. ``order`` is returned
+    with the keys added (before "ref") or removed.
+    """
+    listed = [k for k in order if k in BOREHOLE_RADIUS_KEYS]
+    r_km = spec.get("radius", radius_km)
+    if r_km is None or r_km == 0:
+        if listed:
+            print(f"  borehole '{name}': {listed} need a radius - not drawn.")
+        return None, [k for k in order if k not in BOREHOLE_RADIUS_KEYS]
+    r_m = km_to_m(float(r_km), name=f"borehole '{name}' radius")
+    if not (np.isfinite(r_m) and r_m > 0.0):
+        raise ValueError(
+            f"borehole '{name}': radius must be a positive number of km, got {r_km!r}."
+        )
+    if not listed:
+        stat = spec.get("radius_stat", radius_stat)
+        stat = [stat] if isinstance(stat, str) else list(stat)
+        bad = [v for v in stat if v not in ("avg", "med")]
+        if bad or not stat:
+            raise ValueError(
+                f"borehole '{name}': radius_stat must be 'avg', 'med' or both, "
+                f"got {stat!r}."
+            )
+        add = ["rad_" + v for v in dict.fromkeys(stat)]
+        at = order.index("ref") if "ref" in order else len(order)
+        order = order[:at] + add + order[at:]
+    return r_m, order
+
+
 def borehole_expand_what(what, value_keys, percentiles):
     """Expand a MOD_BH "what" list to an ordered list of draw keys.
 
@@ -10657,7 +11138,7 @@ def borehole_expand_what(what, value_keys, percentiles):
         elif w in ("sigma1", "sigma2"):
             new = [w + "_lo", w + "_hi"]
         elif (w in ("ensemble", "best", "ref") or w in BOREHOLE_DENSITY_KEYS
-              or w in value_keys):
+              or w in BOREHOLE_RADIUS_KEYS or w in value_keys):
             new = [w]
         else:
             print(
@@ -10812,7 +11293,8 @@ def borehole_second_source(
     """
     lines = {}
     for k in order:
-        if k == "ensemble" or k in BOREHOLE_DENSITY_KEYS:
+        if (k == "ensemble" or k in BOREHOLE_DENSITY_KEYS
+                or k in BOREHOLE_RADIUS_KEYS):  # disc: added by the caller
             continue
         if k == "ref":
             lines[k] = lines_main[k]
@@ -11089,6 +11571,10 @@ def sample_boreholes(
     display_coords="model",
     heat_bins=40,
     xlim=None,
+    radius_km=None,
+    radius_stat=("avg", "med"),
+    radius_points=500,
+    radius_min_frac=0.25,
 ):
     """Sample an ensemble (and its statistics) along vertical boreholes.
 
@@ -11144,6 +11630,19 @@ def sample_boreholes(
         Resistivity range (Ohm.m) the heat-map bins span
         (borehole_global_xlim(MOD_BH_XLIM, MOD_CLIM)); an entry's own
         ``xlim`` wins; None = the range of the members.
+    radius_km : float | None
+        Radius (km) of a horizontal disc around every borehole for the
+        statistics "rad_avg" / "rad_med" (MOD_BH_RADIUS); None or 0 = off.
+        An entry's "radius" wins.
+    radius_stat : str | sequence
+        "avg", "med" or both (MOD_BH_RADIUS_STAT); an entry's "radius_stat"
+        wins. "avg" = mean over the members of the per-member mean of
+        log10(rho) over the disc; "med" = median over the members of the
+        per-member median.
+    radius_points : int
+        Points sampling the disc (borehole_disc_points()).
+    radius_min_frac : float
+        A level is blank unless this fraction of the points is in the ground.
 
     Returns
     -------
@@ -11154,8 +11653,13 @@ def sample_boreholes(
         arrays and header entries of the profile file; ``npz_pert`` /
         ``hdr_pert`` : the same for ``pert`` (empty without it).
 
-    Raises ValueError when the template does not fit the ensemble or the mesh.
+    Raises ValueError when the template does not fit the ensemble or the mesh,
+    or for unusable radius settings.
     """
+    if not 0.0 <= float(radius_min_frac) <= 1.0:
+        raise ValueError(
+            f"borehole radius: min_frac must be in [0, 1], got {radius_min_frac!r}."
+        )
     utm_e, utm_n, utm_zone, utm_north = utm
     er = np.asarray(struct["elem_region"], dtype=np.int64)
     nreg = int(struct["nreg"])
@@ -11277,9 +11781,13 @@ def sample_boreholes(
             order = [k for k in order if k != "ref"]
         elif "ref" not in order and ref_default and spec.get("ref", True):
             order.append("ref")
+        radius_m, order = _borehole_radius_request(
+            spec, order, radius_km, radius_stat, nm
+        )
         lines = {}
         for k in order:
-            if k == "ensemble" or k in BOREHOLE_DENSITY_KEYS:
+            if (k == "ensemble" or k in BOREHOLE_DENSITY_KEYS
+                    or k in BOREHOLE_RADIUS_KEYS):
                 continue
             if k == "ref":
                 lines[k] = np.where(
@@ -11337,9 +11845,44 @@ def sample_boreholes(
                 pert_all, pert_mat, best_i, order, lines, reg, fixed, fpos,
                 heat_edges, percentiles,
             )
+        # statistics over a horizontal disc around the borehole: the element
+        # search is done once, the values are reduced member by member and the
+        # members then combined (mean of the means, median of the medians)
+        disc_mem, disc_n = {}, None
+        if radius_m is not None:
+            stats = [k[4:] for k in order if k in BOREHOLE_RADIUS_KEYS]
+            dx, dy = borehole_disc_points(radius_m, radius_points)
+            el_d = mesh.locate_many(x_m + dx, y_m + dy, depth)
+            reg_d = np.where(el_d >= 0, er[np.maximum(el_d, 0)], -1)
+
+            def _disc_lines(mat, reg_d=reg_d, stats=stats):
+                res, n_g = borehole_disc_stats(
+                    mat, reg_d, fixed, fpos, stats=stats, min_frac=radius_min_frac
+                )
+                out = {
+                    "rad_" + s: 10.0 ** (np.mean if s == "avg" else np.median)(
+                        res[s], axis=0
+                    )
+                    for s in stats
+                }
+                return out, {"rad_" + s: 10.0 ** res[s] for s in stats}, n_g
+
+            d_lines, disc_mem, disc_n = _disc_lines(ens)
+            lines.update(d_lines)
+            n_blank = int(np.sum(~np.isfinite(d_lines["rad_" + stats[0]])))
+            print(
+                f"  {nm}: radius {radius_m / 1000.0:g} km, {dx.size} points, "
+                f"{int(disc_n.min())} to {int(disc_n.max())} in the ground per "
+                f"level, {n_blank} of {depth.size} levels blank"
+            )
+            if pert_prof is not None:
+                p_lines, p_mem, _ = _disc_lines(pert_mat)
+                pert_prof["lines"].update(p_lines)
+
         profiles.append(
             dict(
                 name=nm,
+                radius_km=None if radius_m is None else radius_m / 1000.0,
                 pos_str=borehole_pos_str(
                     x_m, y_m, lat, lon, utm_e, utm_n, display_coords
                 ),
@@ -11377,6 +11920,16 @@ def sample_boreholes(
             dz_m=float(dz),
             n_levels=int(depth.size),
         )
+        if radius_m is not None:
+            hdr0.update(
+                radius_km=radius_m / 1000.0,
+                radius_n_points=int(radius_points),
+                radius_min_frac=float(radius_min_frac),
+            )
+            npz[f"rad_n_{safe}"] = disc_n  # points in the ground per level
+            if ens.shape[0] > 1:           # per-member disc statistics
+                for k, v in disc_mem.items():
+                    npz[f"ensemble_{k}_{safe}"] = v
         hdr.append(
             dict(
                 hdr0,
@@ -11393,6 +11946,11 @@ def sample_boreholes(
                 pert_prof["ens"], pert_prof["heat"], pert_prof["heat_edges"],
                 density_keys=[k for k in order if k in BOREHOLE_DENSITY_KEYS],
             )
+            if radius_m is not None:
+                npz_p[f"rad_n_{safe}"] = disc_n
+                if pert_mat.shape[0] > 1:
+                    for k, v in p_mem.items():
+                        npz_p[f"ensemble_{k}_{safe}"] = v
 
     return dict(
         profiles=profiles, npz=npz, hdr=hdr, npz_pert=npz_p, hdr_pert=hdr_p
@@ -11435,6 +11993,10 @@ def sample_model_boreholes(
     zlim_km=None,
     display_coords="model",
     out=True,
+    radius_km=None,
+    radius_stat=("avg", "med"),
+    radius_points=500,
+    radius_min_frac=0.25,
 ):
     """Sample ONE model (block file) along vertical boreholes.
 
@@ -11457,8 +12019,10 @@ def sample_model_boreholes(
         Region structure of the model (_read_resistivity_block_struct).
     utm : (utm_e, utm_n, zone, north)
         Mesh-centre UTM origin (entries may be None without sites).
-    ref_el, ref_default, ocean_rho, zlim_km, display_coords
-        As in sample_boreholes().
+    ref_el, ref_default, ocean_rho, zlim_km, display_coords, radius_km,
+    radius_stat, radius_points, radius_min_frac
+        As in sample_boreholes(); here "rad_avg" / "rad_med" are simply the
+        mean (of log10 rho) and median of the model over the disc.
 
     Returns
     -------
@@ -11482,6 +12046,9 @@ def sample_model_boreholes(
             if item == "ref":
                 if "ref" not in keys:
                     keys.append("ref")
+            elif item in BOREHOLE_RADIUS_KEYS:
+                if item not in keys:
+                    keys.append(item)
             elif item not in ("model", "best") and item not in dropped:
                 dropped.append(item)
         sp["what"] = keys
@@ -11520,6 +12087,10 @@ def sample_model_boreholes(
         ocean_rho=ocean_rho,
         zlim_km=zlim_km,
         display_coords=display_coords,
+        radius_km=radius_km,
+        radius_stat=radius_stat,
+        radius_points=radius_points,
+        radius_min_frac=radius_min_frac,
     )
     npz = {
         ("model_" + k[len("best_"):] if k.startswith("best_") else k): v
@@ -11554,6 +12125,7 @@ def _scan_reason_text(nrms_max):
                              "iteration and no usable fallback",
         "no_perturbed_file": "perturbed reference model (ENS_PERTURBED_FILE) "
                              "not found",
+        "no_initial_file":   "initial model (ENS_INITIAL_FILE) not found",
     }
 
 
@@ -11775,10 +12347,15 @@ RESULTS_KEY_DOC = {
     "best_file": "block file of the best member",
     "best_iter": "iteration of the best member",
     "best_nrms": "nRMS of the best member",
-    "model_source": "which models <P>_ens holds: converged or perturbed",
+    "model_source": "which models <P>_ens holds: converged, perturbed or initial",
     "model_file_name": "block file the models were read from",
     "ens_perturbed": "perturbed (iter0) models of the same members, log10(rho)",
     "perturbed_file_name": "name of the perturbed reference file",
+    "ens_initial": "initial (starting) models of the same members, log10(rho)",
+    "initial_file_name": "name of the initial model file",
+    "reference": "the unperturbed reference model (one vector), log10(rho)",
+    "reference_file_name": "block file the reference model was read from",
+    "stored_models": "kinds of model the file holds: ens first, then perturbed, initial, reference",
     "qratio_info": "which models the ratio qratio_* is made of (text)",
     "diff_prior": "model(ens) - model(prior), signed, log10(rho)",
     "prior": "the prior model that was subtracted, log10(rho)",

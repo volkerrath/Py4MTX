@@ -1,27 +1,84 @@
-#! /bin/bash
+#!/usr/bin/env bash
 
-echo "Bash version ${BASH_VERSION}..."
+set -uo pipefail
 
-conda update --all -n base
+# Check whether conda is available
+if ! command -v conda >/dev/null 2>&1; then
+    echo "ERROR: conda not found in PATH."
+    exit 1
+fi
 
-for env in $(conda env list | cut -d" " -f1 | tail -n+4)
-do 
-    echo      
-    echo      
-    echo      
-    echo  "*******************************************************************"
-    echo  $env $env $env $env $env $env $env $env
-    echo  "*******************************************************************"
-    conda update --all -y -n $env
-    conda env export -n $env > ~/Admin/CondaAdmin/$env.yml
-    conda list -n $env > ~/Admin/CondaAdmin/$env.txt
+CONDA_BASE=$(conda info --base) || exit 1
+PYTHON="${CONDA_BASE}/bin/python"
+
+# Optional dry-run mode
+OPTIONS=(--all --yes)
+
+if [[ "${1:-}" == "--dry-run" ]]; then
+    OPTIONS+=(--dry-run)
+fi
+
+# Obtain all environment paths
+ENV_LIST=$(conda env list --json | "$PYTHON" -c '
+import json
+import sys
+for env in json.load(sys.stdin)["envs"]:
+    print(env)
+') || exit 1
+
+SUCCESS=()
+FAILED=()
+
+START=$(date +%s)
+
+while IFS= read -r ENV_PATH; do
+
+    [[ -z "$ENV_PATH" ]] && continue
+
+    ENV_NAME=$(basename "$ENV_PATH")
+
+    if [[ "$ENV_PATH" == "$CONDA_BASE" ]]; then
+        ENV_NAME="base"
+    fi
+
+    echo
+    echo "=================================================="
+    echo "Updating environment: $ENV_NAME"
+    echo "Path: $ENV_PATH"
+    echo "=================================================="
+
+    if conda update --prefix "$ENV_PATH" "${OPTIONS[@]}"; then
+        SUCCESS+=("$ENV_NAME")
+    else
+        FAILED+=("$ENV_NAME")
+        echo "WARNING: Update failed for $ENV_NAME"
+    fi
+
+done <<< "$ENV_LIST"
+
+END=$(date +%s)
+ELAPSED=$((END - START))
+
+# Summary
+echo
+echo "=================================================="
+echo "CONDA UPDATE SUMMARY"
+echo "=================================================="
+echo "Successful: ${#SUCCESS[@]}"
+for ENV in "${SUCCESS[@]}"; do
+    echo "    OK: $ENV"
 done
 
-# cp -v ~/Admin/CondaAdmin/base.* ~/AEMpyX/environment/linux/ubuntu22.04/
-# cp -v ~/Admin/CondaAdmin/base.* ~/Py4MT/environment/
-# cp -v ~/Admin/CondaAdmin/base.* ~/JacoPyAn/environment/
-#
-# cp -v ~/Admin/CondaAdmin/JacoPyAn8.* ~/JacoPyAn/environment/
-# cp -v ~/Admin/CondaAdmin/AEMpyX*.* ~/AEMpyX/environment/linux/ubuntu22.04/
-# cp -v ~/Admin/CondaAdmin/Py4MT*.* ~/AEMpyX/environment/linux/ubuntu22.04/
+echo "Failed:     ${#FAILED[@]}"
+for ENV in "${FAILED[@]}"; do
+    echo "    FAILED: $ENV"
+done
 
+echo
+echo "Elapsed time: $((ELAPSED / 60)) min $((ELAPSED % 60)) sec"
+
+if (( ${#FAILED[@]} > 0 )); then
+    exit 1
+fi
+
+exit 0
