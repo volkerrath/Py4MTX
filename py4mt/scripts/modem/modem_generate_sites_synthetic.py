@@ -25,6 +25,13 @@ per site using an existing EDI template.
 @author:    sb & vr  July 2020
 @project:   py4mt — Python for Magnetotellurics
 @inversion: ModEM
+@modified:  2026-12-13 -- repaired for the current data_proc / util interfaces (imports,
+            template loading, UTM projection, set_errors, interpolate_data; interpolation
+            now precedes the derived quantities; unused "import modem" removed);
+            Claude Sonnet 5.5 (Anthropic)
+
+Provenance: the 2026-12-13 changes are AI-generated (Claude, Anthropic) and should be
+reviewed before production use.
 """
 
 import os
@@ -42,9 +49,11 @@ for _base in [PY4MTX_ROOT + "/py4mt/modules/"]:
             sys.path.insert(0, str(_p))
 
 import util as utl
-import modem as mod
 
-from data_proc import read_edi, save_edi, save_npz
+from data_proc import (
+    load_edi, save_edi, save_npz, interpolate_data, set_errors,
+    compute_pt, compute_zdet, compute_zssq, compute_rhophas,
+)
 from version import versionstrg
 
 rng = np.random.default_rng()
@@ -67,7 +76,7 @@ OUT_DIR = r"/home/vrath/work/MT_Data/Krafla/EDI/"
 print(" Edifiles written to: %s" % OUT_DIR)
 if not os.path.isdir(OUT_DIR):
     print(" File: %s does not exist, but will be created" % OUT_DIR)
-    os.mkdir(OUT_DIR)
+    os.makedirs(OUT_DIR, exist_ok=True)
 
 OUT_NAME = "Krafla_"
 OUT_FILES = "edi, npz"
@@ -78,10 +87,11 @@ EDI_GEN = "rect regular"
 NAME_STR = EDI_GEN.replace(" ", "_")
 
 SET_ERRORS = False
+# keyword arguments of data_proc.set_errors
 ERRORS = {
-    "Zerr": [0.1, 0.1, 0.1, 0.1],
-    "Terr": [0.03, 0.03, 0.03, 0.03],
-    "PTerr": [0.1, 0.1, 0.1, 0.1],
+    "Z_rel": [0.1, 0.1, 0.1, 0.1],      # relative to |Z_ij|: xx, xy, yx, yy
+    "T_abs": [0.03, 0.03],              # absolute: Tx, Ty
+    "PT_abs": [0.1, 0.1, 0.1, 0.1],     # absolute: xx, xy, yx, yy
 }
 
 PHAS_TENS = True
@@ -90,7 +100,7 @@ INVARS = True
 INTERPOLATE = False
 if INTERPOLATE:
     FREQ_PER_DEC = 6
-    INT_METHOD = [None, FREQ_PER_DEC]
+    INT_METHOD = "gcvspline"            # or "pchip", "gcv_full"
 
 # =============================================================================
 #  Site grid definition
@@ -104,11 +114,9 @@ if "rect" in EDI_GEN.lower():
 
     DX = DY = 1000
 
-    epsg = utl.get_utm_zone(
-        latitude=CENTER_LATLON[0], longitude=CENTER_LATLON[1]
-    )
-    UTM_X_LIMITS, UTM_Y_LIMITS = utl.project_latlon_to_utm(
-        latitude=LAT_LIMITS, longitude=LON_LIMITS, utm_zone=epsg[0]
+    epsg = utl.get_utm_zone(lat=CENTER_LATLON[0], lon=CENTER_LATLON[1])
+    UTM_X_LIMITS, UTM_Y_LIMITS = utl.proj_latlon_to_utm(
+        latitude=LAT_LIMITS, longitude=LON_LIMITS, utm_zone=epsg
     )
 
     UTM_DIST_X = np.abs(UTM_X_LIMITS[1] - UTM_X_LIMITS[0])
@@ -128,13 +136,10 @@ if "rect" in EDI_GEN.lower():
 # Construct list of EDI-files:
 if "rect" in EDI_GEN.lower():
 
-    epsg = utl.get_utm_zone(
-        latitude=CENTER_LATLON[0], longitude=CENTER_LATLON[1]
-    )
-    UTM_CENTER = utl.project_latlon_to_utm(
+    UTM_CENTER = utl.proj_latlon_to_utm(
         latitude=CENTER_LATLON[0],
         longitude=CENTER_LATLON[1],
-        utm_zone=epsg[0],
+        utm_zone=epsg,
     )
 
     X = DX * np.arange(N_X)
@@ -146,8 +151,8 @@ if "rect" in EDI_GEN.lower():
     Y = Y + UTM_CENTER[1] - Y_CENTER
 
     GRID_X, GRID_Y = np.meshgrid(X, Y, indexing="xy")
-    Lat, Lon = utl.project_utm_to_latlon(
-        utm_x=GRID_X, utm_y=GRID_Y, utm_zone=epsg[0]
+    Lat, Lon = utl.proj_utm_to_latlon(
+        utm_x=GRID_X, utm_y=GRID_Y, utm_zone=epsg
     )
     Lat = Lat.flat
     Lon = Lon.flat
@@ -156,11 +161,14 @@ if "rect" in EDI_GEN.lower():
         nnstr = str(nn)
         print(nnstr)
 
-        # Create an MT object
-        file_in = EDI_TEMPLATE
-        edi_dict = load_edi(edi, drop_invalid_periods=True)
+        # Read the template
+        edi_dict = load_edi(EDI_TEMPLATE, drop_invalid_periods=True)
 
-        station = edi_dict["station"]
+        # before the derived quantities, so that all arrays share one grid
+        if INTERPOLATE:
+            edi_dict = interpolate_data(
+                edi_dict, freq_per_dec=FREQ_PER_DEC, interp_method=INT_METHOD
+            )
 
         Z = edi_dict["Z"]
         Zerr = edi_dict["Z_err"]
@@ -183,10 +191,7 @@ if "rect" in EDI_GEN.lower():
             edi_dict["Zssq_err"] = Zssqerr
 
         if SET_ERRORS:
-            edi_dict = set_errors(edi_dict=edi_dict, errors=ERRORS)
-
-        if INTERPOLATE:
-            edi_dict = interpolate_data(edi_dict=edi_dict, method=INT_METHOD)
+            edi_dict = set_errors(edi_dict, **ERRORS)
 
         # --- Refresh apparent resistivity/phase after any Z modification ---
         if edi_dict.get("freq") is not None and edi_dict.get("Z") is not None:

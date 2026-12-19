@@ -60,6 +60,10 @@ EDI parsers in this project:
 - ``P`` : (nf, 2, 2) real phase tensor (optional)
 - ``P_err`` : (nf, 2, 2) real 1-sigma errors (optional)
 
+If the dict has ``err_kind = "var"`` (as :func:`data_proc.load_edi` returns it),
+``Z_err``, ``T_err`` and ``P_err`` hold variances and their square roots are
+plotted.
+
 When an data_dict is provided, it is converted internally into a plotting
 DataFrame with the expected flat column names (``rho_xy``, ``phi_xy``,
 ``Tx_re``, ``ptxx_re``, ...). Metadata (station, location, rotation, etc.)
@@ -74,6 +78,8 @@ Modified: 2026-04-12 — remove hardcoded marker="o" from add_rho, add_phase, ad
 Modified: 2026-11-20 -- add_phase: where a phase curve leaves the +-180 deg window and re-enters on the other side, the solid line and the error band are no longer drawn straight through the jump (long vertical streak); the curve is broken there and the two points are connected by one dotted line (wrap_mode="direct", default) or by two short dotted stubs through the window edge (wrap_mode="short"). The style of the connection is a dict of Line2D keywords (wrap_style, module default PHASE_WRAP_STYLE; False = no connection; wrap_mode="off" = old behaviour). Marker-only calls (linestyle "none") get no connection. "ls" is accepted as alias of "linestyle". Claude Sonnet 5.5 (Anthropic); AI-generated, review before production use
 
 Modified: 2026-11-20 (b) -- public helpers `mark_phase_wraps(ax, line, ...)` (interrupt an already drawn phase line at its wraps, add the connection, return the wrap indices) and `phase_wrap_index(x, y, lo, hi)`, constant `PHASE_WRAP_GID` (gid of the connection lines); `add_phase` now uses `mark_phase_wraps`; `wrap_style=True` accepted (= default style). For the other plotters (femtic_misfit, femtic_viz.plot_data_ensemble, viz.plot_rhophas, mt_get_averages, ...). Claude Sonnet 5.5 (Anthropic); AI-generated, review before production use
+
+Modified: 2026-12-13 -- (1) error bands from a data dict with err_kind="var" used the variances as standard deviations (tipper, phase tensor, Z); the square root is taken now, and a real T_err applies to Re and Im (the Im band had zero width). (2) apparent resistivity bands (add_rho, add_rhoplus) are drawn from rho/(1 + err/rho) to rho + err, so an error larger than rho no longer runs to the bottom of the log axis. Claude Sonnet 5.5 (Anthropic); AI-generated, review before production use
 
 Provenance (changes of 2026-11-20)
 ----------------------------------
@@ -150,6 +156,21 @@ def _complex_sigma_abs(err: np.ndarray) -> np.ndarray:
     return np.abs(err)
 
 
+def _sigma_for_plot(err: Any, datadict: Mapping[str, Any]) -> np.ndarray:
+    """1-sigma values from an ``*_err`` array of a data dict.
+
+    ``datadict["err_kind"] == "var"`` means the array holds variances; without
+    ``err_kind`` it is taken as 1-sigma already.
+    """
+    err = np.asarray(err)
+    if not str(datadict.get("err_kind", "std")).strip().lower().startswith("var"):
+        return err
+    with np.errstate(invalid="ignore"):
+        if np.iscomplexobj(err):
+            return np.sqrt(err.real) + 1j * np.sqrt(err.imag)
+        return np.sqrt(err.astype(float))
+
+
 def datadict_to_plot_df(datadict: Mapping[str, Any]) -> pd.DataFrame:
     """
     Convert an EDI dict (freq, Z, T, P plus optional *_err) to a plotting DataFrame.
@@ -214,7 +235,7 @@ def datadict_to_plot_df(datadict: Mapping[str, Any]) -> pd.DataFrame:
         # optional error propagation
         Zerr = _as_array(datadict.get("Z_err"))
         if Zerr is not None:
-            Zerr = np.asarray(Zerr)
+            Zerr = _sigma_for_plot(Zerr, datadict)
             if Zerr.shape[0] == n:
                 if Zerr.ndim == 2 and Zerr.shape[1] == 4:
                     Zerr = Zerr.reshape(n, 2, 2)
@@ -258,7 +279,7 @@ def datadict_to_plot_df(datadict: Mapping[str, Any]) -> pd.DataFrame:
 
         Terr = _as_array(datadict.get("T_err"))
         if Terr is not None:
-            Terr = np.asarray(Terr)
+            Terr = _sigma_for_plot(Terr, datadict)
             if Terr.shape[0] == n:
                 if Terr.ndim == 3:
                     if Terr.shape[1:] == (2, 1):
@@ -267,7 +288,8 @@ def datadict_to_plot_df(datadict: Mapping[str, Any]) -> pd.DataFrame:
                         Terr = Terr[:, 0, :]
                 if Terr.ndim == 2 and Terr.shape[1] == 2:
                     if not np.iscomplexobj(Terr):
-                        Terr = Terr.astype(np.complex128)
+                        # one real sigma per component: it holds for Re and Im
+                        Terr = np.asarray(Terr, dtype=float) * (1.0 + 1.0j)
                     cols["Tx_re_err"] = np.asarray(Terr[:, 0].real)
                     cols["Tx_im_err"] = np.asarray(Terr[:, 0].imag)
                     cols["Ty_re_err"] = np.asarray(Terr[:, 1].real)
@@ -290,7 +312,7 @@ def datadict_to_plot_df(datadict: Mapping[str, Any]) -> pd.DataFrame:
 
         Perr = _as_array(datadict.get("P_err"))
         if Perr is not None:
-            Perr = np.asarray(Perr)
+            Perr = _sigma_for_plot(Perr, datadict)
             if Perr.shape[0] == n:
                 if Perr.ndim == 2 and Perr.shape[1] == 4:
                     Perr = Perr.reshape(n, 2, 2)
@@ -408,6 +430,7 @@ def _maybe_fill_between(
     *,
     alpha: float = 0.25,
     breaks: Optional[np.ndarray] = None,
+    log_y: bool = False,
 ) -> None:
     """Draw a symmetric error band ``[y - err, y + err]`` if errors are provided.
 
@@ -427,6 +450,10 @@ def _maybe_fill_between(
         Indices ``k`` after which the band is interrupted (between point
         ``k`` and ``k+1``), e.g. where a phase curve wraps around +-180 deg.
         The band is then drawn in separate pieces.
+    log_y : bool, optional
+        For positive data on a logarithmic axis: the band runs from
+        ``y / (1 + err/y)`` to ``y + err``.  For small errors this is
+        ``y -+ err``; for ``err >= y`` the lower edge stays positive.
     """
     if err is None:
         return
@@ -434,8 +461,14 @@ def _maybe_fill_between(
     err = np.asarray(err, dtype=float)
     if y.shape != err.shape:
         return
-    lower = y - err
-    upper = y + err
+    if log_y:
+        with np.errstate(divide="ignore", invalid="ignore"):
+            factor = 1.0 + np.abs(err) / y
+            lower = y / factor
+            upper = y * factor
+    else:
+        lower = y - err
+        upper = y + err
     if breaks is not None and len(breaks) > 0:
         x = np.asarray(x, dtype=float)
         cut = np.asarray(breaks, dtype=int) + 1
@@ -544,7 +577,8 @@ def add_rho(
             err_col = f"{col}{error_suffix}"
             if err_col in df.columns:
                 err = df[err_col].to_numpy()
-                _maybe_fill_between(ax, period, y, err, alpha=error_alpha)
+                _maybe_fill_between(ax, period, y, err, alpha=error_alpha,
+                                    log_y=True)
 
     ax.invert_xaxis()
     ax.set_xlabel("Period (s)")
@@ -704,7 +738,7 @@ def add_rhoplus(
             if raw_dict.get("Z_err") is not None:
                 Ze = np.asarray(raw_dict["Z_err"], dtype=float)
                 if Ze.shape == Z.shape:
-                    z_err = Ze[:, i, j]
+                    z_err = _sigma_for_plot(Ze, raw_dict)[:, i, j]
         else:
             # Reconstruct from DataFrame columns (Re+Im or rho/phi — use rho)
             # We need the complex Z; fall back to rho_a-only mode (no Z_err)
@@ -780,7 +814,8 @@ def add_rhoplus(
             err_col = f"rho_{c}{error_suffix}"
             if err_col in df.columns:
                 err = df[err_col].to_numpy()
-                _maybe_fill_between(ax, period, rho_a_plot, err, alpha=error_alpha)
+                _maybe_fill_between(ax, period, rho_a_plot, err, alpha=error_alpha,
+                                    log_y=True)
 
     ax.invert_xaxis()
     ax.set_xlabel("Period (s)")

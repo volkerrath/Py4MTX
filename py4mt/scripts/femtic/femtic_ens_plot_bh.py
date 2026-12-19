@@ -232,11 +232,17 @@ print(titstrng + "\n\n")
 #: Ensemble directory (templates/mesh.dat, templates/site.dat etc. are looked
 #: up here by default).
 ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_orig-err/"
-
 #: Prefix of femtic_ens_post.py's ENSEMBLE_PREFIX (including the suffix it adds
 #: for ENS_MODEL_SOURCE = "perturbed" or for a random subsample). It names the
 #: results file and the figures.
 ENSEMBLE_PREFIX = "annecy_rto_orig-err"
+
+# ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/krafla2026/krafla_fine/krafla_ens_fine_paired/"
+# #: Prefix of femtic_ens_post.py's ENSEMBLE_PREFIX (including the suffix it adds
+# #: for ENS_MODEL_SOURCE = "perturbed" or for a random subsample). It names the
+# #: results file and the figures.
+# ENSEMBLE_PREFIX = "kra_rto"
+
 
 #: Where femtic_ens_post.py wrote its results; the figures go here too.
 RESULTS_DIR = os.path.join(ENSEMBLE_DIR, "results") + os.sep
@@ -360,7 +366,7 @@ MOD_ZLIM = None
 #: [log10_min, log10_max] Ohm.m: resistivity range of the profile panels and of
 #: the heat-map bins unless MOD_BH_XLIM / an entry's "xlim" says otherwise;
 #: None = from the data.
-MOD_CLIM = [1.0, 4.0]
+MOD_CLIM = [.0, 4.0]
 
 MOD_DPI = 400  # figure DPI
 MOD_DEPTH_KM = False  # depth axis in km (False: m)
@@ -421,7 +427,7 @@ ENS_PERTURBED_SUFFIX = "_perturbed"
 #: Radius (km) of a horizontal disc around every borehole; at each depth level
 #: the resistivity over that disc is drawn next to the borehole profile.
 #: None or 0 = off (figures as before). A MOD_BH entry's "radius" wins.
-MOD_BH_RADIUS = None          # e.g. 1.0
+MOD_BH_RADIUS = 1.          # e.g. 1.0
 #: ["avg"] (mean of log10 rho = geometric mean), ["med"] or both. An entry's
 #: "radius_stat" wins; "rad_avg" / "rad_med" listed in "what" win over both.
 #: Members: the disc statistic is taken for every member first; "avg" is then
@@ -511,7 +517,7 @@ MOD_BH_RADIUS_MIN_FRAC = 0.25
 #:   "iso_levels", "iso_smooth" : the levels / smoothing of the "isolines" of
 #:             this entry. Default MOD_BH_ISO_LEVELS / MOD_BH_ISO_SMOOTH.
 #:   "per_decade", "z_first" : log-spaced sampling for a logarithmic depth axis
-#:             (MOD_BH_DEPTH_SCALE = "log"): per_decade = int levels per decade
+#:             (MOD_BH_DEPTH_SCALE = "log"): per_decade 0= int levels per decade
 #:             of depth below "z_top", starting z_first km below it (default
 #:             0.0001 = 0.1 m) down to "z_bot". Replaces the fixed "dz" for
 #:             this entry (dz is then only the scan step of z_top="surface").
@@ -552,22 +558,35 @@ MOD_BH = [
     #      z_top="surface", z_bot=2., dz=0.05,
     #      what=["heatmap", "med", "sigma1", "sigma2", ],
     #      alpha=0.4, xlim=[1., 10000.],),
-    # dict(name="Epagny1998 r=1 km",       # with mean and median within 1 km
-    #      x=(6.0883, "latlon"), y=(45.9383, "latlon"), z_bot=3.0,
-    #      what=["med"], radius=1.0),
-    dict(name="Epagny1998",
-         x=(6.0883, "latlon"), y=(45.9383, "latlon"),
-         z_top="surface", z_bot=3.0,
-         dz=0.05,   # km: regular depth sampling (linear depth axis)
-         what=["heatmap", "med", "sigma1"],   # add "sigma2" for the 2-sigma pair
-         alpha=0.4, xlim=[10., 10000.],),
+    # dict(name="Epagny1996 r=0.5 km",       # with mean and median within 1 km
+    #      x=(6.0883, "latlon"), y=(45.9383, "latlon"), z_bot=5.0, dz=0.05, 
+    #      what=["heatmap","med","sigma1"], radius=0.5, xlim=[1, 10000.]),
+    dict(name="SV 108 r=0.5 km",       # with mean and median within 1 km
+      x=(6.053423 , "latlon"), y=(45.92574, "latlon"), z_bot=2.0, dz=0.05, 
+     what=["heatmap","med","sigma1"], radius=0.5, xlim=[1, 10000.]),
+    dict(name="SV 109 r=0.5 km",       # with mean and median within 1 km
+      x=(6.05340119, "latlon"), y=(45.940467, "latlon"), z_bot=2.0, dz=0.05, 
+     what=["heatmap","med","sigma1"], radius=0.5, xlim=[1, 10000.]),
+
+    # dict(name="Epagny1996",
+    #      x=(6.0883, "latlon"), y=(45.9383, "latlon"),
+    #      z_top="surface", z_bot=3.0,
+    #      dz=0.05,   # km: regular depth sampling (linear depth axis)
+    #      what=["heatmap", "med", "sigma1"],   # add "sigma2" for the 2-sigma pair
+    #      alpha=0.4, xlim=[10., 10000.],),
+    # dict(name="IDDP1 well",
+    #      x=(-16.76452, "latlon"), y=(65.71588, "latlon"),
+    #      z_top="surface", z_bot=10.0,
+    #      dz=0.05,   # km: regular depth sampling (linear depth axis)
+    #      what=["heatmap", "med", "sigma1"],   # add "sigma2" for the 2-sigma pair
+    #      alpha=0.4, xlim=[0.1, 10000.],),
 
 
 ]
 
 #: Output path (no extension) of the borehole figure; one file per
 #: MOD_PLOT_FORMAT entry is written.
-MOD_BH_FILE = RESULTS_DIR + ENSEMBLE_PREFIX + "_boreholes"
+MOD_BH_FILE = RESULTS_DIR + ENSEMBLE_PREFIX + "_boreholes_SV10X_mean0.5km"
 #: Export the sampled profiles (depth, statistics, all members) to an .npz
 #: next to MOD_BH_FILE (<MOD_BH_FILE>.npz). False = skip.
 MOD_BH_NPZ = True
@@ -581,7 +600,7 @@ MOD_BH_XLIM = None
 #: (None = all in one); further figures get a _01, _02, ... suffix. Useful
 #: with "sites".
 MOD_BH_PANEL_SIZE = [16.0, 20.0]
-MOD_BH_NCOLS = 2
+MOD_BH_NCOLS = 1
 MOD_BH_PER_FIG = 10
 #: True = all panels use one common depth range (union of the entries'
 #: ranges), so profiles can be compared by eye.
@@ -639,7 +658,8 @@ MOD_BH_HEAT_SCALE = "linear"
 #: 2 % of the members; values below it get the lowest colour (an arrow on the
 #: colour bar) -- they are NOT left out, unless MOD_BH_HEAT_WHITE_BG = True
 #: (then they stay blank, as do the empty bins).
-MOD_BH_HEAT_VMIN = None #10.0 ** -2.5   # colour bar from log(pdf) = -2.5; None = smallest value
+MOD_BH_HEAT_VMIN = None 
+# 10.0 ** -2.5   # colour bar from log(pdf) = -2.5; None = smallest value
 #: Upper end of the colour scale (in the units of MOD_BH_HEAT_NORM, e.g. a
 #: number of members with "count"; "row_max" is always 1).
 #: None = for "linear" / "sqrt" the 99th percentile of the non-zero fractions

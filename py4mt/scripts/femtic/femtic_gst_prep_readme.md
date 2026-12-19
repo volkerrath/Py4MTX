@@ -367,7 +367,9 @@ rather than initial models, change the filename to the desired iterate
 | `PERTURB_DAT`  | Enable / disable data perturbation.                                 |
 | `DAT_PDF`      | Distribution parameters for noise: `['normal', 0., 1.0]`.          |
 | `RESET_ERRORS` | If `True`, overwrite error floors before perturbation.              |
-| `ERRORS`       | Per-component error floors for impedance, VTF, and phase tensor.    |
+| `ERRORS`       | Per-component relative errors for impedance, VTF, and phase tensor. |
+| `ERR_FLOOR`, `ERR_CEIL` | Lower / upper limit of the errors, `[MT, VTF, PT]` (inside the `RESET_ERRORS` block); default `([], [], [])` = none. |
+| `ERR_LIMIT_REF` | Unit of the MT limits: `"offdiag"` (fraction of `sqrt(|Zxy*Zyx|)`, default) or `"abs"` (ohm). |
 
 ### Visualization
 
@@ -382,10 +384,7 @@ from 0 … `N_SAMPLES − 1` each run.  The drawn list is printed at runtime.
 | `PLOT_DATA`            | Enable / disable joint data plot (original vs. perturbed `observe.dat`).           |
 | `PLOT_MODEL`           | Enable / disable joint model plot (reference vs. Kriged initial model).            |
 | `VIZ_N_SAMPLES`        | Number of ensemble members to draw for both plots (≤ `N_SAMPLES`).                |
-| `VIZ_N_SITES`          | Number of MT sites per data figure (default `10`); `None` = all.                  |
-| `DAT_LAYOUT`           | `"site"` (default): one row per MT site; `"sample"`: the earlier figure.          |
-| `VIZ_SITE_NAMES`       | Site layout: station names (strings) to show; `None` = draw `VIZ_N_SITES`.        |
-| `VIZ_SITE_SEED`        | Site layout: seed of the draw; `None` = `RANDOM_SEED`.                            |
+| `VIZ_N_SITES`          | Number of MT sites drawn per data-plot row; `None` shows all sites.                |
 | `DAT_WHAT`             | List of panel types: `'rho'`, `'phase'`, `'tipper'`, `'pt'`.                      |
 | `DAT_COMPS`            | Parallel list of component strings (one per entry in `DAT_WHAT`).                  |
 | `DAT_SHOW_ERRORS_ORIG` | Show ±1σ error envelopes on original curves.                                       |
@@ -419,18 +418,6 @@ from 0 … `N_SAMPLES − 1` each run.  The drawn list is printed at runtime.
 | `MOD_MESH_LW`          | Line width for mesh edge overlay (pt).                                             |
 | `MOD_MESH_COLOR`       | Colour for mesh edge overlay.                                                      |
 | `MOD_SLICES`           | List of 1–5 slice dicts, each with `'type'`: `'map'` or `'curtain'`.              |
-
-**Data plot layout** (2026-12-03). With `DAT_LAYOUT = "site"` each selected
-member gets one figure with one row per MT site and one column per panel
-(`DAT_WHAT`); each axes shows one site, its original data (solid) and perturbed
-data (dashed) in the same colour per component. The sites are chosen once per run
-among those with the data of the panels, so all member figures show the same
-ones; with `VIZ_SITE_SEED` and `RANDOM_SEED` both `None` the draw differs from
-run to run. `DAT_ERROR_STYLE_*` = `"bar"` or `"both"` draw error bars in this
-layout only. With the default `VIZ_N_SITES = 10` a figure has ten rows;
-`DAT_LAYOUT = "sample"` gives the earlier figure with the sites overlaid. The
-file is `gst_data<PLOT_STR>.pdf` in the member directory. See
-`plot_data_ensemble` in `femtic_viz_readme.md`.
 
 Model diagnostic figures plot the **generated initial model**
 (`MOD_RESISTIVITY_FILE`, i.e. `resistivity_block_iter0.dat` — the
@@ -556,9 +543,73 @@ Added 2026-11-11 (Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
 | 2026-11-20 | Claude Sonnet 5.5 (Anthropic) | Phase curves of the data plots that leave the +-180 deg window are interrupted and the two points joined by a dotted line: new `DAT_PHASE_WRAP_MODE` / `DAT_PHASE_WRAP_STYLE`, passed to `fviz.plot_data_ensemble`. Needs `femtic_viz.py` / `data_viz.py` of the same date. AI-generated; review before use. |
 | 2026-11-26 | Claude Sonnet 5.5 (Anthropic) | All user settings are km, UTM coordinates too: `MOD_UTM_ORIGIN_E / _N`, `"utm"` positions, profiles and per-panel limits of `MOD_SLICES` / `ENS_SLICES` (before: metres). The local converter is replaced by `fem.slices_km_to_m`, which also converts a plane `point` and profile entries (before: left in km). Pilot-point box / coordinates, variogram range and plot limits were km already and are now checked too. A value that looks like metres stops with an error (`fem.KmUnitError`); smaller values given in metres cannot be recognised and are read as km. Needs `femtic.py` of the same date. Tested on synthetic data only. AI-generated; review before production use. |
 | 2026-12-01 | Claude Sonnet 5.5 (Anthropic) | New `MOD_ITER0_SHIFT` / `MOD_ITER0_SCALE` (defaults `0.0` / `1.0`): shift and scale of the initial model, see "Shift and scale of the initial model". Needs the `ensembles.py` of the same date, which also fixes member files that are symlinks (`referencemodel.dat` in `LINK_LIST`, target `"both"`) being written through to the template. Library tested on synthetic files with a stand-in for gstools; the script was not run end to end. AI-generated; review before production use. |
-| 2026-12-03 | Claude Sonnet 5.5 (Anthropic) | Data plots: new `DAT_LAYOUT` (default `"site"`), `VIZ_SITE_NAMES`, `VIZ_SITE_SEED`, as in `femtic_rto_prep.py`; the same sites in all member figures. Needs `femtic_viz.py` of the same date. Tested on synthetic `observe.dat` files only (script not run end to end). AI-generated; review before production use. |
-| 2026-12-12 | Claude Sonnet 5.5 (Anthropic) | Repair: a patch had been applied twice; removed the duplicated `DAT_LAYOUT` / `VIZ_SITE_*` settings block, docstring paragraph and site-selection block. No change in results. AI-generated; review before production use. Readme: added the 2026-12-03 features, which were missing. |
+| 2026-12-12 | Claude Sonnet 5.5 (Anthropic) | Repair: a patch had been applied twice; removed the duplicated `DAT_LAYOUT` / `VIZ_SITE_*` settings block, docstring paragraph and site-selection block. No change in results. AI-generated; review before production use. |
 
 ## Author
 
 Volker Rath (DIAS) — April 2026
+
+## 2026-12-13 -- data-plot legend
+
+(Claude Sonnet 5.5, Anthropic; AI-generated, review before production use.)
+The legend of the data figures lists every component as original and as
+perturbed data, drawn like the curve (needs `femtic_viz.py` of the same date).
+
+## 2026-12-13 -- compare switch, unperturbed data, template protection
+
+(Claude Sonnet 5.5, Anthropic; AI-generated, review before production use.)
+
+- `PLOT_SLICES_COMPARE` (default `False`): per selected member
+  `gst_compare<PLOT_STR>.pdf` with the reference model, the Kriged prior
+  (`<member>/referencemodel.dat`) and the initial model
+  (`<member>/resistivity_block_iter0.dat`) side by side. Replaces `gst_qc` and
+  `gst_model`. Equal models share a column, so the default configuration
+  (`MOD_OUTPUT_TARGET = "both"`, shift 0, scale 1) gives two columns.
+  Settings `COMPARE_*`; the IDDP1 section and marker are for Krafla.
+- Data plots: if a member's `observe.dat` equals the template's (the usual
+  case), no per-member figure is made; one figure with the original data only is
+  written to `plots/gst_data<PLOT_STR>.pdf`. Perturbed members are plotted as
+  before, original and perturbed.
+- Bug fix (`ensembles.generate_data_ensemble`): with `PERTURB_DAT = True` the
+  perturbed data were written through the member link into
+  `templates/observe.dat`. The template was overwritten, all members showed the
+  same file and the noise accumulated from member to member. If a GST member
+  directory holds `observe_orig.dat`, check `templates/observe.dat` against its
+  source.
+
+### 2026-12-13 -- memory of the slice figures
+
+(Claude Sonnet 5.5, Anthropic; AI-generated, review before production use.)
+Each slice figure is freed before the next one is drawn (`gc.collect()`).
+
+### 2026-12-15 -- error floor and ceiling (`RESET_ERRORS`)
+
+(Claude Sonnet 5.5, Anthropic; AI-generated, review before production use.)
+`ERR_FLOOR`, `ERR_CEIL` and `ERR_LIMIT_REF` in the `RESET_ERRORS` block, passed to `ens.generate_data_ensemble`:
+
+- **Layout.** `[MT, VTF, PT]` like `errors`; each entry is `[]` (no limit), `[x]` (all components) or one value per column
+  (8 for MT, 4 for VTF and PT; the Re and Im column of a pair get the same value). `None` for a column = no limit there.
+  `sigma := min(max(sigma, floor), ceil)`.
+- **Units.** MT: fraction of `sqrt(|Zxy| * |Zyx|)` of the same site and frequency, from the as-read data
+  (`err_limit_ref = "offdiag"`, default; `[0.03]` = 3 % of that amplitude for every impedance component, the usual floor of
+  MT inversion; it follows the frequency dependence of Z), or ohm (`err_limit_ref = "abs"`; observe.dat holds SI impedance,
+  1 mV/km/nT = 4*pi*1e-4 ohm). VTF and PT: always absolute (dimensionless). A frequency without off-diagonal
+  amplitude is left as it is.
+- **Order.** The limits act on the errors after the reset from `errors` (or on the errors read from the file where `errors`
+  is empty) and before the perturbation, so the written error column and the drawn noise both follow them. `scalfac`
+  scales only the perturbation.
+- **Unused data.** Errors that are not finite or <= 0 (FEMTIC does not use these components; also data that are exactly
+  zero after the reset) are never changed, so a limit cannot bring them back.
+- A floor above the ceiling of the same column, a negative or infinite limit, a wrong length and an unknown
+  `err_limit_ref` raise `ValueError`. With `out=True` the number of errors raised / lowered is printed per block.
+
+```python
+RESET_ERRORS = True
+ERR_FLOOR = ([0.03], [0.02], [0.02])   # MT: 3 % of sqrt(|Zxy*Zyx|); VTF, PT: absolute
+ERR_CEIL  = ([0.50], [], [])           # MT: at most 50 % of it; none for VTF, PT
+```
+
+Defaults give the same member files as before. **Note:** the reset, and with it the limits, runs inside the data
+perturbation. With the usual `PERTURB_DAT = False` the errors of the members are not reset at all, even with
+`RESET_ERRORS = True` (as before this change); the script now prints a note in that case. Needs `femtic.py` and
+`ensembles.py` of the same date. Tested on synthetic observe.dat files only.

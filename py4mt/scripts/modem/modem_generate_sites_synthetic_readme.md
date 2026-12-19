@@ -31,13 +31,16 @@ studies where a controlled site layout is needed.
 | Constant | Description |
 |----------|-------------|
 | `EDI_TEMPLATE` | Path to the EDI file used as a template. |
-| `EDI_OUT_DIR` | Output directory for generated EDI files. |
+| `OUT_DIR` | Output directory for generated files. |
+| `OUT_FILES` | `"edi"`, `"npz"` or both. |
 | `OUT_NAME` | Prefix for station names and file names (e.g. `"Krafla_"`). |
 | `EDI_GEN` | Generation mode — `"rect regular"` or `"rect random"`. |
 | `LAT_LIMITS` | Latitude range of the study area (south, north). |
 | `LON_LIMITS` | Longitude range of the study area (west, east). |
 | `CENTER_LATLON` | Centre of the grid (computed from limits by default). |
 | `DX`, `DY` | Grid spacing in metres. |
+| `SET_ERRORS`, `ERRORS` | Replace errors; `ERRORS` holds `set_errors` keywords (`Z_rel`, `T_abs`, `PT_abs`). |
+| `INTERPOLATE`, `FREQ_PER_DEC`, `INT_METHOD` | Resample to a new grid; `"gcvspline"`, `"pchip"` or `"gcv_full"`. |
 
 ## Inputs
 
@@ -49,8 +52,18 @@ studies where a controlled site layout is needed.
 
 | Item | Description |
 |------|-------------|
-| `<OUT_NAME><N>.edi` | One EDI file per grid node, written to `EDI_OUT_DIR`. |
+| `<OUT_NAME><NNN><mode>.edi`, `.npz` | One file per grid node and format, written to `OUT_DIR`. |
 
 ## Dependencies
 
-`numpy`, `mtpy`; py4mt modules: `util`, `modem`, `version`.
+`numpy` (and `pyproj` through `util`); py4mt modules: `util`, `data_proc`, `version`.
+
+## Note
+
+`EDI_GEN = "rect random"` is not implemented: it gives the regular grid, with `rect_random` in the file names.
+
+## Changes
+
+2026-12-13 -- repaired for the current `data_proc` / `util` interfaces (imports, template loading, UTM
+projection, `set_errors`, `interpolate_data`; interpolation now precedes the derived quantities; unused
+`import modem` removed); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use.

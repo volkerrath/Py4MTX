@@ -19,6 +19,8 @@ magnetotelluric (MT) transfer functions.
 - **Processing helpers** — error estimation, interpolation, rotation, and
   manual error setting (`estimate_errors`, `interpolate_data`, `rotate_data`,
   `set_errors`)
+- **Smoothing and decimation of a curve set** -- `smooth_data` (GCV spline of the
+  envelope-normalised Z, or Savitzky-Golay), `decimate_data` (keep every n-th or given frequencies)
 - **One preset frequency grid for a whole survey** — `make_freq_grid`,
   `make_freq_grid_n`, `common_freq_grid`, `freq_grid_coverage`; each site gets the part of the grid
   that its band covers, optional extrapolation just outside the band
@@ -535,7 +537,7 @@ Resamples Z, T, P, errors and rot onto the new frequencies in log-frequency.
 | `anchor`, `rtol` | As in `make_freq_grid` |
 | `extrap_decades` | Default `0.0`.  Grid frequencies up to this far **outside** the band are kept and extrapolated (`1/x` for "less than 1/x of a decade") |
 | `outside` | `"clip"` (default): grid frequencies beyond band + `extrap_decades` are left out; `"raise"`: `ValueError`.  If nothing is left, `ValueError` in both cases |
-| `interp_method` | currently ignored (Z, T, P, rot: GCV smoothing spline) |
+| `interp_method` | `"gcvspline"` (default) / `"pchip"` / `"gcv_full"`, see below |
 
 The result has the new boolean key `extrapolated` (one flag per frequency).
 
@@ -561,6 +563,71 @@ Changes of 2026-11-20:
 - Derived per-frequency keys (`Zdet`, `Zssq`, `Zavg`, `rho`, `phi`, their
   errors, `dplus`) are removed because they refer to the old grid; compute them
   after the interpolation (as `mt_data_processor.py` does now).
+
+---
+
+### Choosing `interp_method`
+
+| value | curve through Z, T, P, rot | smoothing |
+|---|---|---|
+| `"gcvspline"` (default) | SciPy smoothing spline, `lam=None` | GCV, search limited to lambda in `[0, n]`; noisy components can end nearly straight |
+| `"pchip"` | shape-preserving cubic Hermite | none: passes through the data |
+| `"gcv_full"` | SciPy smoothing spline | GCV minimum over 1e-7 ... 1e6 |
+
+`"gcv_full"` does not force smoothing: for components with a large dynamic range and little noise the GCV score
+itself is lowest near zero lambda, and the curve passes (almost) through the data.  The error arrays are
+interpolated linearly in log-frequency with every method.  `check_interp_method(name)` validates a value.
+
+## Smoothing and decimation
+
+`interpolate_data` with `pchip` or `gcv_full` leaves the noise in the data or does a poor job on small components.  Smoothing is
+therefore a separate step, `smooth_data`, which keeps the frequencies and the error arrays and changes only the values
+of `Z`, `T` and `P`.  `decimate_data` then reduces the number of frequencies.  Typical use:
+measured frequencies -> `smooth_data` -> `interpolate_data(pchip)` (see `mt_data_processor.py`, option `WORKFLOW`).
+
+### `smooth_data(edi_dict, *, method="gcv", gcv_alpha=1.0, z_normalise=True, window_decades=0.7, polyorder=2)`
+
+Returns a new dict; the input is not changed.  Derived per-frequency keys (`Zdet`, `Zssq`, `Zavg`, `rho`, `phi`,
+their errors, `dplus`) are removed; `extrapolated` is kept.
+
+| `method` | what it does | needs |
+|---|---|---|
+| `"gcv"` (default) | smoothing spline of log f per real and imaginary part, lambda by GCV; Z is divided by the smooth envelope `sqrt(abs(Zxy*Zyx))` first and multiplied by it afterwards; T and P are smoothed directly | at least 5 frequencies; irregular spacing is fine |
+| `"savgol"` | Savitzky-Golay filter of order `polyorder` over a window of `window_decades`, edges by a polynomial fit (`mode="interp"`) | equally spaced log f (interpolate onto a grid first, `freq_per_dec` or `n_freq`) |
+
+- **Why the envelope.**  The components of Z differ by orders of magnitude over the band.  A single lambda, chosen by GCV, is
+  then set by the large-amplitude end and the small components (diagonal elements, the low-amplitude end) are over- or
+  under-smoothed.  Dividing by a smooth envelope makes the curve scale-free; it needs no tuning parameter.
+- `gcv_alpha` is the factor of the modified GCV score `mean(res^2) / (1 - alpha * dof / n)^2` (Kim and Gu, 2004).  `1.0` is
+  ordinary GCV (default).  `1.2 ... 1.4` smooth more; on a sparse curve such as BATU (about 5 points per decade) `1.4` flattened narrow
+  features (the Re(Ty) peak at 356 s changed by 0.69), so the default is left at 1.0.
+- `z_normalise=False` smooths Z directly (the old behaviour of `interp_method="gcvspline"`); use it only to compare.
+- Errors are **not** changed.  After smoothing, the scatter of the data is no longer in the values; keep the measured errors (or
+  set them afterwards with `set_errors`).
+- A result of a test on synthetic 1-D data (layered Earth, 3 % to 15 % white noise, gaps; median rms error against the truth,
+  24 frequencies): raw pchip 0.09 (Z off-diagonal), SciPy `gcvspline` on Z 0.10 off-diagonal and 0.75 diagonal, normalised GCV 0.049 and
+  0.039, Savitzky-Golay (0.7 decade) 0.067 and 0.06.  Noise in real data is correlated, which the test did not
+  include; look at the result (`smooth_data` vs. input) before you rely on it.
+- Raises `ValueError` for an unknown method, duplicated or non-finite frequencies, fewer than 5 points (`gcv`), a non-uniform grid (`savgol`).
+
+```python
+from data_proc import smooth_data, decimate_data, interpolate_data
+
+sm = smooth_data(edi, method="gcv")                     # measured frequencies
+sm = interpolate_data(sm, freq_per_dec=4, interp_method="pchip")
+
+dense = interpolate_data(edi, freq_per_dec=20, interp_method="pchip")
+sm = smooth_data(dense, method="savgol", window_decades=0.7)
+sm = decimate_data(sm, step=5)                          # 4 per decade
+```
+
+### `decimate_data(edi_dict, *, freqs=None, step=None, rtol=1e-3)`
+
+Keeps a subset of the frequencies, nothing is interpolated.  Give **either** `freqs` (the frequencies to keep; those that match
+within `rtol` in f are taken) **or** `step` (every `step`-th frequency, counting from the first one in the dict).  Frequency, `Z`, `T`, `P`,
+`rot`, their errors and `extrapolated` are sliced; the other derived keys are removed.  `ValueError` if both or neither of `freqs` and
+`step` is given, if `step < 1` or if no frequency is left.  Thin a smoothed curve, not a raw one: a point is
+chosen blindly, and a noisy value is then kept as it is.
 
 ---
 
@@ -733,6 +800,8 @@ skip the intermediate `COLL_FILE` entirely, or use it to (re)generate a
 - Chen, J. et al. (2012). Using empirical mode decomposition to process marine MT data. *GJI*, 190(1), 293–309.
 - Usui, Y. et al. (2024). New robust remote reference estimator. *GJI*, 238(2), 943–959.
 - Usui, Y. et al. (2025). Fast and robust bootstrap for MT transfer functions. *GJI*, 242(1).
+- Craven, P. & Wahba, G. (1979). Smoothing noisy data with spline functions. *Numerische Mathematik*, 31, 377-403. doi:10.1007/BF01404567
+- Kim, Y.-J. & Gu, C. (2004). Smoothing spline Gaussian regression: more scalable computation via efficient approximation. *Journal of the Royal Statistical Society B*, 66(2), 337-356. doi:10.1046/j.1369-7412.2003.05316.x
 - Salibian-Barrera, M. et al. (2008). Fast and robust bootstrap. *Statistical Methods & Applications*, 17, 41–71.
 
 ---
@@ -748,3 +817,5 @@ Modified: 2026-11-20 -- common frequency grids (make_freq_grid, common_freq_grid
 Modified: 2026-11-20 (b) -- one preset survey grid, each site on the part its band covers: common_freq_grid freq_range "survey" (default) / "common" / (fmin, fmax) with a coverage report; new freq_grid_coverage; interpolate_data clips (outside="clip") or raises, extrap_decades (1/x decade) extrapolates just outside the band, new key "extrapolated"; allow_extrapolation removed; Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
 Modified: 2026-11-20 (c) -- `read_sitelist()` docs: one UTM zone for all sites of a list (also across zone boundaries), zone named in the `# utm_zone=...` comment line, which is skipped; Claude Sonnet 5.5 (Anthropic); AI-generated, review before production use
 Modified: 2026-11-20 (d) -- make_freq_grid_n(): exactly n_freq log-spaced frequencies including both limits; common_freq_grid(n_freq=...), freq_per_dec now optional (exactly one of the two); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
+Modified: 2026-12-13 -- `interpolate_data`: `interp_method` "gcvspline" / "pchip" / "gcv_full"; `INTERP_METHODS`, `check_interp_method`; Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
+Modified: 2026-12-15 -- `smooth_data` (GCV spline of envelope-normalised Z, or Savitzky-Golay; `gcv_alpha`), `decimate_data`, `SMOOTH_METHODS`, `check_smooth_method`; `_gcv_full_fitter(alpha=)`; Claude Sonnet 5.5 (Anthropic), AI-generated, review before use

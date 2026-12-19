@@ -116,6 +116,8 @@ Modified: 2026-11-20 -- (1) common frequency grids: new make_freq_grid() and com
 Modified: 2026-11-20 (b) -- grids per site from one preset survey grid: common_freq_grid() default freq_range="survey" (band of the whole survey; "common" = intersection as before; or (fmin, fmax)) with a report of the sites that get only part of the grid; new freq_grid_coverage(); interpolate_data() keeps the target frequencies that the site's band covers and leaves out the others (outside="clip", or "raise"), new keyword extrap_decades (1/x decade) keeps and extrapolates target frequencies just outside the band (straight line in log f from the spline value and slope at the band edge; errors keep the edge value), new boolean key "extrapolated"; keyword allow_extrapolation removed (it was introduced the same day). Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
 Modified: 2026-11-20 (c) -- read_sitelist(): docstring only; the easting/northing of a list written by mt_make_sitelist.py are in ONE UTM zone for all sites (UTM_ZONE_MODE 'common', also across zone boundaries), named in the '# utm_zone=...' comment line at the top of the list, which the reader skips; Claude Sonnet 5.5 (Anthropic); AI-generated, review before production use
 Modified: 2026-11-20 (d) -- new make_freq_grid_n(n_freq, fmin, fmax): exactly n_freq log-spaced frequencies including both limits; common_freq_grid(n_freq=...) builds the one survey grid this way (freq_range "survey" / "common" / (fmin, fmax) as before; exactly one of freq_per_dec and n_freq must be given, freq_per_dec is now optional); Claude Sonnet 5.5 (Anthropic); AI-generated, review before production use
+Modified: 2026-12-13 -- interpolate_data: interp_method is used now: "gcvspline" (default, as before), "pchip" (interpolation through the data) or "gcv_full" (GCV minimum searched over 1e-7 ... 1e6; SciPy searches [0, n] only); new INTERP_METHODS and check_interp_method(); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
+Modified: 2026-12-15 -- new smooth_data(): GCV smoothing spline (Z divided by a smooth envelope sqrt|Zxy*Zyx| first; lambda searched over 1e-7 ... 1e6 for every real part; gcv_alpha for modified GCV) or Savitzky-Golay (equally spaced log f); new decimate_data(freqs=, step=); SMOOTH_METHODS, check_smooth_method(); _gcv_full_fitter(alpha=); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
 """
 
 from __future__ import annotations
@@ -133,7 +135,8 @@ from typing import Any, Dict, List, Optional, Tuple, Mapping
 
 import numpy as np
 import pandas as pd
-from scipy.interpolate import make_smoothing_spline
+from scipy.interpolate import PchipInterpolator, make_smoothing_spline
+from scipy.signal import savgol_filter
 
 _MU0: float = 4.0 * np.pi * 1.0e-7
 
@@ -1940,12 +1943,64 @@ _DERIVED_FREQ_KEYS = (
 )
 
 
+#: values of ``interp_method`` in :func:`interpolate_data`
+INTERP_METHODS = ("gcvspline", "pchip", "gcv_full")
+
+
+def check_interp_method(name: str) -> str:
+    """Return *name* normalised; ``ValueError`` if it is not a known method.
+
+    ``"linear"`` (the old signature default, never implemented) is taken as
+    ``"gcvspline"``, with a warning.
+    """
+    method = str(name).strip().lower()
+    if method == "linear":
+        warnings.warn("interpolate_data: interp_method='linear' is not implemented; "
+                      "using 'gcvspline' as before.", UserWarning, stacklevel=3)
+        method = "gcvspline"
+    if method not in INTERP_METHODS:
+        raise ValueError(f"interp_method must be one of {INTERP_METHODS}, got {name!r}.")
+    return method
+
+
+def _gcv_full_fitter(x: np.ndarray, alpha: float = 1.0):
+    """``fit(y) -> spline``: smoothing spline, GCV minimum over a wide lambda range.
+
+    :func:`scipy.interpolate.make_smoothing_spline` with ``lam=None`` searches
+    lambda in ``[0, n]`` with a local minimiser and can end far from the
+    minimum of the GCV score. Here the score is evaluated on a log grid
+    (1e-7 ... 1e6). The hat matrices depend on *x* only, so they are built once
+    and used for every component of a station.
+
+    *alpha* > 1 is the modified GCV of Kim and Gu (2004): the score is
+    ``mean(res**2) / (1 - alpha * dof / n)**2``; it favours a smoother curve and
+    is less easily led by single outliers.  ``alpha = 1`` is plain GCV.
+    """
+    order = np.argsort(x)
+    xs = np.asarray(x, dtype=float)[order]
+    n = xs.size
+    lams = np.logspace(-7.0, 6.0, 131)
+    hats = np.stack([make_smoothing_spline(xs, np.eye(n), lam=lam)(xs) for lam in lams])
+    dof = np.trace(hats, axis1=1, axis2=2)
+
+    def fit(y: np.ndarray):
+        ys = np.asarray(y, dtype=float)[order]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            score = np.mean((ys - hats @ ys) ** 2, axis=1) / (1.0 - alpha * dof / n) ** 2
+            if alpha > 1.0:
+                score = np.where(1.0 - alpha * dof / n > 0.0, score, np.inf)
+        best = int(np.argmin(np.where(np.isfinite(score), score, np.inf)))
+        return make_smoothing_spline(xs, ys, lam=lams[best])
+
+    return fit
+
+
 def interpolate_data(
     edi_dict: Dict[str, Any],
     *,
     newfreqs: Optional[np.ndarray] = None,
     freq_per_dec: Optional[int] = None,
-    interp_method: str = "linear",
+    interp_method: str = "gcvspline",
     anchor: float = 1.0,
     rtol: float = 1.0e-3,
     extrap_decades: float = 0.0,
@@ -1971,11 +2026,21 @@ def interpolate_data(
         *newfreqs* instead.  (Before 2026-11-20 the grid was a ``linspace`` from
         the site's own lowest to highest frequency, so it differed from site to
         site.)
-    interp_method : str, optional
-        Currently ignored: Z, T, P and rot are always resampled with a
-        smoothing spline (GCV) in log-frequency (``make_spline``).  The error
-        arrays (Z_err, T_err, P_err) are interpolated linearly in
-        log-frequency since 2026-11-20 (a spline can make variances negative).
+    interp_method : {"gcvspline", "pchip", "gcv_full"}, optional
+        How Z, T, P and rot are resampled in log-frequency:
+
+        - ``"gcvspline"`` (default): smoothing spline with SciPy's own GCV
+          choice of lambda (``make_spline``).  SciPy searches lambda in
+          ``[0, n]`` only; on noisy components it can end at ``n`` (nearly a
+          straight line) although the GCV score has a lower minimum.
+        - ``"pchip"``: shape-preserving piecewise cubic Hermite interpolation;
+          the curve passes through the data, nothing is smoothed.
+        - ``"gcv_full"``: smoothing spline with the GCV minimum searched over
+          1e-7 ... 1e6.  Where GCV favours no smoothing, the result passes
+          (almost) through the data.
+
+        The error arrays (Z_err, T_err, P_err) are interpolated linearly in
+        log-frequency with every method (a spline can make variances negative).
     anchor : float, optional
         Frequency [Hz] that is a grid point for *freq_per_dec*.  Default 1.
     rtol : float, optional
@@ -1984,8 +2049,8 @@ def interpolate_data(
         Target frequencies up to this many decades outside the data band are
         kept and **extrapolated**; use ``1/x`` for "less than 1/x of a decade".
         Default 0 (no extrapolation: only grid frequencies inside the band).
-        The extrapolation is linear in log-frequency, continuing the smoothing
-        spline of Z, T, P with its value and slope at the edge of the band
+        The extrapolation is linear in log-frequency, continuing the
+        curve of Z, T, P with its value and slope at the edge of the band
         (an unconstrained cubic would run away); the error arrays keep their
         edge value.  Extrapolated data are therefore guesses with the error of
         the last measured frequency: keep the margin small, or inflate their
@@ -2008,6 +2073,7 @@ def interpolate_data(
         live on the old grid (Zdet, Zssq, Zavg, rho, phi, their errors, dplus)
         are removed; recompute them afterwards.
     """
+    method = check_interp_method(interp_method)
     edi_new = dict(edi_dict)
 
     freq_old = np.asarray(edi_new["freq"], dtype=float).ravel()
@@ -2056,7 +2122,16 @@ def interpolate_data(
     new_logf = np.log10(new_freq)
     nf = new_logf.size
 
-    lam = None  # let make_spline decide; gcvspline handles its own lambda
+    if method == "pchip":
+        _asc = np.argsort(old_logf)
+
+        def _fit(y):
+            return PchipInterpolator(old_logf[_asc], y[_asc])
+    elif method == "gcv_full":
+        _fit = _gcv_full_fitter(old_logf)
+    else:
+        def _fit(y):
+            return make_spline(old_logf, y, lam=None)
 
     edi_new["freq"] = new_freq
     if nf > 1 and np.all(np.diff(new_freq) > 0.0):
@@ -2085,11 +2160,11 @@ def interpolate_data(
         for idx in np.ndindex(arr.shape[1:]):
             y = arr[(slice(None),) + idx]
             if np.iscomplexobj(y):
-                sr = make_spline(old_logf, y.real, lam=lam)
-                si = make_spline(old_logf, y.imag, lam=lam)
+                sr = _fit(y.real)
+                si = _fit(y.imag)
                 out[(slice(None),) + idx] = _eval_spline(sr) + 1j * _eval_spline(si)
             else:
-                s = make_spline(old_logf, y, lam=lam)
+                s = _fit(y)
                 out[(slice(None),) + idx] = _eval_spline(s)
         return out
 
@@ -2123,6 +2198,242 @@ def interpolate_data(
         edi_new.pop(key, None)
     edi_new["extrapolated"] = np.asarray(extrap, dtype=bool)
 
+    return edi_new
+
+
+#: values of ``method`` in :func:`smooth_data`
+SMOOTH_METHODS = ("gcv", "savgol")
+
+
+def check_smooth_method(name: str) -> str:
+    """Return *name* normalised; ``ValueError`` if it is not a known method."""
+    method = str(name).strip().lower()
+    if method not in SMOOTH_METHODS:
+        raise ValueError(f"smooth method must be one of {SMOOTH_METHODS}, got {name!r}.")
+    return method
+
+
+def smooth_data(
+    edi_dict: Dict[str, Any],
+    *,
+    method: str = "gcv",
+    gcv_alpha: float = 1.0,
+    z_normalise: bool = True,
+    window_decades: float = 0.7,
+    polyorder: int = 2,
+) -> Dict[str, Any]:
+    """Smooth Z, T (and P, if present) along frequency; the frequencies stay.
+
+    Parameters
+    ----------
+    edi_dict : dict
+        Site dictionary (:func:`load_edi`, :func:`interpolate_data`).
+    method : {"gcv", "savgol"}, optional
+        ``"gcv"`` (default): cubic smoothing spline in log10(f); lambda from the
+        GCV minimum searched over 1e-7 ... 1e6, separately for every real
+        part (Re and Im of each component), so that the amount of smoothing
+        follows the noise of that part.  Works on any frequency spacing.
+        ``"savgol"``: Savitzky-Golay filter (local polynomial) with a fixed
+        window; needs frequencies that are equally spaced in log f (run
+        :func:`interpolate_data` onto a grid first).
+    gcv_alpha : float, optional
+        ``"gcv"`` only.  1.0 (default) is plain GCV.  Values around 1.4 (modified
+        GCV, Kim and Gu 2004) smooth more; on a sparse sounding this removes
+        narrow real features, so look at the result.
+    z_normalise : bool, optional
+        ``"gcv"`` only.  Z is divided by a smooth envelope, ``sqrt(|Zxy*Zyx|)``
+        (itself a GCV spline of its logarithm), before it is smoothed and
+        multiplied back afterwards (default).  Z spans orders of magnitude and
+        one lambda cannot suit both ends: without this the diagonal
+        components can be flattened to a straight line.
+    window_decades : float, optional
+        ``"savgol"`` only.  Full window width in decades of frequency (rounded
+        to an odd number of points).  Default 0.7.
+    polyorder : int, optional
+        ``"savgol"`` only.  Order of the local polynomial (default 2).
+
+    Returns
+    -------
+    dict
+        Copy with smoothed ``Z``, ``T`` (and ``P``).  The errors are not
+        changed.  ``extrapolated`` is kept (the frequencies are the same);
+        the other derived quantities (Zdet, Zssq, Zavg, rho, phi, dplus) refer
+        to the unsmoothed data and are removed: recompute them afterwards.
+
+    Raises
+    ------
+    ValueError
+        Unknown *method*; non-finite values; fewer than 5 frequencies
+        (``"gcv"``); frequencies not equally spaced in log f (``"savgol"``);
+        duplicate frequencies.
+
+    Notes
+    -----
+    Smoothing the data and keeping the errors makes neighbouring frequencies
+    dependent: the error bars no longer describe independent data.  In a test on
+    a synthetic 1-D earth with noise, the ``"gcv"`` method with ``z_normalise``
+    halved the rms error of the unsmoothed data on a coarser grid; without the
+    normalisation it made the diagonal impedances up to ten times worse.
+    """
+    method = check_smooth_method(method)
+    edi_new = dict(edi_dict)
+
+    freq = np.asarray(edi_new["freq"], dtype=float).ravel()
+    n = freq.size
+    order = np.argsort(freq)
+    xs = np.log10(freq[order])
+    if n > 1 and np.any(np.diff(xs) <= 0.0):
+        raise ValueError("smooth_data: duplicate frequencies.")
+
+    keys = [k for k in ("Z", "T", "P") if edi_new.get(k) is not None]
+    for k in keys:
+        a = np.asarray(edi_new[k])
+        if a.shape[0] != n:
+            raise ValueError(f"smooth_data: {k} has {a.shape[0]} rows, freq has {n}.")
+        if not np.all(np.isfinite(a)):
+            raise ValueError(f"smooth_data: {k} has non-finite values (drop invalid periods first).")
+
+    def _each_part(arr, fn):
+        """Apply fn(1-d real, sorted by frequency) to every real part of arr."""
+        a = np.asarray(arr)[order]
+        out = np.empty_like(a)
+        for idx in np.ndindex(a.shape[1:]):
+            col = a[(slice(None),) + idx]
+            if np.iscomplexobj(col):
+                out[(slice(None),) + idx] = fn(col.real) + 1j * fn(col.imag)
+            else:
+                out[(slice(None),) + idx] = fn(col)
+        res = np.empty_like(out)
+        res[order] = out
+        return res
+
+    if method == "gcv":
+        if n < 5:
+            raise ValueError(f"smooth_data: 'gcv' needs at least 5 frequencies, got {n}.")
+        fit = _gcv_full_fitter(xs, alpha=float(gcv_alpha))
+
+        def _sm(y):
+            return np.asarray(fit(y)(xs))
+
+        env = None
+        if z_normalise and "Z" in keys:
+            Zs = np.asarray(edi_new["Z"])[order]
+            e = np.sqrt(np.abs(Zs[:, 0, 1] * Zs[:, 1, 0]))
+            bad = ~(np.isfinite(e) & (e > 0.0))
+            if bad.any():
+                e[bad] = np.sqrt(np.sum(np.abs(Zs[bad]) ** 2, axis=(1, 2)))
+            if not np.all(e > 0.0):
+                raise ValueError("smooth_data: Z is zero at some frequency; cannot normalise.")
+            env = np.empty(n)
+            env[order] = 10.0 ** _sm(np.log10(e))
+        for k in keys:
+            if k == "Z" and env is not None:
+                edi_new[k] = _each_part(
+                    np.asarray(edi_new[k]) / env[:, None, None], _sm) * env[:, None, None]
+            else:
+                edi_new[k] = _each_part(edi_new[k], _sm)
+    else:
+        d = np.diff(xs)
+        if n < 3 or not np.allclose(d, d.mean(), rtol=1.0e-3, atol=0.0):
+            raise ValueError(
+                "smooth_data: 'savgol' needs frequencies equally spaced in log f; "
+                "interpolate onto a grid first (freq_per_dec or n_freq).")
+        po = int(polyorder)
+        npts = int(round(float(window_decades) / float(d.mean())))
+        npts = max(npts, po + 2)
+        if npts % 2 == 0:
+            npts += 1                      # the window must be odd
+        if npts > n:
+            npts = n if n % 2 == 1 else n - 1
+        if npts <= po:
+            raise ValueError(
+                f"smooth_data: {n} frequencies are too few for a polynomial of order {po}.")
+
+        def _sg(y):
+            return savgol_filter(y, npts, po, mode="interp")
+
+        for k in keys:
+            edi_new[k] = _each_part(edi_new[k], _sg)
+
+    for key in _DERIVED_FREQ_KEYS:
+        if key != "extrapolated":
+            edi_new.pop(key, None)
+    return edi_new
+
+
+def decimate_data(
+    edi_dict: Dict[str, Any],
+    *,
+    freqs: Optional[np.ndarray] = None,
+    step: Optional[int] = None,
+    rtol: float = 1.0e-3,
+) -> Dict[str, Any]:
+    """Keep only some of the frequencies of a site (no interpolation).
+
+    Parameters
+    ----------
+    edi_dict : dict
+        Site dictionary.
+    freqs : array-like, optional
+        Frequencies [Hz] to keep; a site frequency is kept if it matches one of
+        them within *rtol* (relative).  Use this for a survey: give every site
+        the same *freqs* (e.g. ``grid[::step]`` of the survey grid) and all
+        sites stay on common frequencies.
+    step : int, optional
+        Keep every *step*-th frequency of the site, counted from its first
+        one.  Sites with different bands are then NOT on common frequencies;
+        use *freqs* for a survey.  Give *freqs* or *step*, not both.
+    rtol : float, optional
+        Relative tolerance of the match (default 1e-3).
+
+    Returns
+    -------
+    dict
+        Copy with freq, Z, T, P, rot, Z_err, T_err, P_err and ``extrapolated``
+        reduced to the kept frequencies; Zdet, Zssq, Zavg, rho, phi, dplus are
+        removed (recompute them).
+
+    Raises
+    ------
+    ValueError
+        Neither or both of *freqs* and *step* given; no frequency kept.
+
+    Notes
+    -----
+    Decimating noisy data keeps the noise of the points that are kept;
+    smooth first (:func:`smooth_data`), or the points between are lost without
+    having been averaged.
+    """
+    if (freqs is None) == (step is None):
+        raise ValueError("decimate_data: give freqs or step (one of them).")
+    edi_new = dict(edi_dict)
+    freq = np.asarray(edi_new["freq"], dtype=float).ravel()
+    n = freq.size
+    if freqs is not None:
+        tgt = np.log10(np.asarray(freqs, dtype=float).ravel())
+        if tgt.size == 0:
+            raise ValueError("decimate_data: freqs is empty.")
+        dl = np.log10(1.0 + float(rtol))
+        keep = np.min(np.abs(np.log10(freq)[:, None] - tgt[None, :]), axis=1) <= dl
+    else:
+        st = int(step)
+        if st < 1:
+            raise ValueError("decimate_data: step must be >= 1.")
+        keep = np.zeros(n, dtype=bool)
+        keep[::st] = True
+    if not keep.any():
+        raise ValueError(
+            f"decimate_data: station {edi_new.get('station')!r}: no frequency kept.")
+
+    for key in ("freq", "Z", "T", "P", "rot", "Z_err", "T_err", "P_err", "extrapolated"):
+        a = edi_new.get(key)
+        if a is not None:
+            a = np.asarray(a)
+            if a.ndim >= 1 and a.shape[0] == n:
+                edi_new[key] = a[keep]
+    for key in _DERIVED_FREQ_KEYS:
+        if key != "extrapolated":
+            edi_new.pop(key, None)
     return edi_new
 
 

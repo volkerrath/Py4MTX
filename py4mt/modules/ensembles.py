@@ -397,6 +397,23 @@ Provenance
             run on a real FEMTIC mesh.
 
 AI-generated; please review before production use.
+
+2026-12-13  Claude Sonnet 5.5 (Anthropic)
+            Bug fix, generate_data_ensemble: a member observe.dat that is a
+            symlink (GST: observe.dat in LINK_LIST) was perturbed THROUGH the
+            link, i.e. TEMPLATES/observe.dat was overwritten and the noise
+            accumulated from member to member.  The link is now replaced by a
+            real copy first (_materialize_link).  AI-generated; review before
+            production use.
+
+2026-12-15  Claude Sonnet 5.5 (Anthropic)
+            generate_data_ensemble: new keywords err_floor, err_ceil and
+            err_limit_ref, forwarded to femtic.modify_data (lower / upper
+            limit of the errors written to the members' observe.dat; MT
+            limits as fractions of sqrt(|Zxy|*|Zyx|) or in ohm, VTF and PT
+            absolute). Defaults: no limits, results unchanged. Needs the
+            femtic.py of the same date. Tested on synthetic observe.dat
+            files only. AI-generated; review before production use.
 """
 
 from __future__ import annotations
@@ -3743,6 +3760,9 @@ def generate_data_ensemble(alg: str = 'rto',
     rng: Optional[Generator] = None,
     out: bool = True,
     derive_pt_from_z: bool = False,
+    err_floor: Sequence[Sequence[float | None]] | Sequence[list] = (),
+    err_ceil: Sequence[Sequence[float | None]] | Sequence[list] = (),
+    err_limit_ref: str = "offdiag",
 ) -> list[str]:
     """
     Generate an ensemble of perturbed observation files in ensemble directories.
@@ -3787,6 +3807,13 @@ def generate_data_ensemble(alg: str = 'rto',
         instead of being perturbed independently of Z. PT sites/frequencies
         with no MT match keep their independently-perturbed value. Defaults
         to False (previous behaviour: PT perturbed independently).
+    err_floor, err_ceil : sequence, optional
+        Lower / upper limit of the errors, ``[MT, VTF, PT]`` like ``errors``;
+        forwarded to :func:`femtic.modify_data`, which describes them (the
+        limits act on the errors after the reset from ``errors`` and before
+        the perturbation). Default: no limits.
+    err_limit_ref : {"offdiag", "abs"}
+        Unit of the MT limits: fraction of sqrt(|Zxy|*|Zyx|) (default) or ohm.
 
     Returns
     -------
@@ -3798,12 +3825,16 @@ def generate_data_ensemble(alg: str = 'rto',
     obs_list: list[str] = []
     for iens in fromto_arr:
         file = f"{dir_base}{iens}/{file_in}"
+        _materialize_link(file)      # never write through to the template
         shutil.copy(file, file.replace(".dat", "_orig.dat"))
         fem.modify_data(
             template_file=file,
             draw_from=draw_from,
             method=method,
             errors=errors,
+            err_floor=err_floor,
+            err_ceil=err_ceil,
+            err_limit_ref=err_limit_ref,
             rng=rng,
             out=out,
             derive_pt_from_z=derive_pt_from_z,

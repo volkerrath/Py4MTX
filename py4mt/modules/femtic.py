@@ -491,6 +491,16 @@ Modified: 2026-12-12 by Claude Sonnet 5.5 (Anthropic) -- radius average /
     disc is taken member by member first. Without a radius the results are
     unchanged. Needs femtic_viz.py of the same date. Tested on synthetic data
     only. AI-generated; review before production use.
+Modified: 2026-12-15 by Claude Sonnet 5.5 (Anthropic) -- modify_data(): new
+    keywords err_floor, err_ceil and err_limit_ref: lower and upper limit of
+    the errors written to observe.dat (after the reset from `errors`, before
+    the perturbation; same [MT, VTF, PT] layout as `errors`). MT limits are
+    fractions of sqrt(|Zxy|*|Zyx|) of the same site and frequency
+    (err_limit_ref="offdiag", default) or ohm ("abs"); VTF and PT limits are
+    absolute. Errors <= 0 or not finite (data FEMTIC does not use) are never
+    changed. New helpers _spec_slot, _err_limit_array, _pair_limits. Without
+    the keywords the results are unchanged. Tested on synthetic observe.dat
+    files only. AI-generated; review before production use.
 """
 from __future__ import annotations
 
@@ -5757,6 +5767,78 @@ def _rel_err_array(
     return a
 
 
+def _spec_slot(spec: Any, idx: int) -> Any:
+    """Element ``idx`` of a ``[MT, VTF, PT]`` specification.
+
+    ``[]`` if *spec* is None or shorter than ``idx + 1`` (an empty ``errors``,
+    ``err_floor`` or ``err_ceil`` means "nothing for any block type").
+    """
+    if spec is None:
+        return []
+    try:
+        return spec[idx]
+    except IndexError:
+        return []
+
+
+def _err_limit_array(
+    spec: Sequence[float | None] | np.ndarray | None,
+    dat_length: int,
+    what: str,
+) -> np.ndarray | None:
+    """Normalise an error floor / ceiling specification to ``(dat_length,)``.
+
+    *spec* is empty (-> None: no limit), one value (all components) or one
+    value per column.  ``None`` / NaN entries mean "no limit for this column".
+    Negative or infinite values raise ``ValueError``.  Returns None when no
+    column has a limit.
+    """
+    if spec is None:
+        return None
+    a = np.asarray(spec, dtype=float).ravel()      # None -> nan
+    if a.size == 0:
+        return None
+    if a.size == 1:
+        a = np.repeat(float(a.item()), dat_length)
+    elif a.size != dat_length:
+        raise ValueError(
+            f"{what}: length must be 0, 1 or {dat_length}, got {a.size}")
+    if np.any(np.isinf(a)) or np.any(a[np.isfinite(a)] < 0.0):
+        raise ValueError(
+            f"{what}: limits must be >= 0 and finite (use None for 'no limit'); "
+            f"got {a.tolist()}")
+    return None if np.all(np.isnan(a)) else a
+
+
+def _pair_limits(arr: np.ndarray | None, what: str) -> np.ndarray | None:
+    """Give Re and Im column of each complex pair the same limit.
+
+    ``arr`` has the interleaved (Re, Im) layout of MT / VTF.  Like the shared
+    sigma of the reset, a pair with different entries gets their mean (with a
+    warning); a pair with a single NaN gets the other value.
+    """
+    import warnings
+
+    if arr is None:
+        return None
+    out = arr.copy()
+    for j in range(arr.size // 2):
+        a, b = float(arr[2 * j]), float(arr[2 * j + 1])
+        if np.isnan(a) and np.isnan(b):
+            continue
+        if np.isnan(a) or np.isnan(b) or not np.isclose(a, b):
+            v = float(np.nanmean([a, b]))
+            warnings.warn(
+                f"{what}: Re ({a}) and Im ({b}) of component {j} differ; "
+                f"the limit is shared by the pair, using {v!r}.",
+                stacklevel=3,
+            )
+        else:
+            v = a
+        out[2 * j] = out[2 * j + 1] = v
+    return out
+
+
 def _find_end_index(lines: list[str]) -> int:
     """Return the index of the first line containing token ``END`` (exclusive boundary).
 
@@ -7515,6 +7597,9 @@ def modify_data(
     template_file: str | Path = "observe.dat",
     *,
     errors: Sequence[Sequence[float] | np.ndarray] = ([], [], []),
+    err_floor: Sequence[Sequence[float | None] | np.ndarray] = ([], [], []),
+    err_ceil: Sequence[Sequence[float | None] | np.ndarray] = ([], [], []),
+    err_limit_ref: str = "offdiag",
     draw_from: Sequence[float | str] = ("normal", 0.0, 1.0),
     scalfac: float = 1.0,
     method: str | None = None,
@@ -7580,6 +7665,40 @@ def modify_data(
         the other. PT has no Re/Im split (``PTxx, PTxy, PTyx, PTyy`` are
         each independent real numbers), so its four columns keep the
         original per-column treatment: ``sigma_k = rel_k * abs(val_k)``.
+    err_floor, err_ceil : sequence of length 3
+        Lower and upper limit of the errors, ``[MT, VTF, PT]`` like ``errors``
+        (each element: ``[]`` = no limit, ``[x]`` = all components, or one
+        value per column; ``None`` for a column = no limit there; for MT and
+        VTF the Re and Im column of a pair share one limit, like the reset).
+        They act on the errors as they are after the reset from ``errors``
+        (or on the errors read from the file where ``errors`` is empty), and
+        before the perturbation, so the drawn noise and the written error
+        column both follow the limits:
+
+            ``sigma := min(max(sigma, floor), ceil)``
+
+        - **MT**: with ``err_limit_ref="offdiag"`` (default) the limits are
+          *fractions of* ``sqrt(|Zxy| * |Zyx|)`` of the same site and
+          frequency (the amplitude of the as-read off-diagonal elements), so
+          a floor of 0.03 is 3 % of that amplitude for every component; this
+          is the usual floor of MT inversion and it follows the frequency
+          dependence of Z.  Frequencies for which that amplitude is zero or
+          not finite are left as they are.  With ``err_limit_ref="abs"`` they
+          are absolute, in ohm (observe.dat holds SI impedance; 1 mV/km/nT =
+          4*pi*1e-4 ohm).
+        - **VTF** and **PT**: always absolute (dimensionless), whatever
+          ``err_limit_ref`` says.
+        - Errors that are not finite or <= 0 (components FEMTIC does not use;
+          also those of data that are exactly zero after the reset) are never
+          changed, so a limit cannot bring unused data back.
+        - ``scalfac`` is applied after the limits and scales only the
+          perturbation, not the written errors.
+        - A floor above the ceiling of the same column raises ``ValueError``.
+
+        With ``out=True`` the number of errors raised / lowered is printed per
+        block.  Defaults: no limits (results as before).
+    err_limit_ref : {"offdiag", "abs"}
+        Unit of the MT limits, see above.
     draw_from : sequence
         Noise distribution spec.  The first element names the distribution;
         subsequent elements are parameters.  Supported distributions:
@@ -7693,6 +7812,11 @@ def modify_data(
     _unif_a = float(draw_seq[1]) if len(draw_seq) > 1 else -1.0
     _unif_b = float(draw_seq[2]) if len(draw_seq) > 2 else 1.0
 
+    _ref_mode = str(err_limit_ref).strip().lower()
+    if _ref_mode not in ("offdiag", "abs"):
+        raise ValueError(
+            f"modify_data: err_limit_ref must be 'offdiag' or 'abs', got {err_limit_ref!r}")
+
     parsed = read_observe_dat(
         template_file,
         compute_mt_derived=False,  # recompute after perturbation
@@ -7737,6 +7861,26 @@ def modify_data(
         # MT and VTF store interleaved (Re, Im) pairs per complex component;
         # PT columns are independent real numbers (no Re/Im split).
         is_complex_pairs = obs_type in ("MT", "VTF")
+
+        # Error floor / ceiling of this block type (None = no limit).
+        lim_lo: np.ndarray | None = None
+        lim_hi: np.ndarray | None = None
+        _slot = {"MT": 0, "VTF": 1, "PT": 2}.get(obs_type)
+        if _slot is not None:
+            lim_lo = _err_limit_array(
+                _spec_slot(err_floor, _slot), dat_length, f"modify_data: err_floor[{_slot}] ({obs_type})")
+            lim_hi = _err_limit_array(
+                _spec_slot(err_ceil, _slot), dat_length, f"modify_data: err_ceil[{_slot}] ({obs_type})")
+            if is_complex_pairs:
+                lim_lo = _pair_limits(lim_lo, f"modify_data: err_floor ({obs_type})")
+                lim_hi = _pair_limits(lim_hi, f"modify_data: err_ceil ({obs_type})")
+            if lim_lo is not None and lim_hi is not None:
+                _both = np.isfinite(lim_lo) & np.isfinite(lim_hi)
+                if np.any(lim_lo[_both] > lim_hi[_both]):
+                    raise ValueError(
+                        f"modify_data: err_floor above err_ceil for {obs_type} "
+                        f"(floor {lim_lo.tolist()}, ceil {lim_hi.tolist()})")
+        n_floor = n_ceil = n_noref = 0
 
         if out:
             print(f"Block {bi}: {obs_type} (sites: {len(block.get('sites', []))})")
@@ -7789,6 +7933,30 @@ def modify_data(
                         for k in range(dat_length):
                             err[i, k] = abs(float(data[i, k])) * float(rel[k])
 
+            # ---- Pass 1b: error floor / ceiling, on the errors of Pass 1. -
+            # Errors that are not finite or <= 0 mean "datum not used" and are
+            # skipped. MT limits are fractions of sqrt(|Zxy|*|Zyx|) of the as-read
+            # data (columns 2,3 = Zxy Re/Im, 4,5 = Zyx Re/Im) unless "abs".
+            if lim_lo is not None or lim_hi is not None:
+                for i in range(nfreq):
+                    ref = 1.0
+                    if obs_type == "MT" and _ref_mode == "offdiag":
+                        ref = float(np.sqrt(np.hypot(data[i, 2], data[i, 3])
+                                            * np.hypot(data[i, 4], data[i, 5])))
+                        if not (np.isfinite(ref) and ref > 0.0):
+                            n_noref += 1
+                            continue
+                    for k in range(dat_length):
+                        sk = float(err[i, k])
+                        if not (np.isfinite(sk) and sk > 0.0):
+                            continue
+                        if lim_lo is not None and np.isfinite(lim_lo[k]) and sk < lim_lo[k] * ref:
+                            err[i, k] = lim_lo[k] * ref
+                            n_floor += 1
+                        elif lim_hi is not None and np.isfinite(lim_hi[k]) and sk > lim_hi[k] * ref:
+                            err[i, k] = lim_hi[k] * ref
+                            n_ceil += 1
+
             # ---- Pass 2: draw perturbations from the now-finalized sigma. -
             for i in range(nfreq):
                 for k in range(dat_length):
@@ -7810,6 +7978,14 @@ def modify_data(
 
             if compute_mt_derived and obs_type == "MT" and nfreq > 0:
                 _augment_mt_site(site, n_boot=int(bootstrap_n), rng=boot_rng)
+
+        if out and (lim_lo is not None or lim_hi is not None):
+            msg = (f"  {obs_type}: error limits: {n_floor} value(s) raised to the "
+                   f"floor, {n_ceil} lowered to the ceiling")
+            if n_noref:
+                msg += (f"; {n_noref} frequency(ies) without off-diagonal "
+                        f"amplitude left as they are")
+            print(msg)
 
     # ---- Optional: override PT data with phase tensor of the already- ----
     # ---- perturbed Z, matched by site name and frequency. -----------------

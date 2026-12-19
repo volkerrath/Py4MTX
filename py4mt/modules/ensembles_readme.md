@@ -74,7 +74,7 @@ Convenience helper: `pick_lam_from_rtr_diag(R, alpha=..., statistic="median", mi
 | Function                         | Purpose                                               |
 |----------------------------------|-------------------------------------------------------|
 | `generate_directories()`         | Create numbered member directories, copy templates.   |
-| `generate_data_ensemble()`       | Perturb `observe.dat` in each member directory. Accepts `rng` (forwarded to `femtic.modify_data`) for reproducible data perturbations. |
+| `generate_data_ensemble()`       | Perturb `observe.dat` in each member directory. Accepts `rng` (forwarded to `femtic.modify_data`) for reproducible data perturbations, and `err_floor`, `err_ceil`, `err_limit_ref` (lower / upper limit of the errors). |
 | `generate_rto_model_ensemble()`  | RTO: perturb the reference model with exact draws from `N(0, (alpha R^T R)^-1)`; **`alpha` is required**. |
 | `generate_gst_model_ensemble()`  | Pilot-point Ordinary Kriging → geostatistical initial models (GST). |
 
@@ -1146,3 +1146,18 @@ before production use.
   (2008), Sandia report SAND2008-6212, doi:10.2172/1028931; Pebay, P.,
   Terriberry, T. B., Kolla, H., Bennett, J. (2016), Computational Statistics
   31(4), 1305-1325, doi:10.1007/s00180-015-0637-z.
+
+
+### Changelog (2026-12-13) -- data perturbation through symlinks
+
+(Claude Sonnet 5.5, Anthropic; AI-generated, review before production use.)
+`generate_data_ensemble`: a linked member `observe.dat` (GST `LINK_LIST`) is
+replaced by a real copy before it is perturbed. Before, the perturbation was
+written into `templates/observe.dat` and accumulated from member to member.
+
+
+### Changelog (2026-12-15) -- error floor and ceiling
+
+(Claude Sonnet 5.5, Anthropic; AI-generated, review before production use.)
+`generate_data_ensemble(..., err_floor=(), err_ceil=(), err_limit_ref="offdiag")`: forwarded to `femtic.modify_data`, which
+describes them (`femtic_readme.md`, 2026-12-15). Defaults: no limits, results unchanged. Needs `femtic.py` of the same date.

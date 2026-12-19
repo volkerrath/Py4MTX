@@ -226,3 +226,9 @@ EarthRef lists the same paper under `10.1029/88JB03636`, which was not checked.)
 | 2026-11-27 | Claude Sonnet 5.5 (Anthropic) | New setting `PLOT_PANEL_SIZE` [cm] for the data figures (before: 5.0 x 3.8 inch per column, fixed in the code; the default is the same size), keyword `panel_size` of `plot_orig_vs_corrected`. AI-generated; review before use. |
 
 Author: Volker Rath (DIAS)
+
+## 2026-12-13 -- legend word of the second data set
+
+(Claude Sonnet 5.5, Anthropic; AI-generated, review before production use.)
+The data plots pass `pert_label` = "corrected" / "distorted" to
+`plot_data_ensemble`, so no legend calls these data "perturbed".

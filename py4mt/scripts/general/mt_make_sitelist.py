@@ -124,6 +124,7 @@ WRITE_ZONE_HEADER = True
 WORK_DIR = "/media/vrath/LargeBack/Ensembles/sabancaya2026/l-curve/"
 # WORK_DIR = "/home/vrath/ACTIVE/mt_processor/2022_25/"
 #WORK_DIR = "/home/vrath/ACTIVE/mt_processor/edi_files/"
+WORK_DIR = "/media/vrath/LargeBack/Ensembles/krafla2026/"
 EDI_DIR = WORK_DIR + "/edi_files/"
 
 print(" Edifiles read from: %s" % EDI_DIR)

@@ -4,7 +4,8 @@
 Batch-process MT station EDI files.
 
 Reads EDI files, computes derived quantities, optionally interpolates /
-sets errors / rotates, then exports in multiple formats (EDI, NPZ, HDF, MAT,
+smooths / decimates / sets errors / rotates (in the order of WORKFLOW, or in
+the fixed order of the switches), then exports in multiple formats (EDI, NPZ, HDF, MAT,
 and, optionally, one FEMTIC observe.dat for all stations).
 A collection NPZ file with all stations is saved at the end.
 
@@ -39,6 +40,22 @@ A collection NPZ file with all stations is saved at the end.
             settings EDIT_SITE_TYPE, EDIT_DUMMY_ID_OFFSET, EDIT_DUMMY_REUSE, EDIT_DUMMY_RENUMBER,
             EDIT_DUMMY_IMPROVE_ALL, EDIT_DUMMY_MATCH_TOL_KM, EDIT_OWNER_COLUMN, EDIT_HAS_OWNER,
             EDIT_HAS_ELEC; Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
+@modified:  2026-12-13 -- plots: PLTARGS["xlim"] / ["ylim"] are used (the plot calls overwrote
+            them with fixed values); xlim None = decades of the station; per-panel y limits in
+            PLOT_YLIM; D+ gets standard deviations instead of variances;
+            Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
+@modified:  2026-12-13 (b) -- INTERPOLATE: interp_pars["interp_method"] = "gcvspline" (as before),
+            "pchip" or "gcv_full" (see data_proc.interpolate_data);
+            Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
+@modified:  2026-12-15 -- WORKFLOW: the stages (interpolate, smooth, decimate, rotate, derived,
+            set_errors) run in the order of a list, each with its own parameters, and a stage can
+            be repeated; None = the fixed order of the switches as before (same results).  New
+            stages "smooth" (data_proc.smooth_data: GCV spline of Z normalised by its envelope, or
+            Savitzky-Golay) and "decimate" (data_proc.decimate_data); smooth_pars, decim_pars.
+            The processing runs stage by stage over all stations instead of station by station;
+            interp_pars, err_pars and ANGLE are always defined; the extrapolation flag survives
+            a second interpolation;
+            Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
 """
 
 import os
@@ -64,7 +81,9 @@ from data_proc import (
     load_edi, save_edi, save_ncd, save_hdf, save_npz, save_mat,
     save_list_of_dicts_npz, dataframe_from_edi,
     interpolate_data, common_freq_grid, set_errors, estimate_errors, rotate_data,
+    smooth_data, decimate_data, check_smooth_method,
     compute_pt, compute_zdet, compute_zssq, compute_zavg, compute_rhophas, compute_rhoplus,
+    check_interp_method,
     correct_ft_convention,
 )
 
@@ -82,6 +101,23 @@ def _figsize(size_cm) -> tuple:
     return tuple(round(float(v) / 2.54, 6) for v in size_cm)
 
 
+def _panel_kwargs(pltargs: dict, ylims: dict, period, panel: str) -> dict:
+    """Keywords for one station panel: *pltargs* with its limits filled in.
+
+    xlim: ``pltargs["xlim"]``; None (or a None end) = full decades around the
+    periods of the station.  ylim: ``pltargs["ylim"]`` if set (all panels),
+    else ``ylims[panel]``.
+    """
+    per = np.asarray(period, dtype=float)
+    auto = (10.0 ** np.floor(np.log10(per.min())),
+            10.0 ** np.ceil(np.log10(per.max())))
+    xlim = pltargs.get("xlim") or (None, None)
+    xlim = tuple(a if v is None else v for v, a in zip(xlim, auto))
+    ylim = pltargs.get("ylim")
+    return {**pltargs, "xlim": xlim,
+            "ylim": ylims.get(panel) if ylim is None else ylim}
+
+
 # =============================================================================
 #  Configuration
 # WORK_DIR = PY4MTX_ROOT + "py4mt/data/edi/"
@@ -90,7 +126,8 @@ def _figsize(size_cm) -> tuple:
 ###WORK_DIR = "/home/vrath/MT_Data/Peru/Tacna/NEW/edis_26b/"
 # WORK_DIR = "/home/vrath/MT_Data/TEST/edis_exp_interp/"
 # WORK_DIR = "/home/vrath/ACTIVE/mt_processor/2022_25/"
-WORK_DIR = "/home/vrath/ACTIVE/mt_processor/edi_files/"
+# WORK_DIR = "/home/vrath/ACTIVE/mt_processor/edi_files/"
+WORK_DIR = "/media/vrath/LargeBack/Ensembles/krafla2026/edi_files_test/"
 if not os.path.isdir(WORK_DIR):
    sys.exit(" File: %s does not exist! EXit." % WORK_DIR)
 
@@ -154,70 +191,136 @@ INVARS = True
 DPLUS = False   # D+/rho+ test (Parker 1980; also known as dplus in Cordell mtcode)
 
 ROTATE = False
-if ROTATE:
-    ANGLE = 0.0
+ANGLE = 0.0      # degrees; used by ROTATE and by the stage "rotate"
 
 DEC_DEG = True
 
 SET_ERRORS = True
-if SET_ERRORS:
-    # Passed as **err_pars to set_errors(data_dict, mode=..., **err_pars)
-    # Z_rel    : [xx, xy, yx, yy] relative levels
-    # Z_rel_mode: "ij"  → σ_ij = Z_rel_ij * |Z_ij(ω)|
-    #             "ij*ii" → σ_ij = Z_rel_ij * sqrt(|Z_ii|*|Z_ij|) off-diag
-    # T_abs    : [Tx, Ty] absolute (constant) tipper error
-    # PT_abs   : [xx, xy, yx, yy] absolute (constant) phase-tensor error
-    # add_noise: if True, perturb data by N(0, σ) — only valid with mode='fix'
-    ADD_NOISE = False
-    err_pars = {
-        "Z_rel":      [0.1, 0.1, 0.1, 0.1],
-        "Z_rel_mode": "ij",          # "ij" or "ij*ii"
-        "T_abs":      [0.03, 0.03],
-        "PT_abs":     [0.1, 0.1, 0.1, 0.1],
-        "mode":       "fix",         # "floor"
-        "add_noise":  ADD_NOISE,
-        "random_state": rng,         # module-level Generator; set seed for reproducibility
-    }
+# Passed as **err_pars to set_errors(data_dict, mode=..., **err_pars)
+# Z_rel    : [xx, xy, yx, yy] relative levels
+# Z_rel_mode: "ij"  → σ_ij = Z_rel_ij * |Z_ij(ω)|
+#             "ij*ii" → σ_ij = Z_rel_ij * sqrt(|Z_ii|*|Z_ij|) off-diag
+# T_abs    : [Tx, Ty] absolute (constant) tipper error
+# PT_abs   : [xx, xy, yx, yy] absolute (constant) phase-tensor error
+# add_noise: if True, perturb data by N(0, σ) — only valid with mode='fix'
+ADD_NOISE = False
+err_pars = {
+    "Z_rel":      [0.1, 0.1, 0.1, 0.1],
+    "Z_rel_mode": "ij",          # "ij" or "ij*ii"
+    "T_abs":      [0.03, 0.03],
+    "PT_abs":     [0.1, 0.1, 0.1, 0.1],
+    "mode":       "fix",         # "floor"
+    "add_noise":  ADD_NOISE,
+    "random_state": rng,         # module-level Generator; set seed for reproducibility
+}
 
 
 INTERPOLATE = True
-if INTERPOLATE:
-    # ONE preset frequency grid for the whole survey (inversions are parallelised
-    # per frequency).  Two ways to define it - set ONE of them, the other None:
-    #   freq_per_dec = x   x points per decade on absolute decades,
-    #                      f = anchor * 10**(k / x), k integer; the number of
-    #                      frequencies depends on the band (data_proc.make_freq_grid)
-    #   n_freq = N         exactly N frequencies, equally spaced in log f, with
-    #                      BOTH limits of the band as grid points (anchor is not
-    #                      used; data_proc.make_freq_grid_n).  The band is the one
-    #                      given by freq_range below, e.g. (0.01, 100.) with
-    #                      n_freq = 25 gives 25 frequencies from 0.01 to 100 Hz.
-    # EVERY station is written on the part of this grid that its own band covers
-    # (no frequency is made up outside the band, except within extrap_decades);
-    # stations with the same band get the same frequencies, and every frequency
-    # of every station is a member of the grid.
-    #   freq_range = "survey"        band of the whole survey (lowest minimum to
-    #                                highest maximum): no station limits the grid
-    #              = "common"        only the band that ALL stations cover
-    #              = (fmin, fmax)    explicit band [Hz]
-    # With n_freq the limits are the first and last frequency, so with "survey"
-    # the grid starts at the lowest and ends at the highest frequency of any
-    # station (not rounded to nice values); give (fmin, fmax) for round limits.
-    # Alternatively give "newfreqs" (explicit array [Hz]); it is used as it is.
-    # The order of the grid follows FREQ_ORDER ("dec" -> descending).
-    #   extrap_decades: grid frequencies at most this far OUTSIDE a station's band
-    #       are extrapolated (straight line in log f from the value and slope at
-    #       the band edge; errors keep their edge value; flagged in
-    #       data_dict["extrapolated"]).  Give 1/x for "less than 1/x of a decade",
-    #       e.g. 1.0/6.0 = one grid step at 6 per decade; 0.0 = no extrapolation.
-    interp_pars = {
-        "freq_per_dec":   4,           # points per decade (None if n_freq is used)
-        "n_freq":         None,   #20,        # exactly this many frequencies (None if freq_per_dec is used)
-        "freq_range":     "survey",
-        "anchor":         1.0,         # Hz; a grid point (..., 0.1, 1, 10, ...); not used with n_freq
-        "interp_method":  "gcvspline",
-        "extrap_decades": 0.1,
-    }
+# ONE preset frequency grid for the whole survey (inversions are parallelised
+# per frequency).  Two ways to define it - set ONE of them, the other None:
+#   freq_per_dec = x   x points per decade on absolute decades,
+#                      f = anchor * 10**(k / x), k integer; the number of
+#                      frequencies depends on the band (data_proc.make_freq_grid)
+#   n_freq = N         exactly N frequencies, equally spaced in log f, with
+#                      BOTH limits of the band as grid points (anchor is not
+#                      used; data_proc.make_freq_grid_n).  The band is the one
+#                      given by freq_range below, e.g. (0.01, 100.) with
+#                      n_freq = 25 gives 25 frequencies from 0.01 to 100 Hz.
+# EVERY station is written on the part of this grid that its own band covers
+# (no frequency is made up outside the band, except within extrap_decades);
+# stations with the same band get the same frequencies, and every frequency
+# of every station is a member of the grid.
+#   freq_range = "survey"        band of the whole survey (lowest minimum to
+#                                highest maximum): no station limits the grid
+#              = "common"        only the band that ALL stations cover
+#              = (fmin, fmax)    explicit band [Hz]
+# With n_freq the limits are the first and last frequency, so with "survey"
+# the grid starts at the lowest and ends at the highest frequency of any
+# station (not rounded to nice values); give (fmin, fmax) for round limits.
+# Alternatively give "newfreqs" (explicit array [Hz]); it is used as it is.
+# The order of the grid follows FREQ_ORDER ("dec" -> descending).
+#   extrap_decades: grid frequencies at most this far OUTSIDE a station's band
+#       are extrapolated (straight line in log f from the value and slope at
+#       the band edge; errors keep their edge value; flagged in
+#       data_dict["extrapolated"]).  Give 1/x for "less than 1/x of a decade",
+#       e.g. 1.0/6.0 = one grid step at 6 per decade; 0.0 = no extrapolation.
+interp_pars = {
+    "freq_per_dec":   None,           # points per decade (None if n_freq is used)
+    "n_freq":         24,   #20,        # exactly this many frequencies (None if freq_per_dec is used)
+    "freq_range":     "survey",
+    "anchor":         1.0,         # Hz; a grid point (..., 0.1, 1, 10, ...); not used with n_freq
+    # "gcvspline" smoothing spline, lambda by SciPy's GCV search (can flatten
+    #             noisy components to a straight line)
+    # "pchip"     interpolation through the data, no smoothing
+    # "gcv_full"  smoothing spline, GCV minimum searched over 1e-7 ... 1e6
+    "interp_method":  "pchip",
+    "extrap_decades": 0.1,
+}
+
+# --- Smoothing and decimation (stages "smooth" and "decimate", see WORKFLOW) --
+# Z, T (and P) are smoothed along frequency; the frequencies and the errors stay.
+#   method "gcv"     cubic smoothing spline in log f, lambda from the GCV minimum
+#                    (searched over 1e-7 ... 1e6) separately for every real part;
+#                    works on any spacing.  Z is divided by a smooth envelope
+#                    sqrt(|Zxy*Zyx|) first (z_normalise), because Z spans orders of
+#                    magnitude and one lambda cannot suit both ends.
+#          "savgol"  Savitzky-Golay filter with a fixed window; needs frequencies
+#                    equally spaced in log f (stage "interpolate" before it).
+#   gcv_alpha        "gcv": 1.0 = plain GCV; ~1.4 (modified GCV) smooths more and
+#                    removes narrow real features of a sparse sounding
+#   window_decades   "savgol": full window [decades of frequency]
+#   polyorder        "savgol": order of the local polynomial
+smooth_pars = {
+    "method":         "gcv",
+    "gcv_alpha":      1.0,
+    "z_normalise":    True,
+    "window_decades": 0.7,
+    "polyorder":      2,
+}
+# Decimation: keep every step-th frequency of the survey grid (the grid of the
+# last "interpolate" stage; all stations keep the same frequencies), or "freqs"
+# (array [Hz], used instead of step).  No interpolation: the values are those of
+# the stage before.  Smooth first, or the points in between are simply lost.
+decim_pars = {
+    "step":  2,
+    "freqs": None,
+    "rtol":  1.0e-3,
+}
+
+# --- Sequence of the processing stages -----------------------------------------
+# None : the fixed order of the switches above, as before:
+#        INTERPOLATE, derived quantities (PHAS_TENS, INVARS), ESTIMATE_ERRORS,
+#        SET_ERRORS, ROTATE.
+# list : the stages run in this order, and INTERPOLATE / SET_ERRORS / ROTATE are
+#        not used (a stage is run if it is in the list).  An entry is "name" or
+#        ("name", {parameters}); the parameters replace the defaults of the stage
+#        (interp_pars, smooth_pars, decim_pars, err_pars, ANGLE), and a stage may
+#        appear more than once, each time with its own parameters.
+#   "interpolate"  survey-wide grid, as INTERPOLATE (interp_pars); giving freq_per_dec,
+#                  n_freq or newfreqs in the parameters replaces ALL grid keys of the
+#                  defaults
+#   "smooth"       smooth_pars
+#   "decimate"     decim_pars
+#   "rotate"       ANGLE
+#   "derived"      PT and invariants (PHAS_TENS, INVARS); put it after interpolate,
+#                  smooth and decimate (the quantities belong to the data it sees).  If it
+#                  is not in the list it is run at the end.  Put it before "set_errors"
+#                  if PT_abs is to be applied (it needs the phase tensor).
+#   "set_errors"   err_pars
+# Always at the end: apparent resistivity / phase (RHOPHAS) and the D+ test (DPLUS).
+# Examples:
+#   smooth on the measured frequencies, then resample to the grid of interp_pars:
+#       WORKFLOW = [("smooth", {"method": "gcv"}), "interpolate", "derived", "set_errors"]
+#   filter on a dense equally spaced grid, then decimate to 4 per decade:
+#       WORKFLOW = [("interpolate", {"freq_per_dec": 20, "n_freq": None, "extrap_decades": 0.0}),
+#                   ("smooth", {"method": "savgol", "window_decades": 0.7}),
+#                   ("decimate", {"step": 5}),
+#                   "derived", "set_errors"]
+# WORKFLOW = None
+WORKFLOW = [("smooth", {"method": "gcv",}), 
+            "interpolate", 
+            "derived"]
+
 
 ESTIMATE_ERRORS = False
 if ESTIMATE_ERRORS:
@@ -387,8 +490,16 @@ if PLOT:
     FIG_ROW_HEIGHT = 10.16
     PLTARGS = {
         "show_errors": True,
-        "xlim": None,       # period limits (s), e.g. (1e-3, 1e3); None = auto
-        "ylim": None,       # y-axis limits; None = auto
+        "xlim": (1.e-3, 1.e4),  # period limits (s), all panels; None = auto
+                                # (full decades around the station's periods)
+        "ylim": None,       # y limits for ALL panels; None = PLOT_YLIM
+    }
+    # y limits per panel type, used while PLTARGS["ylim"] is None; None = auto
+    PLOT_YLIM = {
+        "rho":    (1.e-4, 1.e+4),   # apparent resistivity (Ohm m)
+        "phase":  (-180., 180.),    # phase (deg)
+        "tipper": (-1., 1.),
+        "pt":     (-1., 1.),        # phase tensor
     }
     # Phase panels: where a phase curve leaves the +-180 deg window and
     # re-enters on the other side, the solid line is interrupted and the jump
@@ -460,66 +571,107 @@ if MANUFACTURER.lower() == "auto":
     print("=" * 78 + "\n")
 
 # =============================================================================
-#  Stage 2: one frequency grid for all stations
+#  Stage 2: processing sequence
 # =============================================================================
-interp_site = None
-grid = None
-if INTERPOLATE and not DROP_INVALID:
-    print("\n WARNING: INTERPOLATE with DROP_INVALID = False: invalid values (1e32 markers) "
-          "would go into the spline and spread to their neighbours. Use DROP_INVALID = True.")
-if INTERPOLATE:
-    interp_site = dict(interp_pars)
-    _fpd = interp_site.pop("freq_per_dec", None)
-    _nfreq = interp_site.pop("n_freq", None)
-    _range = interp_site.pop("freq_range", "survey")
-    _anchor = interp_site.pop("anchor", 1.0)
-    _extrap = float(interp_site.get("extrap_decades", 0.0) or 0.0)
-    if interp_site.get("newfreqs") is None:
-        interp_site.pop("newfreqs", None)
-        if _fpd is None and _nfreq is None:
-            sys.exit(" INTERPOLATE needs freq_per_dec, n_freq or newfreqs in interp_pars! Exit.")
-        if _fpd is not None and _nfreq is not None:
-            sys.exit(" INTERPOLATE: give freq_per_dec OR n_freq in interp_pars, not both "
-                     "(set the other to None)! Exit.")
-        print("\n One preset frequency grid for all %d stations:" % len(loaded))
-        interp_site["newfreqs"] = common_freq_grid(
-            [d for _, d in loaded], _fpd, n_freq=_nfreq, freq_range=_range, anchor=_anchor,
-            order=FREQ_ORDER if FREQ_ORDER in ("inc", "dec") else "inc",
-            extrap_decades=_extrap,
-            names=[Path(e).stem for e, _ in loaded], verbose=True)
-    grid = np.asarray(interp_site["newfreqs"], dtype=float)
+_STAGES = ("interpolate", "smooth", "decimate", "rotate", "derived", "set_errors")
 
-# =============================================================================
-#  Stage 3: processing loop
-# =============================================================================
-all_data = []
-all_stems = []
-skipped = []
-for edi, data_dict in loaded:
-    print("\n\nProcessing edi file: ", edi)
 
-    # Interpolate first: everything derived below (PT, invariants, errors,
-    # rho/phi) is then computed on the common grid.
-    if INTERPOLATE:
+def _stage_sequence():
+    """[(name, parameters)] in the order the stages run."""
+    if WORKFLOW is None:
+        seq = [("interpolate", {})] if INTERPOLATE else []
+        seq.append(("derived", {}))
+        if ESTIMATE_ERRORS:
+            seq.append(("estimate_errors", {}))
+        if SET_ERRORS:
+            seq.append(("set_errors", {}))
+        if ROTATE:
+            seq.append(("rotate", {}))
+        return seq
+    if not isinstance(WORKFLOW, (list, tuple)):
+        sys.exit(" WORKFLOW must be None or a list of stages! Exit.")
+    seq = []
+    for item in WORKFLOW:
+        if isinstance(item, str):
+            name, par = item, {}
+        elif isinstance(item, (list, tuple)) and len(item) == 2 and isinstance(item[1], dict):
+            name, par = item
+        else:
+            sys.exit(" WORKFLOW: an entry is 'name' or ('name', {parameters}), got %r! Exit." % (item,))
+        name = str(name).strip().lower()
+        if name not in _STAGES:
+            sys.exit(" WORKFLOW: unknown stage %r; use one of: %s! Exit." % (name, ", ".join(_STAGES)))
+        seq.append((name, dict(par)))
+    if not seq:
+        sys.exit(" WORKFLOW is empty! Exit.")
+    return seq
+
+
+def _check_sequence(seq):
+    """Stop on an order that cannot work, warn about one that does something unexpected."""
+    names = [n for n, _ in seq]
+    if WORKFLOW is not None:
+        for _sw, _st in (("INTERPOLATE", "interpolate"), ("SET_ERRORS", "set_errors"),
+                         ("ROTATE", "rotate")):
+            if globals()[_sw] and _st not in names:
+                print(" NOTE: %s = True is not used: WORKFLOW decides, and it has no stage '%s'."
+                      % (_sw, _st))
+    if "derived" in names:
+        _last = max(i for i, n in enumerate(names) if n == "derived")
+        _later = [n for n in names[_last + 1:] if n in ("interpolate", "smooth", "decimate")]
+        if _later:
+            sys.exit(" WORKFLOW: stage 'derived' (PT, invariants) is followed by '%s'; they would "
+                     "no longer match the data. Put 'derived' after interpolate / smooth / "
+                     "decimate! Exit." % _later[0])
+    else:
+        seq.append(("derived", {}))
+        names.append("derived")
+        print(" NOTE: stage 'derived' (PT, invariants) is not in WORKFLOW; it runs at the end.")
+    for i, (n, par) in enumerate(seq):
+        # Wrong method names stop here, not after the first stages have run.
         try:
-            data_dict = interpolate_data(data_dict, **interp_site)
+            if n == "smooth":
+                check_smooth_method({**smooth_pars, **par}.get("method", "gcv"))
+            elif n == "interpolate":
+                check_interp_method({**interp_pars, **par}.get("interp_method", "gcvspline"))
         except ValueError as _err:
-            print(" WARNING: station skipped, no grid frequency in its band: %s" % _err)
-            skipped.append(Path(edi).stem)
-            continue
-        _nx = int(np.sum(data_dict["extrapolated"]))
-        print(" %d of %d grid frequencies in the band of this station%s"
-              % (data_dict["freq"].size, grid.size,
-                 " (%d extrapolated)" % _nx if _nx else ""))
+            sys.exit(" WORKFLOW: stage '%s': %s Exit." % (n, _err))
+        if n == "decimate":
+            _explicit = par.get("freqs") is not None or (
+                "step" not in par and decim_pars.get("freqs") is not None)
+            if not _explicit and "interpolate" not in names[:i]:
+                sys.exit(" WORKFLOW: 'decimate' without freqs needs the grid of an earlier "
+                         "'interpolate' stage! Exit.")
+        if n == "set_errors" and "derived" in names[i:] and PHAS_TENS:
+            if {**err_pars, **par}.get("PT_abs") is not None:
+                print(" WARNING: 'set_errors' comes before 'derived': the phase tensor does not "
+                      "exist yet, so PT_abs is not applied (its errors come from compute_pt). "
+                      "Put 'derived' first to apply PT_abs.")
 
-    station = data_dict["station"]
+
+def _carry_extrapolated(old, new, rtol=1.0e-3):
+    """Keep the flag of frequencies that an EARLIER stage extrapolated.
+
+    interpolate_data flags what lies outside the band of its own input; the
+    extrapolated points of a previous stage are data for it.
+    """
+    ex = old.get("extrapolated")
+    if ex is None:
+        return
+    ex = np.asarray(ex, dtype=bool)
+    if not ex.any() or ex.all():
+        return
+    _f = np.log10(np.asarray(old["freq"], dtype=float)[~ex])
+    _dl = np.log10(1.0 + float(rtol))
+    _n = np.log10(np.asarray(new["freq"], dtype=float))
+    new["extrapolated"] = (np.asarray(new["extrapolated"], dtype=bool)
+                           | (_n < _f.min() - _dl) | (_n > _f.max() + _dl))
+
+
+def _derive(data_dict):
+    """PT and invariants of the current Z (PHAS_TENS, INVARS)."""
     Z = data_dict["Z"]
     Zerr = data_dict["Z_err"]
-    T = data_dict["T"]
-    Terr = data_dict["T_err"]
-
-    # --- Task block ---
-
     if PHAS_TENS:
         P, Perr = compute_pt(Z, Zerr)
         data_dict["P"] = P
@@ -535,16 +687,184 @@ for edi, data_dict in loaded:
         Zavg, Zavgerr = compute_zavg(Z, Zerr)
         data_dict["Zavg"] = Zavg
         data_dict["Zavg_err"] = Zavgerr
+    return data_dict
 
 
-    if ESTIMATE_ERRORS:
-        data_dict = estimate_errors(data_dict=data_dict, method=ERR_METHOD)
+def _smooth_report(old, new):
+    """Largest change of Z (in standard deviations) and of T by the smoothing."""
+    _txt = []
+    _ze = old.get("Z_err")
+    if _ze is not None:
+        _sig = np.asarray(_ze, dtype=float)
+        if str(old.get("err_kind", "var")).strip().lower().startswith("var"):
+            _sig = np.sqrt(np.abs(_sig))
+        _dz = np.abs(np.asarray(new["Z"]) - np.asarray(old["Z"]))
+        _ok = _sig > 0.0
+        if _ok.any():
+            _txt.append("max |dZ| = %.2f sigma" % float(np.max(_dz[_ok] / _sig[_ok])))
+    if old.get("T") is not None:
+        _txt.append("max |dT| = %.3f" % float(np.max(np.abs(np.asarray(new["T"]) - np.asarray(old["T"])))))
+    return ", ".join(_txt)
 
-    if SET_ERRORS:
-        data_dict = set_errors(data_dict, **err_pars)
 
-    if ROTATE:
-        data_dict = rotate_data(data_dict, angle=ANGLE)
+SEQ = _stage_sequence()
+_check_sequence(SEQ)
+print("\n" + "=" * 78)
+print(" Processing sequence (%s):"
+      % ("WORKFLOW" if WORKFLOW is not None else "fixed order of the switches"))
+for _k, (_n, _p) in enumerate(SEQ, 1):
+    print("   %d  %-12s %s" % (_k, _n, ", ".join("%s=%s" % kv for kv in _p.items())))
+print("   then: apparent resistivity / phase%s" % (", D+ test" if DPLUS else ""))
+print("=" * 78)
+
+work = list(loaded)          # [(path, station dict)] after the stages so far
+grid = None                  # survey grid of the last "interpolate" / "decimate" stage
+skipped = []                 # stations without a frequency of the grid
+unsmoothed = []              # stations the smoothing could not handle
+_win = None                  # smoothing window (savgol) of the last "smooth" stage
+for _k, (_name, _par) in enumerate(SEQ, 1):
+    print("\n" + "-" * 78)
+    print(" Stage %d of %d: %s" % (_k, len(SEQ), _name))
+    print("-" * 78)
+
+    if _name == "interpolate":
+        # ONE preset grid for the whole survey; see interp_pars for the settings
+        if not DROP_INVALID:
+            print("\n WARNING: interpolation with DROP_INVALID = False: invalid values (1e32 "
+                  "markers) would go into the spline and spread to their neighbours. Use "
+                  "DROP_INVALID = True.")
+        _ip = dict(interp_pars)
+        if any(_g in _par for _g in ("freq_per_dec", "n_freq", "newfreqs")):
+            for _g in ("freq_per_dec", "n_freq", "newfreqs"):
+                _ip.pop(_g, None)
+        _ip.update(_par)
+        _fpd = _ip.pop("freq_per_dec", None)
+        _nfreq = _ip.pop("n_freq", None)
+        _range = _ip.pop("freq_range", "survey")
+        _anchor = _ip.pop("anchor", 1.0)
+        _extrap = float(_ip.get("extrap_decades", 0.0) or 0.0)
+        # checked here: a ValueError inside the station loop only skips the station
+        _ip["interp_method"] = check_interp_method(_ip.get("interp_method", "gcvspline"))
+        print("\n Interpolation method: %s" % _ip["interp_method"])
+        if _ip.get("newfreqs") is None:
+            _ip.pop("newfreqs", None)
+            if _fpd is None and _nfreq is None:
+                sys.exit(" INTERPOLATE needs freq_per_dec, n_freq or newfreqs in interp_pars! Exit.")
+            if _fpd is not None and _nfreq is not None:
+                sys.exit(" INTERPOLATE: give freq_per_dec OR n_freq in interp_pars, not both "
+                         "(set the other to None)! Exit.")
+            print("\n One preset frequency grid for all %d stations:" % len(work))
+            _ip["newfreqs"] = common_freq_grid(
+                [_d for _, _d in work], _fpd, n_freq=_nfreq, freq_range=_range, anchor=_anchor,
+                order=FREQ_ORDER if FREQ_ORDER in ("inc", "dec") else "inc",
+                extrap_decades=_extrap,
+                names=[Path(_e).stem for _e, _ in work], verbose=True)
+        grid = np.asarray(_ip["newfreqs"], dtype=float)
+        _new = []
+        for _edi, _d in work:
+            try:
+                _o = interpolate_data(_d, **_ip)
+            except ValueError as _err:
+                print(" WARNING: %s skipped, no grid frequency in its band: %s"
+                      % (Path(_edi).stem, _err))
+                skipped.append(Path(_edi).stem)
+                continue
+            _carry_extrapolated(_d, _o)
+            _nx = int(np.sum(_o["extrapolated"]))
+            print(" %-24s %d of %d grid frequencies in its band%s"
+                  % (Path(_edi).stem[:24], _o["freq"].size, grid.size,
+                     " (%d extrapolated)" % _nx if _nx else ""))
+            _new.append((_edi, _o))
+        work = _new
+
+    elif _name == "smooth":
+        _sp = {**smooth_pars, **_par}
+        _sp["method"] = check_smooth_method(_sp.get("method", "gcv"))
+        print("\n Smoothing method: %s%s" % (
+            _sp["method"],
+            " (gcv_alpha %g, Z normalised: %s)" % (_sp.get("gcv_alpha", 1.0), _sp.get("z_normalise", True))
+            if _sp["method"] == "gcv" else
+            " (window %g decades, polynomial order %d)" % (_sp.get("window_decades", 0.7),
+                                                            _sp.get("polyorder", 2))))
+        _win = _sp.get("window_decades", 0.7) if _sp["method"] == "savgol" else None
+        _new, _nfail, _why = [], 0, ""
+        for _edi, _d in work:
+            try:
+                _o = smooth_data(_d, **_sp)
+                print(" %-24s %s" % (Path(_edi).stem[:24], _smooth_report(_d, _o)))
+            except ValueError as _err:
+                _nfail += 1
+                _why = _why or str(_err)
+                print(" WARNING: %s NOT smoothed: %s" % (Path(_edi).stem, _err))
+                unsmoothed.append(Path(_edi).stem)
+                _o = _d
+            _new.append((_edi, _o))
+        if work and _nfail == len(work):
+            sys.exit(" smooth: no station could be smoothed: %s Exit." % _why)
+        work = _new
+
+    elif _name == "decimate":
+        _dp = {**decim_pars, **_par}
+        _fr = _dp.get("freqs")
+        if _fr is None:
+            _st = int(_dp.get("step", 2))
+            _fr = grid[::_st]
+            print("\n Every %d-th frequency of the survey grid (%d of %d)" % (_st, _fr.size, grid.size))
+        _fr = np.asarray(_fr, dtype=float)
+        _new = []
+        for _edi, _d in work:
+            _n0 = _d["freq"].size
+            try:
+                _o = decimate_data(_d, freqs=_fr, rtol=float(_dp.get("rtol", 1.0e-3)))
+            except ValueError as _err:
+                print(" WARNING: %s skipped: %s" % (Path(_edi).stem, _err))
+                skipped.append(Path(_edi).stem)
+                continue
+            print(" %-24s %d of %d frequencies kept" % (Path(_edi).stem[:24], _o["freq"].size, _n0))
+            _new.append((_edi, _o))
+        work = _new
+        grid = _fr
+        if _fr.size > 1:
+            _gap = float(np.median(np.abs(np.diff(np.log10(_fr)))))
+            if _win is not None and _win < _gap:
+                print(" NOTE: the smoothing window (%g decades) is narrower than the new spacing "
+                      "(%.2f decades): data between the kept frequencies are not averaged." % (_win, _gap))
+            elif not any(n == "smooth" for n, _ in SEQ[:_k - 1]):
+                print(" NOTE: decimation without a smoothing stage before it.")
+
+    elif _name == "rotate":
+        _rp = {"angle": ANGLE, **_par}
+        work = [(_e, rotate_data(_d, **_rp)) for _e, _d in work]
+        print(" rotated by %g degrees" % _rp["angle"])
+
+    elif _name == "derived":
+        work = [(_e, _derive(_d)) for _e, _d in work]
+
+    elif _name == "estimate_errors":
+        work = [(_e, estimate_errors(data_dict=_d, method=ERR_METHOD)) for _e, _d in work]
+
+    elif _name == "set_errors":
+        _ep = {**err_pars, **_par}
+        work = [(_e, set_errors(_d, **_ep)) for _e, _d in work]
+        print(" errors set (mode %s)%s" % (_ep.get("mode", "fix"),
+                                          ", noise added" if _ep.get("add_noise") else ""))
+
+    if not work:
+        sys.exit(" No station left after stage '%s'! Exit." % _name)
+
+if unsmoothed:
+    print("\n WARNING: %d station(s) were NOT smoothed: %s"
+          % (len(unsmoothed), ", ".join(unsmoothed[:10])))
+
+# =============================================================================
+#  Stage 3: output (apparent resistivity / phase, D+, files, plots)
+# =============================================================================
+all_data = []
+all_stems = []
+for edi, data_dict in work:
+    print("\n\nProcessing edi file: ", edi)
+
+    station = data_dict["station"]
 
     # --- Refresh apparent resistivity/phase after any Z modification ---
     if RHOPHAS:
@@ -575,6 +895,10 @@ for edi, data_dict in loaded:
         _freq = np.asarray(data_dict["freq"])
         _Z = np.asarray(data_dict["Z"])
         _Zerr = data_dict.get("Z_err")
+        # compute_rhoplus wants standard deviations, not variances
+        if _Zerr is not None and str(data_dict.get("err_kind", "var")
+                                     ).strip().lower().startswith("var"):
+            _Zerr = np.sqrt(_Zerr)
         _dplus_results = {}
         for _comp, _zi, _zj in [("xy", 0, 1), ("yx", 1, 0)]:
             _ze = _Zerr[:, _zi, _zj] if _Zerr is not None else None
@@ -585,7 +909,9 @@ for edi, data_dict in loaded:
             _nviol = int((~_ok).sum())
             print(f"  D+ {_comp.upper()}: {_nviol}/{len(_ok)} violations")
         if data_dict.get("Zdet") is not None:
+            # Zdet_err comes from compute_zdet above: a variance
             _ze = data_dict.get("Zdet_err")
+            _ze = None if _ze is None else np.sqrt(_ze)
             _rho_plus, _rho_a, _ok = compute_rhoplus(_freq, data_dict["Zdet"], _ze)
             _dplus_results["det"] = {
                 "rho_plus": _rho_plus, "rho_a": _rho_a, "pass": _ok
@@ -657,27 +983,29 @@ for edi, data_dict in loaded:
             data_dict, include_tipper=False, include_pt=False
         )
 
-        # Use per-call ylim overrides rather than mutating the shared PLTARGS dict.
-        add_rho(df_rp,   comps="xy,yx", ax=axs[0, 0], **{**PLTARGS, "xlim": (1.e-4, 1.e+3), "ylim": (1.e-4, 1.e+4)})
-        add_phase(df_rp, comps="xy,yx", ax=axs[0, 1], **{**PLTARGS, "xlim": (1.e-4, 1.e+3), "ylim": (-180., +180.)},
+        # limits come from PLTARGS / PLOT_YLIM (PLTARGS itself is not changed)
+        _per = 1.0 / np.asarray(data_dict["freq"], dtype=float)
+
+        def _kw(panel):
+            return _panel_kwargs(PLTARGS, PLOT_YLIM, _per, panel)
+
+        add_rho(df_rp,   comps="xy,yx", ax=axs[0, 0], **_kw("rho"))
+        add_phase(df_rp, comps="xy,yx", ax=axs[0, 1], **_kw("phase"),
                   wrap_mode=PHASE_WRAP_MODE, wrap_style=PHASE_WRAP_STYLE)
-        add_rho(df_rp,   comps="xx,yy", ax=axs[1, 0], **{**PLTARGS, "xlim": (1.e-4, 1.e+3), "ylim": (1.e-4, 1.e+4)})
-        add_phase(df_rp, comps="xx,yy", ax=axs[1, 1], **{**PLTARGS, "xlim": (1.e-4, 1.e+3), "ylim": (-180., +180.)},
+        add_rho(df_rp,   comps="xx,yy", ax=axs[1, 0], **_kw("rho"))
+        add_phase(df_rp, comps="xx,yy", ax=axs[1, 1], **_kw("phase"),
                   wrap_mode=PHASE_WRAP_MODE, wrap_style=PHASE_WRAP_STYLE)
 
         if DPLUS and data_dict.get("dplus"):
-            add_rhoplus(data_dict, comps="xy,yx", ax=axs[2, 0],
-                        **{**PLTARGS, "xlim": (1.e-4, 1.e+3), "ylim": (1.e-4, 1.e+4)})
+            add_rhoplus(data_dict, comps="xy,yx", ax=axs[2, 0], **_kw("rho"))
             axs[2, 1].set_visible(False)   # no second D+ panel
             _tipper_row = 3
         else:
             _tipper_row = 2
 
         # add_tipper and add_pt accept the raw data_dict (auto-converted internally).
-        add_tipper(data_dict, ax=axs[_tipper_row, 0],
-                   **{**PLTARGS, "xlim": (1.e-4, 1.e+3), "ylim": (-1., +1.)})
-        add_pt(data_dict,     ax=axs[_tipper_row, 1],
-               **{**PLTARGS, "xlim": (1.e-4, 1.e+3), "ylim": (-1., +1.)})
+        add_tipper(data_dict, ax=axs[_tipper_row, 0], **_kw("tipper"))
+        add_pt(data_dict,     ax=axs[_tipper_row, 1], **_kw("pt"))
 
         for ax in axs.flat:
             if not ax.get_visible():
@@ -698,7 +1026,7 @@ save_list_of_dicts_npz(
 )
 
 # --- which station sits on which frequency of the grid? ----------------------
-if INTERPOLATE and all_data:
+if grid is not None and all_data:
     _g = np.asarray(grid, dtype=float)
     _cov = np.zeros((len(all_data), _g.size), dtype=int)     # 0 absent, 1 data, 2 extrapolated
     for _i, _d in enumerate(all_data):

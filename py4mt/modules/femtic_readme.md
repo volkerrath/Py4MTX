@@ -196,7 +196,7 @@ python femtic.py edi-to-observe SITE01.edi SITE02.edi \
 | `write_observe_dat()` | Write a parsed (and possibly modified) structure back to disk.  |
 | `edi_list_to_observe_dat()` | Convert a list of `data_proc.load_edi` dicts to `observe.dat`. |
 | `observe_to_site_viz_list()` | Read observe.dat and return per-site dicts with Z, rhoa, phase. |
-| `modify_data()`       | Add Gaussian perturbations to observation data.                  |
+| `modify_data()`       | Add Gaussian perturbations to observation data; reset errors from relative errors, with optional error floor / ceiling (`err_floor`, `err_ceil`). |
 | `insert_model()`      | Write sampled log₁₀ρ into a resistivity block file.     |
 | `convert_resistivity_block_to_anisotropic()` | Convert a v4 (isotropic) resistivity block to v5 (anisotropic) format; optionally mark regions TI/GA. |
 | `read_distortion_file()` | Read FEMTIC galvanic distortion file.                |
@@ -1531,3 +1531,35 @@ before production use.
   radius. Needs `femtic_viz.py` of the same date.
 - Tested on synthetic data only. AI-generated (Claude Sonnet 5.5, Anthropic,
   2026-12-12); review before production use.
+
+
+## Error floor and ceiling in `modify_data` (2026-12-15)
+
+(Claude Sonnet 5.5, Anthropic; AI-generated, review before production use.)
+New keywords `err_floor`, `err_ceil` (default: no limits) and `err_limit_ref` (`"offdiag"` / `"abs"`, MT only):
+
+- **Layout.** `[MT, VTF, PT]` like `errors`; each entry is `[]` (no limit), `[x]` (all components) or one value per column
+  (8 for MT, 4 for VTF and PT; the Re and Im column of a pair get the same value). `None` for a column = no limit there.
+  `sigma := min(max(sigma, floor), ceil)`.
+- **Units.** MT: fraction of `sqrt(|Zxy| * |Zyx|)` of the same site and frequency, from the as-read data
+  (`err_limit_ref = "offdiag"`, default; `[0.03]` = 3 % of that amplitude for every impedance component, the usual floor of
+  MT inversion; it follows the frequency dependence of Z), or ohm (`err_limit_ref = "abs"`; observe.dat holds SI impedance,
+  1 mV/km/nT = 4*pi*1e-4 ohm). VTF and PT: always absolute (dimensionless). A frequency without off-diagonal
+  amplitude is left as it is.
+- **Order.** The limits act on the errors after the reset from `errors` (or on the errors read from the file where `errors`
+  is empty) and before the perturbation, so the written error column and the drawn noise both follow them. `scalfac`
+  scales only the perturbation.
+- **Unused data.** Errors that are not finite or <= 0 (FEMTIC does not use these components; also data that are exactly
+  zero after the reset) are never changed, so a limit cannot bring them back.
+- A floor above the ceiling of the same column, a negative or infinite limit, a wrong length and an unknown
+  `err_limit_ref` raise `ValueError`. With `out=True` the number of errors raised / lowered is printed per block.
+
+```python
+fem.modify_data("observe.dat", errors=ERRORS,
+                err_floor=([0.03], [0.02], [0.02]),    # MT 3 % of sqrt|Zxy*Zyx|, VTF 0.02, PT 0.02
+                err_ceil=([0.50], [], []))             # MT at most 50 % of it
+```
+
+Without the keywords the written files are identical to those of the previous version (compared byte for byte on a sample
+file, with and without `errors`). New helpers `_spec_slot`, `_err_limit_array`, `_pair_limits`. Tested on synthetic
+observe.dat files only. Needs `ensembles.py` of the same date for `generate_data_ensemble`.

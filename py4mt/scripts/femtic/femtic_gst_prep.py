@@ -401,8 +401,39 @@ Provenance:
               the DAT_LAYOUT / VIZ_SITE_* settings block, of a paragraph in the
               data-plot docstring and of the site selection before the data plots.
               No change in results. AI-generated; review before production use.
+
+2026-12-13  Claude Sonnet 5.5 (Anthropic)
+              New PLOT_SLICES_COMPARE (default False), as in
+              femtic_rto_prep.py: reference model, Kriged prior and initial
+              model side by side (maps 1, 3, 5 km, W-E section through IDDP1),
+              saved as gst_compare<PLOT_STR>.pdf; it replaces the gst_qc /
+              gst_model figures. Equal models share one column. Data plots:
+              unperturbed data are drawn once, as original data only
+              (PLOT_DIR/gst_data<PLOT_STR>.pdf). PLOT_SLICES_QC / _ENS moved
+              up to PLOT_DATA / PLOT_MODEL (fixes the NameError with both
+              False); the member draw is made for any switch setting. Needs
+              femtic_viz.py and ensembles.py of the same date (the latter
+              stops PERTURB_DAT = True from overwriting
+              TEMPLATES/observe.dat through the member links). Tested on a
+              synthetic mesh with a stand-in for gstools. Memory: each slice
+              figure is freed before the next one. AI-generated; review
+              before production use.
+
+2026-12-15  Claude Sonnet 5.5 (Anthropic)
+              RESET_ERRORS: new ERR_FLOOR, ERR_CEIL and ERR_LIMIT_REF, a lower
+              and an upper limit of the errors (MT: fraction of sqrt(|Zxy*Zyx|)
+              or ohm; VTF, PT: absolute), applied after the reset and before the
+              perturbation; passed to ens.generate_data_ensemble. Default: no
+              limits, results unchanged. A note is printed when RESET_ERRORS =
+              True but PERTURB_DAT = False (the reset only runs together with the
+              perturbation, so with the usual PERTURB_DAT = False the errors of
+              the members are not reset). Needs femtic.py and ensembles.py of
+              the same date. Tested on synthetic observe.dat files only.
+              AI-generated; review before production use.
 """
 
+import filecmp
+import gc
 import os
 import sys
 from pathlib import Path
@@ -533,7 +564,8 @@ Plot-only mode.
 Set PLOT_ONLY = True to skip both ensemble-generation steps entirely
 (Kriged initial models via PERTURB_MOD, perturbed data via PERTURB_DAT)
 and jump straight to the plotting sections (PLOT_DATA / PLOT_MODEL /
-PLOT_SLICES_QC / PLOT_SLICES_ENS), which then re-plot the already-
+PLOT_SLICES_QC / PLOT_SLICES_ENS / PLOT_SLICES_COMPARE), which then re-plot
+the already-
 existing member files on disk. Use this to retune plot styling (cmap,
 slices, site overlay, stat rows, ...) without re-running Kriging or
 redrawing perturbed data. PERTURB_MOD and PERTURB_DAT below are forced
@@ -880,6 +912,23 @@ if RESET_ERRORS:
         [v for v in _vtf_rel for _ in range(2)],   # VTF (4 = 2 pairs x Re/Im)
         [.15, .05, .05, .15],                      # PT: PTxx,PTxy,PTyx,PTyy (no Re/Im split)
     ]
+
+    # Error floor / ceiling: lower and upper limit of the errors written to the
+    # members' observe.dat. They act on the errors set above, before the data are
+    # perturbed (modify_data: err_floor, err_ceil, err_limit_ref).
+    # Layout as ERRORS: [MT, VTF, PT]; each entry is [] (no limit), [x] (all
+    # components) or one value per column (Re and Im of a pair: the same value);
+    # None for a column = no limit there. sigma := min(max(sigma, floor), ceil).
+    #   MT      : fraction of sqrt(|Zxy|*|Zyx|) of the same site and frequency
+    #             (ERR_LIMIT_REF = "offdiag"), e.g. [0.03] = 3 % of that amplitude
+    #             for every component; or ohm (ERR_LIMIT_REF = "abs"; observe.dat
+    #             holds SI impedance, 1 mV/km/nT = 4*pi*1e-4 ohm)
+    #   VTF, PT : absolute (dimensionless)
+    # Errors <= 0 (data that FEMTIC does not use) are never changed.
+    # Examples:  ERR_FLOOR = ([0.03], [0.02], [0.02])   ERR_CEIL = ([0.50], [0.20], [])
+    ERR_FLOOR = ([], [], [])     # [MT, VTF, PT]; no floor
+    ERR_CEIL = ([], [], [])      # [MT, VTF, PT]; no ceiling
+    ERR_LIMIT_REF = "offdiag"    # unit of the MT limits: "offdiag" or "abs"
 else:
     ERRORS = ([], [], [])   # must stay a length-3 [MT, VTF, PT] sequence --
                              # femtic.modify_data indexes errors[0..2] by
@@ -887,6 +936,13 @@ else:
                              # [] here previously raised IndexError as soon
                              # as any block was read (fixed defensively in
                              # modify_data too, but keep this correct).
+    ERR_FLOOR = ERR_CEIL = ([], [], [])   # error floor / ceiling belong to RESET_ERRORS
+    ERR_LIMIT_REF = "offdiag"
+
+if RESET_ERRORS and not PERTURB_DAT and not PLOT_ONLY:
+    print("NOTE: RESET_ERRORS = True (with ERR_FLOOR / ERR_CEIL), but PERTURB_DAT = False: "
+          "the errors are reset only while the data are perturbed, so the observe.dat "
+          "of the members is not changed.\n")
 
 """
 Visualization config.
@@ -900,8 +956,34 @@ errors), "sample" overlays them in one axes per member.
 """
 PLOT_DATA  = True  # True
 PLOT_MODEL = True  # True
+#: Slice figures: PLOT_SLICES_QC = one figure per selected member (QC of the
+#: Kriged initial models); PLOT_SLICES_ENS = one joint member x slice figure.
+PLOT_SLICES_QC  = True
+PLOT_SLICES_ENS = False
+#: Reference model, Kriged prior and initial model side by side: per selected
+#: member one figure, one column per model, one row per slice (COMPARE_SLICES),
+#: saved as gst_compare<PLOT_STR>.pdf in the member's subdirectory. It REPLACES
+#: the single-model slice figures: with PLOT_SLICES_COMPARE = True, PLOT_MODEL
+#: and PLOT_SLICES_QC are switched off. A model that equals another one gets no
+#: column of its own (with MOD_OUTPUT_TARGET = "both", shift 0 and scale 1, the
+#: prior and the initial model are the same: two columns).
+PLOT_SLICES_COMPARE = False
 
-if PLOT_DATA or PLOT_MODEL:
+if PLOT_SLICES_COMPARE and (PLOT_MODEL or PLOT_SLICES_QC):
+    print("PLOT_SLICES_COMPARE = True: the compare figure replaces the "
+          "single-model slice figures (PLOT_MODEL / PLOT_SLICES_QC off).\n")
+    PLOT_MODEL = PLOT_SLICES_QC = False
+
+# Number of ensemble members to include in the diagnostic plots (drawn without
+# replacement from 0 ... N_SAMPLES-1). The draw of VIZ_SAMPLES below is made
+# also when all plots are off: it consumes the random generator, and skipping
+# it would change the Kriged models of a given RANDOM_SEED with the switches.
+VIZ_N_SAMPLES = N_SAMPLES
+
+PLOT_ANY = (PLOT_DATA or PLOT_MODEL or PLOT_SLICES_QC or PLOT_SLICES_ENS
+            or PLOT_SLICES_COMPARE)
+
+if PLOT_ANY:
     PLOT_STR = ""
     PLOT_DIR = ENSEMBLE_DIR + "/plots/"
     if PLOT_DIR is not None:
@@ -909,10 +991,6 @@ if PLOT_DATA or PLOT_MODEL:
         if not os.path.isdir(PLOT_DIR):
             print(" Directory: %s does not exist, but will be created" % PLOT_DIR)
             os.makedirs(PLOT_DIR, exist_ok=True)
-
-    # Number of ensemble members to include in both diagnostic plots.
-    # Members are drawn without replacement from 0 … N_SAMPLES-1.
-    VIZ_N_SAMPLES = N_SAMPLES
 
     # Number of MT sites to include in each data-plot row.
     # Set to None to show all available sites.
@@ -1111,8 +1189,7 @@ if PLOT_DATA or PLOT_MODEL:
     MOD_CBAR_THICKNESS = None   # joint bar: thickness in cm; None = automatic
 
     # --- Ensemble slice plot (femtic_viz.plot_ensemble_slices) ---------------
-    #: Set True to produce a joint member × slice figure after generation.
-    PLOT_SLICES_ENS = False
+    #: Switched by PLOT_SLICES_ENS above.
     ENS_SLICES      = MOD_SLICES   # reuse same slice specs; override if needed
     ENS_CMAP        = MOD_CMAP
     ENS_CLIM        = MOD_CLIM
@@ -1144,9 +1221,39 @@ if PLOT_DATA or PLOT_MODEL:
     ENS_CBAR_SHRINK    = 0.7
     ENS_CBAR_THICKNESS = None   # cm; None = automatic
 
-    # --- QC slice plot of Kriged initial models ------------------------------
-    #: Set True to produce one slice figure per selected member.
-    PLOT_SLICES_QC = True
+    # --- Reference model | Kriged prior | initial model (PLOT_SLICES_COMPARE) --
+    #: One row per slice, one column per model. Drawn like the single-model
+    #: slice figures: limits, colour map and range, sites, fonts, panel height
+    #: and axes are those of MOD_*. Slice specs and km units as in MOD_SLICES;
+    #: an optional "title" names the row. The IDDP1 section and marker are for
+    #: Krafla: for another survey use e.g. y0=0.0 and COMPARE_MARKERS = [].
+    COMPARE_SLICES     = [
+        dict(kind="map", z0=1.0),   # depth km below model z = 0
+        dict(kind="map", z0=3.0),
+        dict(kind="map", z0=5.0),
+        dict(kind="ew",  y0=(65.71588, "latlon"),   # W-E through IDDP1
+             title="W-E section through IDDP1"),
+    ]
+    #: Markers of the compare figure only (added to MOD_MAP_MARKERS; same keys).
+    #: depth [km] places the marker on the section; -0.75 is just above ground
+    #: (it points at the well position, not at a drilled depth). [] = none.
+    COMPARE_MARKERS    = [
+        dict(latlon=[65.71588, -16.76452], name="IDDP1", marker="v",
+             color="white", markeredgecolor="black", ms=10,
+             kinds=["map", "ew"], depth=-0.75),
+    ]
+    #: Members to draw: None = the VIZ_SAMPLES of the other per-member plots, or a
+    #: list of member numbers, e.g. [0, 5, 17].
+    COMPARE_MEMBERS    = None
+    #: Column titles [reference, prior, initial]; None = automatic.
+    COMPARE_LABELS     = None
+    #: Figure title: "auto" = "<ensemble name><member>"; None / False / "" = none;
+    #: text with {label} ("<ensemble name><member>") and {index} (member number).
+    COMPARE_TITLE      = "auto"
+    #: Colour bar: "panel" / None = one next to every panel; "right", "left",
+    #: "top", "bottom" = ONE joint bar (default: at the bottom).
+    COMPARE_CBAR_LOCATION = "bottom"
+    COMPARE_DPI        = MOD_DPI
 
 
 """
@@ -1177,7 +1284,7 @@ else:
 Draw a random subset of ensemble members for visualization.
 Used by both the data plot and the model plot.
 """
-_n_viz = min(VIZ_N_SAMPLES, N_SAMPLES) if (PLOT_DATA or PLOT_MODEL) else 0
+_n_viz = min(VIZ_N_SAMPLES, N_SAMPLES)
 if _n_viz > 0:
     VIZ_SAMPLES = sorted(rng.choice(
         N_SAMPLES, size=_n_viz, replace=False).tolist())
@@ -1199,6 +1306,9 @@ if PERTURB_DAT:
                                                draw_from=DAT_PDF,
                                                method=DAT_METHOD,
                                                errors=ERRORS,
+                                               err_floor=ERR_FLOOR,
+                                               err_ceil=ERR_CEIL,
+                                               err_limit_ref=ERR_LIMIT_REF,
                                                rng=rng,
                                                out=True)
     print("data ensemble ready!")
@@ -1218,6 +1328,12 @@ sites with MT data and are the same in all member figures.
 DAT_LAYOUT = "sample": the earlier figure, one row per sample with the sites
 overlaid on the same axes (drawn from the flat list of the observe.dat entries,
 differently for every figure).
+
+Data usually are NOT perturbed in GST: a member whose observe.dat equals the
+template's needs no figure of its own. One figure with the original data only
+is written for all such members, PLOT_DIR/gst_data<PLOT_STR>.pdf. Members with
+perturbed data get gst_data<PLOT_STR>.pdf in their subdirectory, as before.
+The test is on the files, so it also holds with PLOT_ONLY = True.
 
 Independent of PERTURB_DAT: only reads observe.dat files from disk (never
 touches the `data_ensemble` return value above), so it works equally well
@@ -1242,10 +1358,23 @@ if PLOT_DATA:
             seed=(VIZ_SITE_SEED if VIZ_SITE_SEED is not None else RANDOM_SEED),
             out=True)
 
+    _dat_jobs, _dat_same = [], []       # (member, plot file), unperturbed
     for i_samp in VIZ_SAMPLES:
         if not os.path.isfile(dat_ens_files[i_samp]):
             print(f"  data: {dat_ens_files[i_samp]} not found — skipped.")
             continue
+        if filecmp.cmp(dat_orig_file, dat_ens_files[i_samp], shallow=False):
+            _dat_same.append(i_samp)
+        else:
+            _dat_jobs.append((i_samp, ENSEMBLE_DIR + ENSEMBLE_NAME
+                              + f"{i_samp}/gst_data{PLOT_STR}.pdf"))
+    if _dat_same:
+        print(f"  data: not perturbed in {len(_dat_same)} member(s): one "
+              f"figure of the original data for all of them.")
+        _dat_jobs.insert(0, (_dat_same[0],
+                             PLOT_DIR + "gst_data" + PLOT_STR + ".pdf"))
+
+    for i_samp, plot_path in _dat_jobs:
         fig_dat, axs_dat = fviz.plot_data_ensemble(
             orig_file=dat_orig_file,
             ens_files=dat_ens_files,
@@ -1273,8 +1402,6 @@ if PLOT_DATA:
             phase_wrap_style=DAT_PHASE_WRAP_STYLE,
             out=True,
         )
-        member_dir = ENSEMBLE_DIR + ENSEMBLE_NAME + f"{i_samp}/"
-        plot_path = member_dir + "gst_data" + PLOT_STR + ".pdf"
         fig_dat.savefig(plot_path, bbox_inches="tight")
         plt.close(fig_dat)
         print(f"  data plot saved: {plot_path}")
@@ -1349,7 +1476,7 @@ PLOT_MODEL:     same call for the final-iterate (or iter0) model file.
                 Saved as gst_model<PLOT_STR>.pdf.
 Both flags are independent; set either or both to True.
 """
-if (PLOT_DATA or PLOT_MODEL or PLOT_SLICES_QC) and (PLOT_MODEL or PLOT_SLICES_QC or PLOT_SLICES_ENS):
+if PLOT_MODEL or PLOT_SLICES_QC or PLOT_SLICES_ENS or PLOT_SLICES_COMPARE:
 
     # --- resolve UTM origin --------------------------------------------------
     _mod_utm_origin_lat = MOD_UTM_ORIGIN_LAT
@@ -1459,14 +1586,16 @@ if (PLOT_DATA or PLOT_MODEL or PLOT_SLICES_QC) and (PLOT_MODEL or PLOT_SLICES_QC
               "using literal MOD_XLIM/MOD_YLIM/MOD_ZLIM instead.")
 
     # --- helper: call plot_model_slices for one model file -------------------
-    def _plot_member_slices(mod_file, out_pdf, kind="model", index=None):
-        # kind: "qc" or "model" (key of a MOD_TITLE dict); index: member number.
+    def _plot_member_slices(mod_file, out_pdf, kind="model", index=None,
+                            **overrides):
+        # kind: "qc" or "model" (key of a MOD_TITLE dict); index: member number;
+        # overrides: keywords of plot_model_slices that replace the MOD_* ones.
         _title = fviz.resolve_title(
             MOD_TITLE, kind, None, name="MOD_TITLE", label=(
                 f"{ENSEMBLE_NAME}{index}" if index is not None else ""),
             index="" if index is None else index,
             file=os.path.basename(str(mod_file)))
-        fviz.plot_model_slices(
+        _kwargs = dict(
             model_file      = mod_file,
             mesh_file       = MOD_MESH,
             slices          = _mod_slices_resolved,
@@ -1519,6 +1648,11 @@ if (PLOT_DATA or PLOT_MODEL or PLOT_SLICES_QC) and (PLOT_MODEL or PLOT_SLICES_QC
                                if MOD_CBAR_THICKNESS is not None else None),
             out             = OUT,
         )
+        _kwargs.update(overrides)
+        fviz.plot_model_slices(**_kwargs)
+        # closed figures are only freed by the cycle collector; without
+        # this they pile up over the members (GB each at high dpi)
+        gc.collect()
 
     # --- QC plots of Kriged initial models (iter0) --------------------------
     if PLOT_SLICES_QC:
@@ -1570,7 +1704,7 @@ unchanged under PLOT_ONLY = True. Unlike the QC/per-member loops above,
 missing member files are not individually checked here — any handling of
 absent files is left to fviz.plot_ensemble_slices itself.
 """
-if PLOT_DATA or PLOT_MODEL:
+if PLOT_ANY:
     if PLOT_SLICES_ENS:
         # Build the list of initial-model files for all members.
         # Uses MOD_RESISTIVITY_FILE so the filename matches the one written by
@@ -1626,6 +1760,111 @@ if PLOT_DATA or PLOT_MODEL:
             out             = True,
         )
         print("ensemble slice plot saved.")
+
+
+"""
+Reference model | Kriged prior | initial model, side by side
+-----------------------------------------------------------
+Per selected member one figure, one column per model, one row per slice of
+COMPARE_SLICES (femtic_viz.compare_panel_slices + plot_model_slices):
+  reference model   TEMPLATES/referencemodel.dat (the same for all members)
+  Kriged prior      <member>/referencemodel.dat
+  initial model     <member>/resistivity_block_iter0.dat
+A model with the same resistivities as another one gets no column of its own.
+Saved as <member>/gst_compare<PLOT_STR>.pdf. All columns use one colour scale.
+"""
+if PLOT_SLICES_COMPARE:
+
+    def _same_model(a, b):
+        # same element -> region map and same region resistivities
+        return (np.array_equal(a.region_of_elem, b.region_of_elem)
+                and a.region_rho.shape == b.region_rho.shape
+                and np.allclose(a.region_rho, b.region_rho, rtol=1.e-5, atol=0.))
+
+    _cmp_ref = TEMPLATES + MOD_REFERENCE_FILE
+    _cmp_tmpl0 = TEMPLATES + MOD_RESISTIVITY_FILE
+    _cmp_members = VIZ_SAMPLES if COMPARE_MEMBERS is None else list(COMPARE_MEMBERS)
+    if not os.path.isfile(_cmp_ref):
+        print(f"  Compare: reference model {_cmp_ref} not found -- skipped.")
+        _cmp_members = []
+    else:
+        _m_ref = fviz.read_resistivity_block(_cmp_ref)
+    _m_tmpl0 = (fviz.read_resistivity_block(_cmp_tmpl0)
+                if os.path.isfile(_cmp_tmpl0) else None)
+
+    # slices as MOD_SLICES: km -> m, then CRS-tagged positions -> model-local
+    _cmp_slices = fem.resolve_slice_positions(
+        fem.slices_km_to_m(COMPARE_SLICES),
+        _mod_utm_zone, _mod_utm_northern,
+        _mod_utm_origin_e, _mod_utm_origin_n,
+        _mod_utm_origin_lat, _mod_utm_origin_lon,
+        verbose=OUT,
+    )
+    _cmp_markers = fem.markers_km_to_m(
+        list(MOD_MAP_MARKERS or []) + list(COMPARE_MARKERS or []))
+
+    for i_cmp in _cmp_members:
+        _mdir = ENSEMBLE_DIR + ENSEMBLE_NAME + f"{i_cmp}/"
+        _f_prior = _mdir + MOD_REFERENCE_FILE
+        _f_init = _mdir + MOD_RESISTIVITY_FILE
+        _miss = [f for f in (_f_prior, _f_init) if not os.path.isfile(f)]
+        if _miss:
+            print(f"  Compare: member {i_cmp}: {_miss[0]} not found -- skipped.")
+            continue
+
+        _m_pri = fviz.read_resistivity_block(_f_prior)
+        _m_ini = fviz.read_resistivity_block(_f_init)
+        _pri_is_ref = _same_model(_m_pri, _m_ref)
+        _ini_is_ref = _same_model(_m_ini, _m_ref)
+        _ini_is_pri = _same_model(_m_ini, _m_pri)
+
+        _names = (["reference model", "Kriged prior", "initial model"]
+                  if COMPARE_LABELS is None else list(COMPARE_LABELS))
+        _files, _cmp_labels = [_cmp_ref], [_names[0]]
+        if not _pri_is_ref:
+            _files.append(_f_prior)
+            _cmp_labels.append(_names[1])
+        if not (_ini_is_ref or _ini_is_pri):
+            _files.append(_f_init)
+            _cmp_labels.append(_names[2])
+        if COMPARE_LABELS is None:        # say which models a column stands for
+            _also = ([] + (["prior"] if _pri_is_ref else [])
+                     + (["initial"] if _ini_is_ref else []))
+            if _also:
+                _cmp_labels[0] += f" (= {', '.join(_also)})"
+            if _ini_is_pri and not _pri_is_ref:
+                _cmp_labels[1] = "Kriged model (prior = initial)"
+            elif (not (_ini_is_ref or _ini_is_pri) and _m_tmpl0 is not None
+                  and _same_model(_m_ini, _m_tmpl0)):
+                _cmp_labels[-1] = "initial (unperturbed template)"
+        if len(_files) == 1:
+            print(f"  Compare: member {i_cmp}: prior and initial model equal "
+                  f"the reference model.")
+
+        if COMPARE_TITLE is None or COMPARE_TITLE is False or COMPARE_TITLE == "":
+            _cmp_title = False
+        elif COMPARE_TITLE == "auto":
+            _cmp_title = f"{ENSEMBLE_NAME}{i_cmp}"
+        else:
+            _cmp_title = str(COMPARE_TITLE).format(
+                label=f"{ENSEMBLE_NAME}{i_cmp}", index=i_cmp)
+        _cmp_pdf = _mdir + f"gst_compare{PLOT_STR}.pdf"
+        _panels, _nrows, _ncols = fviz.compare_panel_slices(
+            _cmp_slices, _files, _cmp_labels)
+        _plot_member_slices(
+            _cmp_ref, _cmp_pdf, "compare", i_cmp,
+            slices        = _panels,
+            nrows         = _nrows,
+            ncols         = _ncols,
+            figsize       = None,      # MOD_FIGSIZE is for the MOD_SLICES grid
+            map_markers   = _cmp_markers,
+            figure_title  = _cmp_title,
+            panel_titles  = True,      # they name the columns
+            cbar_location = COMPARE_CBAR_LOCATION,
+            dpi           = COMPARE_DPI,
+        )
+        print(f"  compare plot saved: {_cmp_pdf}")
+    print("compare plots done.")
 
 
 # ---------------------------------------------------------------------------

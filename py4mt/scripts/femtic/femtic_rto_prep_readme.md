@@ -26,8 +26,6 @@ Optional diagnostic plots:
 - **Model ensemble**: reference vs. perturbed starting model slices.
 - **QC slices**: `fviz.plot_model_slices` per member after perturbation.
 - **Ensemble slices**: `fviz.plot_ensemble_slices` joint figure.
-- **Comparison**: reference model, perturbed prior and initial model side by
-  side, per member (`PLOT_SLICES_COMPARE`).
 
 All plots can be re-made from the member files already on disk, without
 touching them: see *Plot-only mode* below.
@@ -39,8 +37,7 @@ touching them: see *Plot-only mode* below.
 Set `PLOT_ONLY = True` to skip both ensemble-generation steps entirely --
 perturbed models (`PERTURB_MOD`) and perturbed data (`PERTURB_DAT`) -- and
 jump straight to `PLOT_DATA` / `PLOT_MODEL` / `PLOT_SLICES_QC` /
-`PLOT_SLICES_ENS` / `PLOT_SLICES_COMPARE`, which then re-plot the member files
-already on disk.
+`PLOT_SLICES_ENS`, which then re-plot the member files already on disk.
 Use it to retune the plot styling (colormap, slices, site overlay, stat
 rows, ...) without drawing the ensemble again. Same option and behaviour as
 in `femtic_gst_prep.py` (since 2026-08-24). Default `False`: the script runs
@@ -64,15 +61,14 @@ as before.
   with `RANDOM_SEED = None` a new random subset is drawn each run.
 - What is plotted: `observe.dat` (`PLOT_DATA`) and `MOD_REF_BASE`
   (`PLOT_MODEL`, `PLOT_SLICES_QC`, `PLOT_SLICES_ENS`) of each member, as in
-  a normal run (the starting-model file `MOD_ITER0_FILE` is plotted only by
-  `PLOT_SLICES_COMPARE`).
+  a normal run (the starting-model file `MOD_ITER0_FILE` is not plotted).
 - Missing member files are warned about and skipped, one at a time, never
   a hard error: `observe.dat` (data plot), `MOD_REF_BASE` (QC and model
   plots) and, for the joint ensemble figure, the members whose model file
   is missing are left out (no figure if none is left). The same checks
   apply in a normal run; before, a missing `observe.dat` stopped the data
   plot and a missing model file stopped the joint figure with an error.
-- `PLOT_ONLY = True` with all five plot switches `False` does nothing and
+- `PLOT_ONLY = True` with all four plot switches `False` does nothing and
   says so.
 
 The settings that are only needed for generation (`MOD_ALPHA`, `R_FILE`,
@@ -121,7 +117,9 @@ makes the *entire* ensemble (data + model perturbation, plus the
 | `DAT_METHOD` | `"add"` (additive noise) |
 | `DAT_PDF` | `["normal", mean, std]` |
 | `RESET_ERRORS` | Replace errors before perturbation |
-| `ERRORS` | Error floors per data type |
+| `ERRORS` | Relative errors per data type (`[MT, VTF, PT]`) |
+| `ERR_FLOOR`, `ERR_CEIL` | Lower / upper limit of the errors, `[MT, VTF, PT]` (set inside the `RESET_ERRORS` block); default `([], [], [])` = none |
+| `ERR_LIMIT_REF` | Unit of the MT limits: `"offdiag"` (fraction of `sqrt(|Zxy*Zyx|)`, default) or `"abs"` (ohm) |
 
 ### Model perturbation (`PERTURB_MOD`)
 `PERTURB_MOD = False`: no model ensemble is generated and no `R` is loaded (`model_ensemble = None`); the `MOD_PERTURB_ITER0` / `MOD_ITER0_HOMOGENEOUS` options are switched off, and `MOD_REF` / `MOD_REF_BASE` are `<TEMPLATES>/referencemodel.dat` for the plots.
@@ -151,14 +149,10 @@ Removed (2026-10-21): `MOD_MU`, `MOD_PDF` (never passed on; implied alpha = 1),
 |---|---|
 | `PLOT_ONLY` | `False` (default). `True`: no generation (`PERTURB_MOD` / `PERTURB_DAT` forced off, `generate_directories()` skipped), only re-plot the existing member files (see *Plot-only mode*). |
 | `PLOT_DATA` | Enable data ensemble plot |
-| `DAT_LAYOUT` | `"site"` (default): one row per MT site in the data plots; `"sample"`: the earlier figure (see *Data plot layout*) |
-| `VIZ_N_SITES` | Number of MT sites per data figure (default `3`); `None` = all |
-| `VIZ_SITE_NAMES` / `VIZ_SITE_SEED` | Site layout: station names to show (`None` = draw `VIZ_N_SITES`); seed of the draw (`None` = `RANDOM_SEED`) |
 | `PLOT_MODEL` | Enable model ensemble plot |
 | `DAT_PHASE_WRAP_MODE` / `DAT_PHASE_WRAP_STYLE` | Data plots, phase panels: a phase curve that jumps by more than 180 deg between two periods (it leaves the +-180 deg window) is interrupted and the two points joined by a separate line. Mode `"direct"` (default, straight line), `"short"` (through the window edge), `"off"` (as before); style = dict of Matplotlib line properties over the dotted default (`None` = dotted, `False` = gap only). Passed to `fviz.plot_data_ensemble`. |
 | `PLOT_SLICES_QC` | Enable per-member QC slice plot |
 | `PLOT_SLICES_ENS` | Enable joint ensemble slice figure |
-| `PLOT_SLICES_COMPARE` | `False` (default). `True`: per selected member a figure with reference, prior and initial model side by side (see *Comparison plot*) |
 | `VIZ_N_SAMPLES` | Number of random members for the plots (default `N_SAMPLES`; capped at the number of members). Defined whatever the plot switches are; the draw of the members consumes the random generator in all cases, so the perturbed files do not depend on the plot switches. All five switches may be `False`: nothing is plotted and no plot variable is needed. |
 | `MOD_SLICES` | Slice dicts for QC/model plots (all lengths **km**, UTM positions in UTM km, `kind` key; converted to metres by `fem.slices_km_to_m`). As of 2026-06-07 the QC plot uses the full shared `MOD_*` plotting config block (`MOD_CMAP`, `MOD_CLIM`, `MOD_XLIM`/`YLIM`/`ZLIM`, `MOD_OCEAN_COLOR`, `MOD_DPI`, site overlay, UTM origin, etc. — same as `femtic_gst_prep.py`/`femtic_ens_post.py`), not the older `QC_SLICES`/`QC_CMAP`/etc. variables. |
 | `MOD_TICK_FONTSIZE` / `MOD_LABEL_FONTSIZE` | Axis tick/label font sizes for the QC/model slice plot. Defaults `7`/`8`, matching `fviz.plot_model_slices`' own defaults. |
@@ -189,54 +183,6 @@ Added 2026-11-11 (Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
 | `MOD_CBAR_SHRINK`, `MOD_CBAR_THICKNESS` | `0.7`, `None` | Joint bar: length as a fraction of the side of the panel grid; thickness in cm (`None` = automatic) |
 | `ENS_TITLE` | `"auto"` | Title of the joint ensemble figure (and of the per-member figures with `ENS_PER_MEMBER`): `"auto"` = `Ensemble (N members)` / `Ensemble member i -- file`; text with `{n_members}` (`{index}`, `{label}`, `{file}` for the member figures); dict `{"joint": spec, 0: spec, "default": spec}` |
 | `ENS_PANEL_TITLES`, `ENS_CBAR_LOCATION`, `ENS_CBAR_SHRINK`, `ENS_CBAR_THICKNESS` | `True`, `None`, `0.7`, `None` | As the `MOD_*` settings, for the ensemble figure: with a position there are joint bars, one for log10(rho) and one for the std row |
-
-### Data plot layout (`DAT_LAYOUT`)
-
-Added 2026-12-03 (Claude Sonnet 5.5 (Anthropic), AI-generated, review before use).
-
-- `"site"` (default): per selected member one figure with one **row per MT site**
-  and one column per panel (`DAT_WHAT`). Each axes shows one site: original data
-  (solid) and perturbed data (dashed), same colour per component.
-- `"sample"`: the earlier figure, with the sites overlaid in the same axes and a
-  new random draw for every figure.
-
-In the site layout the sites are chosen **once per run** among those with the
-data of the panels, so all member figures show the same ones. The draw is seeded
-with `VIZ_SITE_SEED`, else `RANDOM_SEED`; with both `None` it differs from run to
-run. `VIZ_SITE_NAMES` (station names as strings, e.g. `["12", "40"]`) overrides
-the draw. `DAT_ERROR_STYLE_ORIG` / `_PERT` = `"bar"` or `"both"` draw error bars
-in this layout only. The file is `<member>/rto_data<PLOT_STR>.pdf`. See
-`plot_data_ensemble` in `femtic_viz_readme.md`.
-
-### Comparison plot (`PLOT_SLICES_COMPARE`)
-
-Added 2026-12-03 (Claude Sonnet 5.5 (Anthropic), AI-generated, review before use).
-
-One figure per member, one **column per model** and one row per slice, saved as
-`<member>/rto_compare<PLOT_STR>.pdf`. All panels share one colour scale.
-
-| Column | File |
-|---|---|
-| reference model | `TEMPLATES/referencemodel.dat` (unperturbed, the same for all members) |
-| perturbed prior | `<member>/referencemodel.dat` |
-| initial model | `<member>/MOD_ITER0_FILE` |
-
-The automatic label of the third column follows from the file: a symlink is
-`initial (unperturbed template)`, a byte-identical copy of the prior is
-`initial (= perturbed prior)`, and any other regular file is `perturbed initial`.
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `COMPARE_SLICES` | `ENS_SLICES` | Slice dicts (same specs as `MOD_SLICES` / `ENS_SLICES`, lengths in km) |
-| `COMPARE_MEMBERS` | `None` | Member numbers, e.g. `[0, 5, 17]`; `None` = `VIZ_SAMPLES` |
-| `COMPARE_LABELS` | `None` | Three column titles; `None` = automatic |
-| `COMPARE_TITLE` | `"auto"` | `"auto"` = `<ensemble name><member>`; `None` / `False` / `""` = none; text with `{label}` and `{index}` |
-| `COMPARE_CBAR_LOCATION` | `"bottom"` | One joint bar at `"right"`, `"left"`, `"top"` or `"bottom"`; `"panel"` / `None` = one per panel |
-| `COMPARE_DPI` | `ENS_PLOT_DPI` | Figure resolution |
-
-Axis limits, colour map and range, ocean colour, fonts, panel titles and colour
-bar size are taken from the `ENS_*` settings. `PLOT_SLICES_ENS` need not be on.
-A member with a missing file is skipped with a message.
 
 ---
 
@@ -378,6 +324,56 @@ The same rule applies to `p1` / `p2` of `kind="profile"` (z optional).
 - **2026-11-26 (Claude Sonnet 5.5 (Anthropic)):** All user settings are km, UTM coordinates too: `MOD_UTM_ORIGIN_E / _N`, `"utm"` positions, profiles and per-panel limits of `MOD_SLICES` / `ENS_SLICES` (plane panels included; before: metres). The local slice converter is replaced by `fem.slices_km_to_m`; the default slices give the same specs as before. Plot limits and projection distance were km already and are now checked too. A value that looks like metres stops with an error (`fem.KmUnitError`); smaller values given in metres cannot be recognised and are read as km. Needs `femtic.py` of the same date. Tested on synthetic data only. AI-generated; review before production use.
 - **2026-11-29 (Claude Sonnet 5.5 (Anthropic)):** `"latlon"` = `[lat, lon]`, new `"lonlat"` = `[lon, lat]`. **Breaking:** `[lon, lat]` pairs tagged `"latlon"` in `MOD_SLICES` / `ENS_SLICES` need `"lonlat"`. Needs `femtic.py`, `femtic_viz.py`, `util.py` of the same date. AI-generated; review before production use.
 - **2026-12-02 (Claude Sonnet 5.5 (Anthropic)):** Added `PLOT_ONLY` (default `False`), as in `femtic_gst_prep.py`: forces `PERTURB_MOD` / `PERTURB_DAT` off, skips `generate_directories()` (it would overwrite the perturbed member files with the template copies) and re-plots the member files on disk; see *Plot-only mode*. Missing member files are now warned about and skipped in the data plot (`observe.dat`) and in the joint ensemble figure (members left out), which used to stop with an error. With `PLOT_ONLY = False` and all member files present the script behaves as before. Tested on a synthetic ensemble (tests/test_rto_plot_only.py, 55 checks: whole script, original vs modified, default run identical in member files, plot calls and output; plot-only run leaves all member files untouched and plots the same members for the same `RANDOM_SEED`; missing files; no members; all plots off), with `femtic_viz` replaced by a recording stub and no real mesh; the plot functions themselves were not run here. AI-generated; review before production use.
-- **2026-12-03 (Claude Sonnet 5.5 (Anthropic)):** New `PLOT_SLICES_COMPARE` (default `False`) and `COMPARE_*` settings: reference model, perturbed prior and initial model side by side. Needs `femtic_viz.py` of the same date. Tested on a mock mesh only. AI-generated; review before production use.
-- **2026-12-03 (b) (Claude Sonnet 5.5 (Anthropic)):** Data plots: new `DAT_LAYOUT` (default `"site"`), `VIZ_SITE_NAMES`, `VIZ_SITE_SEED`; the same sites in all member figures. Tested on synthetic `observe.dat` files only. AI-generated; review before production use.
-- **2026-12-12 (Claude Sonnet 5.5 (Anthropic)):** Repair: patches had been applied twice; removed the duplicated changelog entries, `COMPARE_*` settings block, site-selection block and `PLOT_SLICES_COMPARE` plot section (compare figures were computed and written twice). Figures are unchanged. AI-generated; review before production use. Readme: added the 2026-12-03 features, which were missing.
+- **2026-12-12 (Claude Sonnet 5.5 (Anthropic)):** Repair: patches had been applied twice; removed the duplicated changelog entries, `COMPARE_*` settings block, site-selection block and `PLOT_SLICES_COMPARE` plot section (compare figures were computed and written twice). Figures are unchanged. AI-generated; review before production use.
+
+## 2026-12-13 -- compare figure replaces the single-model figures
+
+(Claude Sonnet 5.5, Anthropic; AI-generated, review before production use.)
+
+- `PLOT_SLICES_COMPARE = True` switches `PLOT_MODEL` and `PLOT_SLICES_QC` off.
+- The figure `<member>/rto_compare<PLOT_STR>.pdf` is drawn like the
+  single-model figures (km axes, equal aspect, sites): one row per entry of
+  `COMPARE_SLICES`, one column per model (reference model, perturbed prior,
+  initial model). It follows the `MOD_*` settings (before: `ENS_*`).
+- `COMPARE_SLICES` default: maps at 1, 3 and 5 km (below model z = 0) and the
+  W-E section through IDDP1 (lat 65.71588). `COMPARE_MARKERS` marks IDDP1
+  (lon -16.76452).
+- Fixed: lat/lon positions in `COMPARE_SLICES` raised `TypeError`.
+- Data figures (also `femtic_gst_prep.py`): the legend lists every component
+  as original and as perturbed data.
+
+### 2026-12-13 -- memory of the slice figures
+
+(Claude Sonnet 5.5, Anthropic; AI-generated, review before production use.)
+Each slice figure is freed before the next one is drawn (`gc.collect()`).
+
+### 2026-12-15 -- error floor and ceiling (`RESET_ERRORS`)
+
+(Claude Sonnet 5.5, Anthropic; AI-generated, review before production use.)
+`ERR_FLOOR`, `ERR_CEIL` and `ERR_LIMIT_REF` in the `RESET_ERRORS` block, passed to `ens.generate_data_ensemble`:
+
+- **Layout.** `[MT, VTF, PT]` like `errors`; each entry is `[]` (no limit), `[x]` (all components) or one value per column
+  (8 for MT, 4 for VTF and PT; the Re and Im column of a pair get the same value). `None` for a column = no limit there.
+  `sigma := min(max(sigma, floor), ceil)`.
+- **Units.** MT: fraction of `sqrt(|Zxy| * |Zyx|)` of the same site and frequency, from the as-read data
+  (`err_limit_ref = "offdiag"`, default; `[0.03]` = 3 % of that amplitude for every impedance component, the usual floor of
+  MT inversion; it follows the frequency dependence of Z), or ohm (`err_limit_ref = "abs"`; observe.dat holds SI impedance,
+  1 mV/km/nT = 4*pi*1e-4 ohm). VTF and PT: always absolute (dimensionless). A frequency without off-diagonal
+  amplitude is left as it is.
+- **Order.** The limits act on the errors after the reset from `errors` (or on the errors read from the file where `errors`
+  is empty) and before the perturbation, so the written error column and the drawn noise both follow them. `scalfac`
+  scales only the perturbation.
+- **Unused data.** Errors that are not finite or <= 0 (FEMTIC does not use these components; also data that are exactly
+  zero after the reset) are never changed, so a limit cannot bring them back.
+- A floor above the ceiling of the same column, a negative or infinite limit, a wrong length and an unknown
+  `err_limit_ref` raise `ValueError`. With `out=True` the number of errors raised / lowered is printed per block.
+
+```python
+RESET_ERRORS = True
+ERR_FLOOR = ([0.03], [0.02], [0.02])   # MT: 3 % of sqrt(|Zxy*Zyx|); VTF, PT: absolute
+ERR_CEIL  = ([0.50], [], [])           # MT: at most 50 % of it; none for VTF, PT
+```
+
+Defaults give the same member files as before. The reset (and with it the limits) runs inside the data perturbation, so
+it needs `PERTURB_DAT = True`; the script prints a note if `RESET_ERRORS = True` and `PERTURB_DAT = False`. Needs
+`femtic.py` and `ensembles.py` of the same date. Tested on synthetic observe.dat files only.

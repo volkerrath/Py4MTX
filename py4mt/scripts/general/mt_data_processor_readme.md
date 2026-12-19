@@ -19,6 +19,7 @@ Batch MT station processing script.
 | Modified | 2026-11-20 — one preset frequency grid for all stations (`freq_range`, `anchor`, `extrap_decades`), each station on the part of it that its band covers, interpolation first; `MANUFACTURER = "auto"` (FT convention detected from the data); `observe` token in `OUT_FILES` (FEMTIC `observe.dat` with dummy VTF stations); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use |
 | Modified | 2026-12-02 -- new stage `EDIT_DATA`: delete sites / frequencies / data types, given as lists, from an existing FEMTIC `observe.dat` or ModEM data file (new module `data_edit.py`); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use |
 | Modified | 2026-12-02 (b) -- `EDIT_DUMMY_VTF = "add" | "remove"`: add the dummy VTF stations of the FEMTIC manual to an `observe.dat` or remove them (engine of `femtic_add_dummy_vtf.py`, now in `data_edit.py`); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use |
+| Modified | 2026-12-15 -- `WORKFLOW`: the processing stages (interpolate, smooth, decimate, rotate, derived, set_errors) in an order and with parameters given as a list; new stages `smooth` (`smooth_data`) and `decimate` (`decimate_data`); `smooth_pars`, `decim_pars`; `WORKFLOW = None` gives the old result; Claude Sonnet 5.5 (Anthropic), AI-generated, review before use |
 
 ## Purpose
 
@@ -36,7 +37,8 @@ saved at the end.
 2. **Frequency grid** (`INTERPOLATE = True`): one preset grid for the survey,
    `data_proc.common_freq_grid()`; the report names the stations that get only
    part of it.
-3. **Per station**: interpolate onto the part of the grid that the station's
+3. **Per station** (with `WORKFLOW` set: **per stage**, see "Processing sequence" below):
+   interpolate onto the part of the grid that the station's
    band covers (first, so that everything below lives on these frequencies),
    phase tensor, invariants, errors (set / floor), rotation, rho/phi,
    D+/rho+ test, then the exports and plots.  A station without any grid
@@ -175,6 +177,57 @@ interp_pars = {
 - The interpolation runs **first**: phase tensor, invariants, errors and rho/phi
   are computed on the new frequencies.  Error arrays are interpolated linearly in
   log f (the spline gave negative variances).
+
+### Processing sequence (`WORKFLOW`), smoothing and decimation
+
+`WORKFLOW = None` (default) runs the stages in the fixed order of the switches, as before (checked: all output files of a test
+set are identical to those of the version of 2026-12-13, for several switch settings).  With a **list** the stages run in
+that order, each one over all stations before the next one starts (so a survey-wide grid is known to a later
+`decimate`); `INTERPOLATE`, `SET_ERRORS` and `ROTATE` are then not used (a note says so).  An entry is `"name"` or
+`("name", {parameters})`; the parameters replace the defaults of the stage, and a stage may appear several times.
+
+| stage | defaults from | does |
+|---|---|---|
+| `"interpolate"` | `interp_pars` | survey grid, `interp_method` `gcvspline` / `pchip` / `gcv_full`; `freq_per_dec`, `n_freq` or `newfreqs` in the parameters replaces all grid keys of the defaults |
+| `"smooth"` | `smooth_pars` | `smooth_data`: `method` `"gcv"` or `"savgol"`, `gcv_alpha`, `z_normalise`, `window_decades`, `polyorder` |
+| `"decimate"` | `decim_pars` | `decimate_data`: `step` (every n-th frequency of the grid) or `freqs` |
+| `"rotate"` | `ANGLE` | `rotate_data` |
+| `"derived"` | `PHAS_TENS`, `INVARS` | phase tensor, invariants (`Zdet`, `Zssq`, `Zavg`) |
+| `"set_errors"` | `err_pars` | `set_errors` |
+
+Rho/phi and the D+ test are always computed at the end.
+
+**Suggested sequence** (smoothing noisy data, then a coarse grid):
+
+```python
+smooth_pars = {"method": "gcv", "gcv_alpha": 1.0, "z_normalise": True}
+WORKFLOW = [("smooth", {"method": "gcv"}),        # on the measured frequencies
+            "interpolate",                         # interp_pars, e.g. pchip, n_freq 24
+            "derived",
+            "set_errors"]
+```
+
+The spline smoother accepts irregular frequencies, so no interpolation is needed before it, and a
+smoothed curve is then resampled with `pchip` (which has no smoothing of its own).  Savitzky-Golay needs equally
+spaced log f, hence the dense grid first:
+
+```python
+WORKFLOW = [("interpolate", {"freq_per_dec": 20, "n_freq": None, "extrap_decades": 0.0}),
+            ("smooth", {"method": "savgol", "window_decades": 0.7}),
+            ("decimate", {"step": 5}),             # 20 per decade -> 4 per decade
+            "derived", "set_errors"]
+```
+
+Rules, checked before any station is processed (an error stops with a message):
+
+- `derived` must come after `interpolate`, `smooth` and `decimate` (it belongs to the data of that moment); it is run at the end if it
+  is not in the list.  Put it before `set_errors` if `PT_abs` is to be applied (a warning otherwise).
+- `decimate` without `freqs` needs an earlier `interpolate`.
+- Unknown stage names, `smooth` / `interp_method` names and an empty list stop the script.
+- A station that cannot be smoothed (fewer than 5 frequencies, or no equal spacing for `savgol`) is kept unsmoothed with a
+  warning; if no station can be smoothed, the script stops.
+- The errors are not changed by `smooth` or `decimate`; `extrapolated` flags set by an earlier `interpolate` are kept by a later one.
+- The smoothing report lists, per station, the largest change of Z in units of the standard deviation and of T in absolute value.
 
 ### Rotation (when `ROTATE = True`)
 
@@ -427,3 +480,31 @@ settings `EDIT_SITE_TYPE`, `EDIT_DUMMY_ID_OFFSET`, `EDIT_DUMMY_REUSE`, `EDIT_DUM
 "add" equals that of the script in 512 combinations), `test_data_edit.py` (97).  Run through the script in
 `EDIT_ONLY` mode on a synthetic file: add (seafloor), add together with a deleted site and frequency, remove;
 a ModEM file with `EDIT_DUMMY_VTF` stops with a message.  Not tried on your data.
+
+## Changes 2026-12-13 (station plots)
+
+Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.
+
+- `PLTARGS["xlim"]` sets the period range of all panels; `None` (or a `None` end) = full decades
+  around the station's periods.  Before, the plot calls overwrote it with `(1e-4, 1e3)`.
+- `PLOT_YLIM` holds the y limits per panel type (`rho`, `phase`, `tipper`, `pt`); a
+  `PLTARGS["ylim"]` other than `None` applies to all panels.
+- The D+ test gets standard deviations (it got variances).
+- Error bands: see `data_viz_readme.md`, 2026-12-13.
+
+## Changes 2026-12-13 (b) (interpolation method)
+
+Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.  `interp_pars["interp_method"]`:
+`"gcvspline"` (default, unchanged results), `"pchip"` (interpolation through the data) or `"gcv_full"`
+(GCV minimum searched over the whole lambda range); table in `data_proc_readme.md`.  An unknown value stops the
+script before the station loop.
+
+## Changes 2026-12-15 (processing sequence, smoothing, decimation)
+
+Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.
+
+- New list `WORKFLOW` (default `None` = the old fixed order) and the stages `smooth` and `decimate`; parameters in `smooth_pars`
+  and `decim_pars`.  Details and rules above, functions in `data_proc_readme.md`.
+- `interp_pars`, `err_pars` and `ANGLE` are always defined (they were only set when their switch was on), so that the stages can
+  be used from the list.
+- The coverage table needs a grid; with a list without `interpolate` it is not printed.

@@ -13,7 +13,7 @@ estimated distortion matrix of that site.
 @author vrath
 @project py4mt
 @created 2026-11-13
-@modified 2026-11-27
+@modified 2026-12-13
 
 AI-GENERATED CODE NOTICE
 ------------------------
@@ -149,6 +149,11 @@ Provenance
                 panel_size of plot_orig_vs_corrected (before: 5.0 x 3.8 inch,
                 fixed in the code; the default is the same size).
                 AI-generated; review before use.
+    2026-12-13  Claude Sonnet 5.5 (Anthropic)
+                Data plots pass pert_label ("corrected" / "distorted") to
+                femtic_viz.plot_data_ensemble, whose legend now names the two
+                data sets. Needs the femtic_viz.py of the same date. Not run
+                here (syntax checked). AI-generated; review before use.
 """
 
 from __future__ import annotations
@@ -789,7 +794,7 @@ def plot_orig_vs_corrected(path_orig: str, path_new: str, rows: List[dict], *,
         plt.close(fig)
 
     common = dict(what=what_l, comps=comps, show_errors=show_errors,
-                  perlims=period_limits, out=False,
+                  perlims=period_limits, out=False, pert_label=new_word,
                   phase_wrap_mode=phase_wrap_mode, phase_wrap_style=phase_wrap_style)
     width, height = (round(float(v) / 2.54, 6) for v in panel_size)  # cm -> inch
     figsize = (width * len(what_l), height)
