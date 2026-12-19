@@ -19,9 +19,10 @@ Volker Rath (2019).
 | Original author | Rakib Hassan (Geoscience Australia) — 2017/10/17 |
 | Python port | rakib.hassan@ga.gov.au — 2018 |
 | py4mt adaptation | Volker Rath (DIAS) — 2019 (colorbar, sizes) |
-| Modified | 2026-11-11 — `figureTitle` (Claude Sonnet 5.5, AI-generated, review before use) |
 
 ---
+
+Change history: [plotrjmcmc_changelog.md](plotrjmcmc_changelog.md)
 
 ## Overview
 

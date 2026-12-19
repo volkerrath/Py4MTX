@@ -12,15 +12,8 @@ Generate a synthetic model ensemble from a posterior covariance matrix.
 | Inversion code | FEMTIC |
 | README generated | 2 March 2026 by Claude (Anthropic), from cleaned source |
 
-## Provenance
-
-| Date       | Author | Change                                       |
-|------------|--------|----------------------------------------------|
-| 2025       | vrath  | Created.                                     |
-| 2026-03-03 | Claude | Renamed user-set parameters to UPPERCASE.    |
-| 2026-08-13 | Claude Sonnet 5 | Added `femtic_ens_from_covar_summary.md` output at end of run: user-set (UPPERCASE) parameters, script path, and run date/time. |
-| 2026-10-28 | Claude Sonnet 5.5 (Anthropic) | The parameter summary `femtic_ens_from_covar_summary.md` is now written to `NEW_ENSEMBLE_DIR` (the working directory set in the script) instead of next to the script: `utl.write_param_summary(fname, out_dir=NEW_ENSEMBLE_DIR)`. Needs the `util.py` of the same date. AI-generated; review before production use. |
-| 2026-11-22 | Claude Sonnet 5.5 (Anthropic) | `femtic_ens_from_covar_summary.md` ends with the contents of the results `.npz` that was read (`COVAR_RESULTS`): every key with shape, type and meaning (`fem.append_results_contents()`; needs the `femtic.py` of the same date). Nothing else changes. AI-generated; review before production use. |
+Created 2025 (vrath).
+Change history: [femtic_ens_from_covar_changelog.md](femtic_ens_from_covar_changelog.md)
 
 ## Purpose
 

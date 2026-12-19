@@ -23,7 +23,7 @@ needed when working with the ModEM 3-D magnetotelluric inversion package.
 - NetCDF export:
   - `write_data_ncd(NCfile, Dat, Site, Comp, ...)`
 
-### Data-misfit helpers (observed vs. calculated data) -- added 2026-09-26
+### Data-misfit helpers (observed vs. calculated data)
 
 For `modem_data_misfit.py` (crossplot/histogram/Q-Q diagnostics, modelled
 on `femtic_data_misfit.py`). Unlike FEMTIC's `results_iterN.h5`, which
@@ -366,18 +366,8 @@ kl_truncation_analysis(rho_target, modes, mean_m, shape=shape, singular_values=s
 - Be consistent about whether a model is stored in **linear resistivity** or **log-transformed** values.
   The `trans` argument in readers/writers controls this.
 
-## Changelog
+---
 
-### Changelog (2026-09-26) --- data-misfit helpers
+## Provenance
 
-Claude Sonnet 5 (Anthropic), 2026-09-26: added `read_data_rows`,
-`read_data_calc`, `match_data_rows`, `read_data_misfit`,
-`modem_is_real_only_datatype`, `MODEM_REAL_ONLY_DATATYPES`,
-`MODEM_COMPLEX_DATATYPES` (placed just after `read_data()`), for the new
-`modem_data_misfit.py` script (observed-vs-calculated crossplot/
-histogram/Q-Q diagnostics, modelled on `femtic_data_misfit.py`). Real-
-valued vs. complex data rows are now told apart by column count (10 vs.
-11), resolving the ambiguity `modem_data_split.py`'s `parse_modem_dat()`
-flags as an unverified assumption. AI-generated; verified with
-`ast.parse()` and a synthetic-data smoke test (see
-`modem_data_misfit_readme.md`), not yet run against real ModEM output.
+Change history: [modem_changelog.md](modem_changelog.md)

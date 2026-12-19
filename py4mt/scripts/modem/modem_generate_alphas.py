@@ -9,6 +9,8 @@ bounds.
 
 @author: vrath (Nov 2024)
 Cleanup: 4 Mar 2026 by Claude (Anthropic)
+
+Changelog: modem_generate_alphas_changelog.md
 """
 
 import os

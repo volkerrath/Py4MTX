@@ -274,14 +274,11 @@ and `LATEX_STANDALONE`.
 
 ---
 
-## Provenance
 
-| Date | Author | Note |
-|---|---|---|
-| 2026-06-10 | Claude Sonnet 4.6 (Anthropic) | Created. |
-| 2026-08-13 | Claude Sonnet 5 (Anthropic) | Added `femtic_summarize_observe_dat_summary.md` output after CLI argument parsing: writes the resolved `paths` argument, script path, and run date/time via a self-contained, stdlib-only helper. |
-| 2026-10-24 | Claude Sonnet 5.5 (Anthropic) | Added the usual Py4MTX header (`PY4MTX_DATA` / `PY4MTX_ROOT` from the environment, `py4mt/modules` and `py4mt/scripts` on `sys.path`, `version` / `util` title line). With `femtic.py` now found, the table is printed by the script in plain ASCII instead of `femtic._print_observe_summary()` (Unicode box characters); parsing stays with `femtic.py`. Added a USER SECTION (`PATHS`); the fallback message now gives the import error; the fallback also counts dummy stations. README rewritten in plain ASCII with a real example. Tested with the real `femtic.py` and stub `version` / `util` / `ensembles` modules on a synthetic file; both parser routes gave identical tables. |
-| 2026-10-24 | Claude Sonnet 5.5 (Anthropic) | Added the optional LaTeX table: user parameters `LATEX_FILE`, `LATEX_CAPTION`, `LATEX_LABEL`, `LATEX_STANDALONE` and the builder `latex_table()`; one table for all files, with per-file block rows, a total row and escaped paths. Compiled with pdflatex (standalone use); printed output unchanged. |
+## Provenance
 
 AI-generated documentation (Claude, Anthropic; generated 2026-10-24). Review
 before production use.
+
+Created 2026-06-10 (Claude Sonnet 4.6 (Anthropic)). AI-generated; review before use.
+Change history: [femtic_summarize_observe_dat_changelog.md](femtic_summarize_observe_dat_changelog.md)

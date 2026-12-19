@@ -152,6 +152,7 @@ grid instead of building a new joint one), decoupled from the
 clustering step: Claude (Anthropic), 2026-08-02.
 License: GNU General Public License v3 (GPL-3.0-or-later).
 AI-generated code — review before use in production.
+Changelog: interpolate_changelog.md
 """
 
 import os

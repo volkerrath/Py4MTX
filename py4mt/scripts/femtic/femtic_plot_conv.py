@@ -14,46 +14,8 @@ selected purely by name in PLOT_FIELDS, with no version/column-count
 switch anywhere in this script.
 
 @author: vrath
-
-Provenance:
-    2026-09-07  Claude Sonnet 5 (Anthropic)
-                Created. Uses fem.read_cnv(source, columnar=True) and
-                reads exclusively from its "data" dict (the optional,
-                columnar=True-only entry: column name -> full 1-D array
-                over the run's convergence history) for every quantity
-                plotted here, rather than re-deriving arrays by looping
-                over "rows" by hand -- this script's whole purpose is
-                showing entire per-iteration columns, which is exactly
-                what the columnar output was added for. One or more run
-                directories are supported (RUN_DIRS explicit list, or a
-                WORK_DIR + SEARCH_STRNG glob when RUN_DIRS is None); a
-                single directory is just a one-element case of the same
-                path. Retrials (multiple rows sharing one Iter#) are
-                plotted against a running row index (0, 1, 2, ...), not
-                Iter# itself, so every row is visible rather than several
-                rows overplotting at the same x position.
-    2026-10-28  Claude Sonnet 5.5 (Anthropic)
-                The parameter summary femtic_plot_conv_summary.md is now
-                written to the working directory set in this script
-                (WORK_DIR) instead of next to the script:
-                utl.write_param_summary(fname, out_dir=WORK_DIR). Needs
-                the util.py of the same date (new out_dir argument).
-                AI-generated; review before production use.
-    2026-11-11  Claude Sonnet 5.5 (Anthropic)
-                PLOT_TITLE takes the forms of the title settings of all plot
-                scripts: "auto" (the default text, "FEMTIC convergence
-                history"), None / False / "" (no title), text (placeholders
-                {n_runs}, {fields}) or a dict {"default": spec}; resolved by
-                fviz.resolve_title() (femtic_viz.py of the same date). The
-                figure with the default setting is unchanged. AI-generated;
-                review before production use.
-    2026-11-11b Claude Sonnet 5.5 (Anthropic)
-                New setting CNV_FILE (one name or a list of candidate names
-                of the convergence file; default ["femtic.cnv",
-                "FEMTIC-DABIC.cnv"]), passed to fem.read_cnv(); a run
-                directory without any of them is skipped with a message.
-                Needs the femtic.py of the same date. AI-generated; review
-                before production use.
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: femtic_plot_conv_changelog.md
 """
 
 import os

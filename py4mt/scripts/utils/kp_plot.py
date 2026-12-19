@@ -53,21 +53,10 @@ Notes
     Kp values are sampled at three-hour intervals.
     By default, only definitive GFZ Kp values are requested.
 
-
 Author: Volker Rath (DIAS)
 Created with the help of ChatGPT (GPT-6) on 2026-10-17
-
-Changes
--------
-2026-11-11  --title / plot_kp(title=...): "auto" (default) = the title of
-            before; "" (or None) = no title; any other text is used as given,
-            with {start} and {end} replaced by the first and last date of the
-            data. Claude Sonnet 5.5 (Anthropic), AI-generated, review before
-            use.
-2026-11-27  --size WIDTH HEIGHT / plot_kp(size=...): figure size in cm
-            (default 33.02 x 11.43 = the former 13 x 4.5 inch, fixed in the
-            code). Claude Sonnet 5.5 (Anthropic), AI-generated, review
-            before use.
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: kp_plot_changelog.md
 """
 
 import argparse

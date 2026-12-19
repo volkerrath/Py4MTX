@@ -98,6 +98,5 @@ Needs the environment variable `PY4MTX_ROOT`.
 
 ## Provenance
 
-| Date | Author | Description |
-|------|--------|-------------|
-| 2026-11-23 | Claude Sonnet 5.5 (Anthropic) | Created. Built from `femtic_lcurve_post.py` and `fem.get_nrms`. AI-generated; review before production use. |
+Created 2026-11-23 (Claude Sonnet 5.5 (Anthropic)). AI-generated; review before use.
+Change history: [femtic_initial_post_changelog.md](femtic_initial_post_changelog.md)

@@ -29,6 +29,7 @@ Imported by:
 @author:   Volker Rath (DIAS)
 @project:  py4mt — Python for Magnetotellurics
 @created:  2026-05-12 — VR / Claude Sonnet 4.6 (Anthropic)
+Changelog: coupling_interp_changelog.md
 """
 
 from __future__ import annotations

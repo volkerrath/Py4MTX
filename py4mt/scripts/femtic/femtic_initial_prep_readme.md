@@ -141,6 +141,5 @@ Needs the environment variable `PY4MTX_ROOT`.
 
 ## Provenance
 
-| Date | Author | Description |
-|------|--------|-------------|
-| 2026-11-23 | Claude Sonnet 5.5 (Anthropic) | Created as `femtic_initial.py`, renamed to `femtic_initial_prep.py` the same day. Modelled on `femtic_lcurve_prep.py`; model written with `fem.insert_model`. AI-generated; review before production use. |
+Created 2026-11-23 (Claude Sonnet 5.5 (Anthropic)). AI-generated; review before use.
+Change history: [femtic_initial_prep_changelog.md](femtic_initial_prep_changelog.md)

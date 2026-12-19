@@ -28,8 +28,8 @@ Contents: [Files](#files),
 [Other differences from the Fortran](#other-differences-from-the-fortran),
 [Messages](#messages), [Limitations](#limitations),
 [Observations on py4mt](#observations-on-py4mt-commit-21807c5-nothing-was-changed-there),
-[Verification](#verification-2026-11-28), [Not ported](#not-ported),
-[References](#references), [Changelog](#changelog).
+[Not ported](#not-ported),
+[References](#references).
 
 ## Files
 
@@ -686,34 +686,6 @@ The source gives the propagated error only (see "Bands").
    log10(f) with rtol 1e-2, so one row can enter several frequency folders: 170
    table rows gave 225 points in 156 folders.
 
-## Verification (2026-11-28)
-
-Commands, run from the top folder of the unpacked zip:
-
-    PYTHONPATH=py4mt/modules PY4MTX_ROOT=<repo> python -m pytest tests/test_dimens.py
-    PYTHONPATH=py4mt/modules python tests/check_against_fortran.py <dir with the .f files>
-
-`<repo>` is a py4mtx checkout (for load_edi and the sample data; the tests that
-need it are skipped without it).
-
-- Tests: 192 passed. Synthetic tensors, small EDI files written by the tests,
-  the sample collections of py4mt (phase tensor compared with
-  `data_proc.compute_pt`, after conjugation of exp(-iwt) data).
-- Cross-check: line ranges of the original source, translated mechanically to
-  Python (lines 751 and 1400 corrected first), compared with the module in compat
-  mode using identical random deviates. 24000 tensors, all ten codes present, no
-  class mismatch; invariants, resistivity and their errors agree to 7e-16; phase,
-  distortion angles and the compared angle errors to 3e-8 and strikes to 1.3e-6
-  (single-precision pi in the source); 40000 band class cases without mismatch;
-  15628 band averages to 1.6e-15.
-- The WAL results equal those of the previous version in both modes (6871
-  entries), except the band errors of the default mode, which now include the
-  scatter.
-- Not done: no Fortran compiler was available, so the compiled program was never
-  run and no WALDIM output was compared; the phase tensor and skews were not
-  compared with another program (formulas checked against the literature and
-  `compute_pt`).
-
 ## Not ported
 
 The Fortran EDI reader (replaced by load_edi), the param.cfg file (replaced by
@@ -755,22 +727,8 @@ Not in dimens.bib (no DOI confirmed):
   conductivity anomaly in the southwestern United States. PhD thesis,
   Massachusetts Institute of Technology.
 
-## Changelog
+---
 
-- 2026-11-28  Claude Sonnet 5.5 (Anthropic): initial Python port of the
-  WALDIM 1.2 classification, with optional period/frequency bands.
-- 2026-11-28  Claude Sonnet 5.5 (Anthropic): (b) EDI reading through py4mt
-  load_edi; corrected rules are the default (waldim_compat=False); apparent
-  resistivity, phase, strike, twist, shear, errors and band averages;
-  write_results(); source errors corrected; driver script mt_dimens.py.
-- 2026-11-28  Claude Sonnet 5.5 (Anthropic): (c) site_parameters() and
-  save_site_npz(), one npz file per site.
-- 2026-11-28  Claude Sonnet 5.5 (Anthropic): (d) renamed to dimens.py; phase
-  tensor, skews, phase tensor class and time convention; reason codes; threshold
-  test; optional bootstrap; band errors with scatter; .npz input;
-  summarise_band(), survey_summary(), write_summary(); script
-  mt_dimensionality.py replaces mt_dimens.py; dimensionality maps in
-  femtic_plot_sitemap.py. AI-generated; review before production use.
-- 2026-11-28  Claude Sonnet 5.5 (Anthropic): readme completed (requirements,
-  function reference, parameter meanings, summary arrays, messages) and
-  reordered; no change of the module.
+## Provenance
+
+Change history: [dimens_changelog.md](dimens_changelog.md)

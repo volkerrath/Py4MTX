@@ -171,6 +171,9 @@ from coupling_entropy  import MutualInformationCoupling
 
 ---
 
+
 ## Authorship
 
 Volker Rath (DIAS) — 2026-05-12, Claude Sonnet 4.6 (Anthropic)
+
+Change history: [joint_coupling_changelog.md](joint_coupling_changelog.md)

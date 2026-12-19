@@ -9,6 +9,8 @@ Split: separate a merged Jacobian by frequency band, component, data type,
 
 @author: vrath
 Cleanup: 4 Mar 2026 by Claude (Anthropic)
+
+Changelog: modem_jac_splitmerge_changelog.md
 """
 
 import os

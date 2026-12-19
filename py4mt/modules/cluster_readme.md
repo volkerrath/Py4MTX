@@ -76,3 +76,9 @@ print(f"Centroids:\n{centroids}")
 ---
 
 Author: Volker Rath (DIAS)
+
+---
+
+## Provenance
+
+Change history: [cluster_changelog.md](cluster_changelog.md)

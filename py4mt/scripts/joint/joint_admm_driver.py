@@ -30,11 +30,9 @@ Coupling classes implementing this interface are in ``joint_coupling.py``:
 @author:   Volker Rath (DIAS)
 @project:  py4mt — Python for Magnetotellurics
 @created:  2026-05-12 with the help of Copilot
-@modified: 2026-05-12 — py4mt header, VR / Claude Sonnet 4.6 (Anthropic)
-@modified: 2026-05-12 — coupling-agnostic, fix_method option,
-           VR / Claude Sonnet 4.6 (Anthropic)
-@modified: 2026-05-12 — docstring updated to reference joint_coupling.py,
-           VR / Claude Sonnet 4.6 (Anthropic)
+@modified: 2026-12-19
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: joint_admm_driver_changelog.md
 """
 
 from __future__ import annotations

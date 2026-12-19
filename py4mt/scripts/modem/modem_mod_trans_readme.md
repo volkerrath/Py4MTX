@@ -13,6 +13,8 @@ Convert a ModEM model file to UBC and/or RLM (CGG) format.
 | README generated | 2 March 2026 by Claude (Anthropic), from cleaned source |
 | Last cleanup | 4 March 2026 by Claude (Anthropic) |
 
+Change history: [modem_mod_trans_changelog.md](modem_mod_trans_changelog.md)
+
 ## Purpose
 
 Reads a ModEM `.rho` model file and writes it in one or more alternative
@@ -24,14 +26,6 @@ formats used by other modelling/visualisation packages.
 |--------|---------------|---------|
 | UBC | `.mod` + `.mesh` | UBC-GIF software suite |
 | RLM / CGG | `.rlm` | CGG proprietary tools |
-
-## Changes in this cleanup (4 Mar 2026)
-
-| Change | Description |
-|--------|-------------|
-| **UPPERCASE config** | All configuration constants renamed to `UPPER_SNAKE_CASE` (`RHOAIR`, `BLANK`, `IN_FMT`, `OUT_FMT`, `IN_MOD`, `LAT`, `LON`). |
-| **Runtime variable** | `OutMod` renamed to `OUT_MOD` for consistency. |
-| **Provenance line** | Added cleanup date to docstring. |
 
 ## Configuration
 

@@ -114,9 +114,5 @@ Needs the environment variable `PY4MTX_ROOT`.
 
 ## Provenance
 
-| Date | Author | Description |
-|------|--------|-------------|
-| 2026-11-17 | Claude Sonnet 5.5 (Anthropic) | Created. AI-generated; review before production use. |
-| 2026-11-17 | Claude Sonnet 5.5 (Anthropic) | Renamed from `femtic_lcurve.py` to `lcurve_prep.py`; no code change. |
-| 2026-11-17 | Claude Sonnet 5.5 (Anthropic) | Renamed again, `lcurve_prep.py` to `femtic_lcurve_prep.py` (same naming as `femtic_lcurve_plot.py`); no code change. |
-| 2026-11-17 | Claude Sonnet 5.5 (Anthropic) | Readme only: workflow table extended by `femtic_lcurve_post.py`; no code change. |
+Created 2026-11-17 (Claude Sonnet 5.5 (Anthropic)). AI-generated; review before use.
+Change history: [femtic_lcurve_prep_changelog.md](femtic_lcurve_prep_changelog.md)

@@ -23,6 +23,8 @@ Revision History:
 
 @author: vrath
 Cleanup: 4 Mar 2026 by Claude (Anthropic)
+
+Changelog: mt_plot_rjmcmc_changelog.md
 """
 
 import os

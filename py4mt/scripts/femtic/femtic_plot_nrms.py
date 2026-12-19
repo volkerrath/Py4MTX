@@ -32,7 +32,7 @@ threshold highlights outlier sites with a coloured marker ring.
 @author vrath
 @project py4mt
 @created 2026-09-13
-@modified 2026-11-27
+@modified 2026-12-19
 
 AI-GENERATED CODE NOTICE
 -------------------------
@@ -100,6 +100,8 @@ pre-downloaded GeoTIFF via SRTM_LOCAL_FILE (only required if
 BASEMAP_ENABLE = True)
 femtic.py, util.py (py4mt) importable on
 PYTHONPATH / same directory
+
+Changelog: femtic_plot_nrms_changelog.md
 """
 
 from __future__ import annotations

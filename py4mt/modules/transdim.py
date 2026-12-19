@@ -71,12 +71,11 @@ References
 @author:    Volker Rath (DIAS) / Claude (Opus 4.6, Anthropic)
 @project:   py4mt — Python for Magnetotellurics
 @created:   2026-03-07 — split from transdimensional_mcmc_parallel.py
-@modified:  2026-03-07 — viz split into transdim_viz.py
-@modified:  2026-03-09 — helpers moved from mt_transdim1d.py; Z_det and
-                          Z-component likelihood support added
+@modified:  2026-12-19
 
 Author: Volker Rath (DIAS)
 Created with the help of ChatGPT (GPT-5 Thinking) on 2026-03-11 UTC
+Changelog: transdim_changelog.md
 """
 
 from __future__ import annotations

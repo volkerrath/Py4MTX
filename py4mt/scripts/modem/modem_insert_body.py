@@ -8,6 +8,8 @@ smoothing, and writes the modified model.
 
 @author: vrath
 Cleanup: 4 Mar 2026 by Claude (Anthropic)
+
+Changelog: modem_insert_body_changelog.md
 """
 
 import os

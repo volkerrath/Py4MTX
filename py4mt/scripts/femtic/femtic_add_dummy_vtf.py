@@ -104,6 +104,8 @@ Usage
     python femtic_add_dummy_vtf.py                       # uses the USER SECTION
     python femtic_add_dummy_vtf.py in.dat out.dat        # override file names
     python femtic_add_dummy_vtf.py in.dat out.dat seafloor
+
+Changelog: femtic_add_dummy_vtf_changelog.md
 """
 
 import sys

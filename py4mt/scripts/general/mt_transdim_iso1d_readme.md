@@ -117,7 +117,7 @@ An isotropic 5-layer starting model (`MODEL0`) is provided in-file.  Set
 
 ### Titles and colour bars
 
-Added 2026-11-11 (%s, AI-generated, review before use). Defaults give the figures of before. They need the `transdim_viz.py` of the same date (new keywords, see `transdim_viz_readme.md`).
+Defaults give the figures of before. They need the `transdim_viz.py` of the same date (new keywords, see `transdim_viz_readme.md`).
 
 | Constant | Default | Description |
 |----------|---------|-------------|
@@ -187,3 +187,9 @@ python mt_transdim_iso1d.py
 Author: Volker Rath (DIAS)
 Created: 2026-03-07, Claude (Opus 4.6, Anthropic)
 Modified: 2026-03-09 — Z_det likelihood; helpers moved to transdim.py
+
+---
+
+## Provenance
+
+Change history: [mt_transdim_iso1d_changelog.md](mt_transdim_iso1d_changelog.md)

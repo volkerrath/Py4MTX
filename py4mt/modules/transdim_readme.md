@@ -10,9 +10,9 @@ Library modules for transdimensional (rjMCMC) 1-D layered-earth inversion.
 | Author | Volker Rath (DIAS) / Claude (Opus 4.6, Anthropic) |
 | Part of | **py4mt** — Python for Magnetotellurics |
 | Created | 2026-03-07 — split from `transdimensional_mcmc_parallel.py` |
-| Modified | 2026-03-07 — QC and posterior-model summary plots |
-| Modified | 2026-03-07 — impedance/PT data fit, aniso histograms, depth/freq scale options |
 | README generated | 7 March 2026 by Claude (Anthropic), from cleaned source |
+
+Change history: [transdim_changelog.md](transdim_changelog.md)
 
 ## Purpose
 

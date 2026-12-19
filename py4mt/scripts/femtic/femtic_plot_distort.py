@@ -23,7 +23,7 @@ limitations), and plotted as a 2x2 grid of per-parameter maps.
 @author vrath
 @project py4mt
 @created 2026-09-13
-@modified 2026-11-27
+@modified 2026-12-19
 
 AI-GENERATED CODE NOTICE
 -------------------------
@@ -78,6 +78,8 @@ rasterio, and either the `elevation` package (auto-download) or a
 pre-downloaded GeoTIFF via SRTM_LOCAL_FILE (only required if
 BASEMAP_ENABLE = True)
 femtic.py, util.py (py4mt) importable on PYTHONPATH / same directory
+
+Changelog: femtic_plot_distort_changelog.md
 """
 
 from __future__ import annotations

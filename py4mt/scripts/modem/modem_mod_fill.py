@@ -6,6 +6,7 @@ Fill a ModEM model with a uniform resistivity value, preserving air and sea cell
 Useful for creating prior/starting models from an existing mesh.
 
 @author: vrath
+Changelog: modem_mod_fill_changelog.md
 """
 
 import os

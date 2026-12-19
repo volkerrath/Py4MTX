@@ -8,39 +8,8 @@ filters by convergence (nRMS threshold), and performs dimensionality
 reduction using PCA or ICA (via scikit-learn).
 
 @author: vrath
-
-Provenance:
-    2025       vrath   Created (as femtic_decomp_ens.py).
-    2026-03-03 Claude  Renamed file to femtic_ens_decomp.py;
-                       renamed user-set parameters to UPPERCASE.
-    2026-08-13 Claude Sonnet 5 (Anthropic)
-                       Added femtic_ens_decomp_summary.md output at end of
-                       run: writes user-set (UPPERCASE) parameters, script
-                       path, and run date/time via utl.write_param_summary().
-    2026-10-28  Claude Sonnet 5.5 (Anthropic)
-                       The parameter summary femtic_ens_decomp_summary.md
-                       is now written to the working directory set in this
-                       script (ENSEMBLE_DIR) instead of next to the
-                       script: utl.write_param_summary(fname,
-                       out_dir=ENSEMBLE_DIR). Needs the util.py of the
-                       same date (new out_dir argument). AI-generated;
-                       review before production use.
-    2026-11-11  Claude Sonnet 5.5 (Anthropic)
-                       New setting CNV_FILE (one name or a list of candidate
-                       names of the convergence file; default
-                       ["femtic.cnv", "FEMTIC-DABIC.cnv"]). The file is found
-                       with fem.find_cnv_file() and its last row is read by
-                       column name (fem.read_cnv_last()) instead of fixed
-                       positions 0 and 8, which fitted only the layout with
-                       distortion columns. Needs the femtic.py of the same
-                       date. AI-generated; review before production use.
-    2026-11-22  Claude Sonnet 5.5 (Anthropic)
-                       femtic_ens_decomp_summary.md now ends with the
-                       contents of the results .npz written (ENSEMBLE_RESULTS,
-                       PCA.npz): every key with shape and type
-                       (fem.append_results_contents(), femtic.py of the same
-                       date). Nothing else changes. AI-generated; review
-                       before production use.
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: femtic_ens_decomp_changelog.md
 """
 
 import os

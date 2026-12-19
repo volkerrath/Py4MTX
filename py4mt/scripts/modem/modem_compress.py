@@ -20,6 +20,8 @@ Methods implemented
 
 @author: vrath
 Written: April 2026
+
+Changelog: modem_compress_changelog.md
 """
 
 import os

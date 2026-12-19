@@ -19,7 +19,7 @@ resistivity block). Both directions are supported:
 @author     vrath
 @project    py4mt
 @created    2026-10-04
-@modified   2026-10-07
+@modified   2026-12-19
 
 Method (what "volume-aware" means here)
 ---------------------------------------
@@ -97,26 +97,7 @@ Notice    : This code is AI-generated. Review and test it before any
             data test (see femtic_modem_trans_readme.md); NOT yet run
             against real ModEM / FEMTIC files.
 
-Changelog
----------
-2026-10-04  Claude Sonnet 5.5 (Anthropic): created.
-2026-10-05  Claude Sonnet 5.5 (Anthropic): added COORD_MODE="georef":
-            FEMTIC origin from site.dat bounding box / observe.dat
-            calibration sites, ModEM origin from the data file lat/lon
-            and X/Y; built-in UTM conversion (latlon_to_utm).
-2026-10-07  Claude Sonnet 5.5 (Anthropic): renamed modem_femtic_interp.py
-            -> femtic_modem_trans.py (and the readme accordingly); the
-            module name no longer implies model interpolation only, since
-            data transformation is to be added. No functional change.
-2026-10-07  Claude Sonnet 5.5 (Anthropic): optional observed-data
-            transformation (TRANSFORM_DATA): read_modem_data,
-            write_modem_data, read/write_femtic_observe, _run_data,
-            utm_to_latlon; run() split into _run_model() / _run_data().
-2026-11-29  Claude Sonnet 5.5 (Anthropic): calibration sites: "latlon"
-            coords are now [lat, lon] (before: [lon, lat]), new "lonlat"
-            = [lon, lat]; check against exchanged lat / lon
-            (_calib_latlon). BREAKING for "latlon" entries. Not run on
-            real data. AI-generated; review before production use.
+Changelog: femtic_modem_trans_changelog.md
 """
 from __future__ import annotations
 

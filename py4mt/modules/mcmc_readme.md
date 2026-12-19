@@ -269,6 +269,7 @@ load_site  →  ensure_phase_tensor  →  build_pymc_model  →  sample_pymc
                                                        build_summary_npz  →  save_summary_npz
 ```
 
+---
 
 ## Provenance
 
@@ -277,3 +278,5 @@ load_site  →  ensure_phase_tensor  →  build_pymc_model  →  sample_pymc
 - **Gaussian prior option:** added 2026-03-01 with the help of Claude (Opus 4.6, Anthropic)
 - **Matérn covariance kernels:** added 2026-03-01 with the help of Claude (Opus 4.6, Anthropic)
 - **This README:** generated 2026-03-01 with the help of Claude (Opus 4.6, Anthropic)
+
+Change history: [mcmc_changelog.md](mcmc_changelog.md)

@@ -819,3 +819,9 @@ Modified: 2026-11-20 (c) -- `read_sitelist()` docs: one UTM zone for all sites o
 Modified: 2026-11-20 (d) -- make_freq_grid_n(): exactly n_freq log-spaced frequencies including both limits; common_freq_grid(n_freq=...), freq_per_dec now optional (exactly one of the two); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
 Modified: 2026-12-13 -- `interpolate_data`: `interp_method` "gcvspline" / "pchip" / "gcv_full"; `INTERP_METHODS`, `check_interp_method`; Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
 Modified: 2026-12-15 -- `smooth_data` (GCV spline of envelope-normalised Z, or Savitzky-Golay; `gcv_alpha`), `decimate_data`, `SMOOTH_METHODS`, `check_smooth_method`; `_gcv_full_fitter(alpha=)`; Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
+
+---
+
+## Provenance
+
+Change history: [data_proc_changelog.md](data_proc_changelog.md)

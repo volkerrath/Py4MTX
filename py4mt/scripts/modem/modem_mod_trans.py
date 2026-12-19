@@ -5,6 +5,8 @@ Convert a ModEM model file to other formats (UBC, RLM/CGG).
 
 @author: vrath
 Cleanup: 4 Mar 2026 by Claude (Anthropic)
+
+Changelog: modem_mod_trans_changelog.md
 """
 
 import os

@@ -12,6 +12,8 @@ Generate depth-dependent smoothing alpha parameters for ModEM inversion.
 | Inversion code | ModEM |
 | README generated | 4 March 2026 by Claude (Anthropic), from cleaned source |
 
+Change history: [modem_generate_alphas_changelog.md](modem_generate_alphas_changelog.md)
+
 ## Purpose
 
 Reads a ModEM model to obtain the vertical mesh discretisation, then

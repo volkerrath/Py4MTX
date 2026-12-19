@@ -12,6 +12,8 @@ Fill a ModEM model with a uniform resistivity value.
 | Inversion code | ModEM |
 | README generated | 2 March 2026 by Claude (Anthropic), from cleaned source |
 
+Change history: [modem_mod_fill_changelog.md](modem_mod_fill_changelog.md)
+
 ## Purpose
 
 Reads an existing ModEM model, replaces all subsurface cells with a

@@ -8,6 +8,8 @@ applies air masking, sparsifies, and saves in compressed format.
 
 @author: vrath
 Cleanup: 4 Mar 2026 by Claude (Anthropic)
+
+Changelog: modem_jac_proc_changelog.md
 """
 
 import os

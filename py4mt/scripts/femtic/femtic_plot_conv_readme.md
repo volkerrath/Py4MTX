@@ -53,7 +53,7 @@ and to whether the `Beta`/`Distortion` (or ABIC/cross-gradient
 `LmdCG`/`CrossGra`/`MupdateMean`/`ABIC`) columns are present. `PLOT_FIELDS`
 entries are then matched to a run's actual column names case-insensitively
 (`"rms"`, `"Rms"`, `"RMS"` all resolve the same way) — see
-`femtic_readme.md`'s `read_cnv()` changelog for the full column-matching
+the `read_cnv()` entries of `femtic_changelog.md` for the full column-matching
 design.
 
 If a requested field is missing from a particular run's header (e.g.
@@ -191,13 +191,10 @@ python femtic_plot_conv.py
 
 ---
 
+
 ## Provenance
 
-| Date | Author | Note |
-|---|---|---|
-| 2026-09-07 | Claude Sonnet 5 (Anthropic) | Created. |
-| 2026-10-28 | Claude Sonnet 5.5 (Anthropic) | The parameter summary `femtic_plot_conv_summary.md` is now written to `WORK_DIR` (the working directory set in the script) instead of next to the script: `utl.write_param_summary(fname, out_dir=WORK_DIR)`. Needs the `util.py` of the same date. AI-generated; review before production use. |
-| 2026-11-11 | Claude Sonnet 5.5 (Anthropic) | `PLOT_TITLE` takes the forms of the title settings of all plot scripts (`"auto"` = the former text, which is still the default). The figure with the default is unchanged. Needs the `femtic_viz.py` of the same date. |
-| 2026-11-11 | Claude Sonnet 5.5 (Anthropic) | New `CNV_FILE` (one name or a list of candidate names; default `["femtic.cnv", "FEMTIC-DABIC.cnv"]`), passed to `fem.read_cnv()`. Needs the `femtic.py` of the same date. AI-generated; review before production use. |
-
 Author: Volker Rath (DIAS)
+
+Created 2026-09-07 (Claude Sonnet 5 (Anthropic)). AI-generated; review before use.
+Change history: [femtic_plot_conv_changelog.md](femtic_plot_conv_changelog.md)

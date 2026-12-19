@@ -8,38 +8,13 @@ or a tab-separated UTM list in km with depth ("femticpy").
 
 @author: sb & vr dec 2019
 Cleanup: 4 Mar 2026 by Claude (Anthropic)
-Modified: 2026-05-23 — use utm_zone_from_latlon / latlon_to_utm_zn after
-    reading each EDI; FEMTIC output now includes easting and northing after
-    sitenum; Claude Sonnet 4.6 (Anthropic)
-Modified: 2026-11-20 -- sites may lie in different UTM zones: by default ONE
-    zone is chosen for the whole survey (UTM_ZONE_MODE = "common", zone of
-    the mean position, util.utm_common_zone) and every site is projected
-    into it, so that eastings/northings share one grid.  The old behaviour
-    (own zone per site, which mixes grids when the survey crosses a zone
-    boundary) is UTM_ZONE_MODE = "per_site".  New: report of the zones the
-    sites belong to and of the grid scale range, warning when the scale
-    varies by more than UTM_MAX_SCALE_SPREAD, and a "#" comment line with the
-    zone at the top of the FEMTIC/CSV list (WRITE_ZONE_HEADER; all py4mt
-    readers skip "#" lines).  All EDIs are read first, the file is written
-    afterwards.  Claude Sonnet 5.5 (Anthropic)
-Modified: 2026-11-22 -- WHAT_FOR option "femticpy" (called "utm_py" in
-    mt_make_sitelist_more.py) merged in: tab-separated list written to
-    WORK_DIR + "Sitelist_UTM.csv" with name, easting [km], northing [km]
-    (2 decimals) and depth = -elev; no "#" lines.  The format is now resolved
-    once from WHAT_FOR (FORMAT: wal / femtic_site / kml / femticpy / other)
-    and used for the zone step, the file name and the rows; the file name is
-    printed after it is known.  A missing ELEV stops "femticpy" before
-    anything is written.  The FEMTIC site list option is now called
-    "femtic_site" (was "fem"/"femtic", default is "femtic_site"); options are
-    matched by their exact names, so "fem" and "femtic" now count as unknown
-    (same seven-column file, with a console note).  Common-zone logic of
-    2026-11-20 unchanged.  Claude Sonnet 5.5 (Anthropic)
 
-Provenance (changes of 2026-11-20 and 2026-11-22)
--------------------------------------------------
+Provenance
+----------
 Author    : Claude (Claude Sonnet 5.5, Anthropic)
 Generated : 2026-11-20 (common UTM zone), 2026-11-22 (WHAT_FOR "femticpy")
 Notice    : AI-generated code; review and test it before production use.
+Changelog: mt_make_sitelist_changelog.md
 """
 
 import os

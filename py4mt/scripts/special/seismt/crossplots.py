@@ -80,12 +80,8 @@ docstring for the full list of what moved there and, deliberately, what
 didn't.
 
 Authors: Svetlana Byrdina (SMB), Volker Rath (DIAS)
-
-Changes
--------
-2026-11-27  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
-            New settings FIG_SIZE and FIG_SIZE_3D [cm] (before: fixed in
-            the code, in inch; the defaults give the same figures).
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: crossplots_changelog.md
 """
 
 from pathlib import Path

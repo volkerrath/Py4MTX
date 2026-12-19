@@ -10,10 +10,9 @@ Plotting routines for transdimensional rjMCMC results.
 | Author | Volker Rath (DIAS) / Claude (Opus 4.6, Anthropic) |
 | Part of | **py4mt** — Python for Magnetotellurics |
 | Created | 2026-03-07 — split from `transdim.py` |
-| Modified | 2026-03-07 — QC and posterior-model summary plots |
-| Modified | 2026-03-07 — impedance/PT data fit, aniso histograms, depth/freq scale options |
-| Modified | 2026-11-11 — titles and colour bar position (Claude Sonnet 5.5, AI-generated, review before use), see *Titles and colour bars* |
 | README generated | 7 March 2026 by Claude (Anthropic), from cleaned source |
+
+Change history: [transdim_viz_changelog.md](transdim_viz_changelog.md)
 
 ## Purpose
 

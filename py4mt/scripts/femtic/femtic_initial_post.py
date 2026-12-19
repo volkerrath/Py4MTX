@@ -45,14 +45,8 @@ Output files (stem PLOT_NAME):
 @project:  py4mt -- Python for Magnetotellurics
 @inversion: FEMTIC
 
-Provenance:
-    2026-11-23  Claude Sonnet 5.5 (Anthropic)
-                Created (date generated: 2026-11-23).  Author: Claude,
-                Anthropic.  Built from femtic_lcurve_post.py (run
-                harvesting by glob, CNV_FILE, plot style, PLOT_TITLE via
-                fviz.resolve_title, report / npz / parameter summary) and
-                fem.get_nrms (best nRMS).
-                AI-generated code; review before production use.
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: femtic_initial_post_changelog.md
 """
 
 import os

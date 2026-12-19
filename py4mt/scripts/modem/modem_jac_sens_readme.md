@@ -13,6 +13,8 @@ Compute sensitivity (coverage) maps from a ModEM Jacobian.
 | README generated | 2 March 2026 by Claude (Anthropic), from cleaned source |
 | Last cleanup | 4 March 2026 by Claude (Anthropic) |
 
+Change history: [modem_jac_sens_changelog.md](modem_jac_sens_changelog.md)
+
 ## Purpose
 
 Reads a processed Jacobian and computes sensitivity for the full data
@@ -47,14 +49,6 @@ files in one or more formats.
 | `'comp'` | Component (ZXY, ZYX, TXR, PTXX, …). |
 | `'site'` | Measurement site. |
 | `'freq'` | Frequency band (defined by `PER_INTERVALS`). |
-
-## Changes in this cleanup (4 Mar 2026)
-
-| Change | Description |
-|--------|-------------|
-| **UPPERCASE config** | All configuration constants renamed to `UPPER_SNAKE_CASE` (`BLANK`, `RHOAIR`, `INP_FORMAT`, `OUT_FORMAT`, `MOD_EXT`, `WORK_DIR`, `J_NAME`, `J_FILE`, `M_FILE`, `M_ORIG`, `SIZ_EXTRACT`, `TOPO_EXTRACT`, `SPLITS`, `NO_REIM`, `NORM_LOCAL`, `PER_INTERVALS`, `TYPE`, `TRANSFORM`, `SENS_DIR`). |
-| **Unused variables** | Removed `rng` (never used). |
-| **Provenance line** | Added cleanup date to docstring. |
 
 ## Configuration
 

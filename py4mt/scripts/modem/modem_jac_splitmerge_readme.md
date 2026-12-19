@@ -13,6 +13,8 @@ Merge or split processed ModEM Jacobian files.
 | README generated | 2 March 2026 by Claude (Anthropic), from cleaned source |
 | Last cleanup | 4 March 2026 by Claude (Anthropic) |
 
+Change history: [modem_jac_splitmerge_changelog.md](modem_jac_splitmerge_changelog.md)
+
 ## Purpose
 
 **Merge:** Combines separate Jacobian files (e.g. impedance Z, tipper T,
@@ -41,14 +43,6 @@ Reads one merged Jacobian and writes subsets based on the `SPLIT` string:
 | `'site'` | Individual measurement site. |
 
 Multiple keywords can be combined: `SPLIT = 'dtype site freq comp'`.
-
-## Changes in this cleanup (4 Mar 2026)
-
-| Change | Description |
-|--------|-------------|
-| **UPPERCASE config** | All configuration constants renamed to `UPPER_SNAKE_CASE` (`WORK_DIR`, `TASK`, `MERGED_FILE`, `M_FILES`, `S_FILE`, `SPLIT`, `PER_INTERVALS`). |
-| **Shadow variable** | Renamed local `nF` in split-by-freq to `nBands` to avoid shadowing the outer `nF`. |
-| **Provenance line** | Added cleanup date to docstring. |
 
 ## Configuration
 

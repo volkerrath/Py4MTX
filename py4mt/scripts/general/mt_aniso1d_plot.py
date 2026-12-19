@@ -20,10 +20,9 @@ Panel contents depend on the parameterisation used by the sampler:
 @author:    Volker Rath (DIAS)
 @project:   py4mt — Python for Magnetotellurics
 @created:   2026-02-13 with the help of ChatGPT (GPT-5 Thinking)
-@modified:  2026-11-11 -- FIGURE_TITLE: title of the figures ("auto" = station | domain:set as before; None / "" = none; text with {station}, {domain}, {param_set}, {key}); PANEL_TITLES is not needed (the panels of mv.plot_paramset_threepanel are labelled by their axes); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
-@modified:  2026-11-27 -- new setting FIG_SIZE [cm] (before: 8 x 8 inch, fixed in the code; the
-            default gives the same figures);
-            Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
+@modified:  2026-12-19
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: mt_aniso1d_plot_changelog.md
 """
 
 from __future__ import annotations

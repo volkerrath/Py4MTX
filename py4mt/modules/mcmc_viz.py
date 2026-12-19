@@ -47,6 +47,7 @@ layers).
 
 Author: Volker Rath (DIAS)
 Created with the help of ChatGPT (GPT-5 Thinking) on 2026-02-13 (UTC)
+Changelog: mcmc_viz_changelog.md
 """
 
 from __future__ import annotations

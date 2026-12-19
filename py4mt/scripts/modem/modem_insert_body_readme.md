@@ -14,6 +14,8 @@ Insert geometric anomaly bodies into a ModEM resistivity model.
 | Last cleanup | 4 March 2026 by Claude (Anthropic) |
 | Feature added | 2 Aug 2026 by Claude (Anthropic): `outside` parameter for `insert_body` / `insert_body_condition` |
 
+Change history: [modem_insert_body_changelog.md](modem_insert_body_changelog.md)
+
 ## Purpose
 
 Reads a ModEM `.rho` model file, inserts one or more synthetic bodies
@@ -83,22 +85,6 @@ Notes:
   to linear resistivity as before.
 - Available in `modem.py` for both `insert_body` and `insert_body_condition`,
   and wired into this driver script via `OUTSIDE`.
-
-## Changes in this cleanup (4 Mar 2026)
-
-| Change | Description |
-|--------|-------------|
-| **UPPERCASE config** | All configuration constants renamed to `UPPER_SNAKE_CASE` (`RHOAIR`, `MOD_FILE_IN`, `MOD_FILE_OUT`, `ACTION`, `CONDITION`, `ELL`, `BODIES`, `ADDITIVE`, `SMOOTHER`). |
-| **Unused imports** | Removed `jac_proc` (not used in this script). |
-| **Unused variables** | Removed `rng`, `nan` (never used). |
-| **Provenance line** | Added cleanup date to docstring. |
-
-## Changes 2 Aug 2026
-
-| Change | Description |
-|--------|-------------|
-| **`outside` parameter** | `modem.insert_body` and `modem.insert_body_condition` gained an `outside=None` keyword to replace every cell outside the inserted body's geometry with a fixed resistivity value or `NaN`. See "Masking the exterior" above. Default `None` preserves prior behaviour exactly. |
-| **`OUTSIDE` config constant** | Added to `modem_insert_body.py` and threaded into both the `insert_body_condition` (non-additive) and `insert_body` (additive) calls. |
 
 ## Configuration
 

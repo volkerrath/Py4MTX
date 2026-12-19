@@ -9,6 +9,8 @@ writes the filtered model to a new file.
 
 Authors: vr (Jul 2020), vrath (Feb 2021)
 Provenance: cleaned/debugged with Claude (Anthropic), Mar 2026
+
+Changelog: modem_improc_changelog.md
 """
 
 import os

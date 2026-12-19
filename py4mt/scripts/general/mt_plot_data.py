@@ -9,27 +9,9 @@ are not handled by the plotting loop.)
 
 @author: vrath
 Cleanup: 4 Mar 2026 by Claude (Anthropic)
-@modified: 2026-11-11 -- FIGURE_TITLE: title of the station figures ("auto" = the
-           station name as before; None / "" = none; text with {station}; dict
-           per station); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
-@modified: 2026-11-20 -- phase curves that leave the +-180 deg window are
-           interrupted and the two points joined by a dotted line (new
-           PHASE_WRAP_MODE / PHASE_WRAP_STYLE, passed to add_phase; needs the
-           data_viz.py of the same date). The Matplotlib line settings are now
-           taken from PLTARGS as LINE_KW (the whole PLTARGS dict, with keys such as
-           "Fontsize", was passed to add_rho / add_phase, which hand unknown
-           keywords on to Matplotlib: the script stopped there);
-           Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
-@modified:  2026-11-27 -- new setting FIG_SIZE [cm] (before: 8 x 14 inch, fixed in the code; the
-            default gives the same figures);
-            Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
-@modified:  2026-11-28 -- two errors that stopped the script: PdfPages is now imported from
-            matplotlib.backends.backend_pdf (mpl.backends.backend_pdf is only there if
-            something else has imported it); the station file is read with
-            data_proc.load_npz (allow_pickle, station as str) and turned into the
-            plotting table with data_viz.datadict_to_plot_df (pd.DataFrame on the open
-            .npz file gave KeyError: 'freq' under pandas 3.0);
-            Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
+@modified: 2026-12-19
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: mt_plot_data_changelog.md
 """
 
 import os

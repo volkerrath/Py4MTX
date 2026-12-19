@@ -69,21 +69,17 @@ The settings that use these functions are described in
 
 numpy, scipy (for the Q-Q line), `inverse.py` (which imports `aniso.py`).
 
-## Testing
-
-`scripts/general/test_femtic_misfit_measures.py` and
-`scripts/modem/test_modem_data_misfit_measures.py`, on synthetic data.
-
 ## Reference
 
 Baba, K. (2023): A simple method to evaluate the uncertainty of magnetotelluric
 forward modeling for practical three-dimensional conductivity structure models.
 Earth, Planets and Space 75, 67. https://doi.org/10.1186/s40623-023-01832-5
 
+---
+
 ## Provenance
 
-| Date | Author | Change |
-|---|---|---|
-| 2026-11-27 | Claude Sonnet 5.5 (Anthropic) | New module. `sample_moments`, `fit_measures` and `qq_quartile_line` moved here from `femtic_misfit.py` without a change of their results; new: the choice of the plotted measures. AI-generated; review before production use. |
-
 Author of py4mt: Volker Rath (DIAS).
+
+Created 2026-11-27 (Claude Sonnet 5.5 (Anthropic)). AI-generated; review before use.
+Change history: [misfit_measures_changelog.md](misfit_measures_changelog.md)

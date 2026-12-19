@@ -187,44 +187,6 @@ and `PLOT_XLIM` / `PLOT_YLIM` (given in data units) follow the scaling. The
 
 ---
 
-## Test status
-
-Tested with synthetic Tikhonov L-curves (13 runs, known corner at
-alpha = 4.2e-4), written in the format of `femtic.cnv`. The test was run
-first with a local copy of the Menger code and again after the switch to
-`inverse.py` (the repository version, identical to the uploaded file): the
-reports are identical and the curvature values agree to 3e-15.
-
-| Method | Result | Note |
-|--------|--------|------|
-| `"menger"` | 3e-4 | Nearest run to the true corner (runs only) |
-| `"spline"` | 5.3e-4 | Between the runs |
-
-Monte Carlo (60 trials per case, 0.5 and 0.25 decade spacing, 0 / 2 / 5 %
-noise): noise-free at 0.5 decade spacing the interpolating spline had a
-median error of 0.05 decade against 0.13 decade for Menger. With noise the
-advantage was small or gone; `"gcv"` smoothing was about equal or slightly
-better than interpolation; a fixed `lam = 1e-2` oversmoothed.
-
-Also tested: 3 runs (Menger works, spline stops with "needs at least 4
-runs"), 4 runs, 5 runs for `"gcv"`, duplicate alpha, two runs with identical
-roughness and nRMS (Menger: "no estimate", `"menger"` stops cleanly,
-`"spline"` still works), missing or invalid convergence files, corner at the
-edge of the sampled range, an opposite bend, missing or empty `ENSEMBLE_DIR`,
-bad `CORNER_METHOD` / `SPLINE_SMOOTH`, and the plot options (no curvature
-figure, single format, no title, linear axes with limits, title placeholder).
-
-**Not tested:** real FEMTIC output (no access to any), and the Py4MTX
-modules `femtic`, `femtic_viz`, `inverse`, `util` were used as in the repository, but
-uninstalled third-party packages (h5py, pyvista, ...) had to be stubbed in
-the test environment. Run it on one real study and check the plot before
-relying on the number.
-
-Known cosmetic limit: point labels overlap where runs cluster near the
-corner in the 8.5 cm figure.
-
----
-
 ## Dependencies
 
 | Module | Source | Purpose |
@@ -242,20 +204,9 @@ Needs the environment variable `PY4MTX_ROOT`.
 
 ---
 
-## Provenance
-
-| Date | Author | Description |
-|------|--------|-------------|
-| 2026-11-17 | Claude Sonnet 5.5 (Anthropic) | Created. Built from `femtic_lcurve_plot.py` and `lc.py`; spline corner added as option. AI-generated; review before production use. |
-| 2026-11-17 | Claude Sonnet 5.5 (Anthropic) | Revised on request: Menger corner and smoothing splines are imported from `inverse.py` instead of local copies; collinear / coincident points now give "no menger estimate". AI-generated; review before production use. |
-| 2026-11-17 | Claude Sonnet 5.5 (Anthropic) | Corner marker in the L-curve is a yellow star by default; `CORNER_COLOR`, `CORNER_MARKER`, `CORNER_SIZE` added. AI-generated; review before production use. |
-| 2026-11-18 | Claude Sonnet 5.5 (Anthropic) | Scale factors for linear axes (`SCALE_X`, `SCALE_Y`, "auto" or a number) shown in the axis titles; `PLOT_XLIM` / `PLOT_YLIM` now in data units. AI-generated; review before production use. |
-
----
-
 ## References
 
-DOIs confirmed by web search (2026-11-17).
+DOIs confirmed by web search.
 
 - Hansen, P. C. (1992). Analysis of discrete ill-posed problems by means of
   the L-curve. *SIAM Review*, 34(4), 561-580. doi:10.1137/1034115
@@ -265,3 +216,12 @@ DOIs confirmed by web search (2026-11-17).
 - Engl, H. and Grever, W. (1994). Using the L-curve for determining
   optimal regularization parameters. *Numerische Mathematik*, 69, 25-31.
   doi:10.1007/s002110050078
+
+---
+
+## Provenance
+
+---
+
+Created 2026-11-17 (Claude Sonnet 5.5 (Anthropic)). AI-generated; review before use.
+Change history: [femtic_lcurve_post_changelog.md](femtic_lcurve_post_changelog.md)

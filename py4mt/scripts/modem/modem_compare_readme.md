@@ -75,3 +75,9 @@ python modem_compare.py
 Edit `MODEL_IN1`, `MODEL_IN2`, and the output stems at the top of the
 script.  All input paths should be file **stems** without the `.rho`
 extension.
+
+---
+
+## Provenance
+
+Change history: [modem_compare_changelog.md](modem_compare_changelog.md)

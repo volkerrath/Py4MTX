@@ -14,16 +14,8 @@ Dependencies
 
 Author: Volker Rath (DIAS)
 Created by ChatGPT (GPT-5 Thinking) on 2025-12-21
-Modified: 2026-07-17 by Claude Sonnet 5 (Anthropic) — migrated from legacy
-    scipy.sparse matrix classes to the array-equivalent API: scs.csr_matrix
-    -> scs.csr_array in calc_sensitivity; scs.diags() (legacy dia_matrix)
-    -> scs.diags_array() in normalize_jac and print_stats. In print_stats,
-    the diagonal-masking step ``mjac = jac*scs.diags(jacmask,0)`` relied on
-    legacy sparse-matrix semantics where ndarray * spmatrix silently
-    performs matrix multiplication; since sparse arrays use elementwise
-    semantics for *, this is now written explicitly as
-    ``jac @ scs.diags_array(jacmask, offsets=0)`` to preserve the original
-    column-masking behaviour.
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: jac_proc_changelog.md
 """
 import sys
 import os

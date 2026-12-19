@@ -20,3 +20,9 @@ python modem_improc.py
 
 Edit `MODFILE_IN`, `MODFILE_OUT`, and `ACTION` at the top of the script.
 Valid actions: `"smooth"`, `"med"`, `"anidiff"`.
+
+---
+
+## Provenance
+
+Change history: [modem_improc_changelog.md](modem_improc_changelog.md)

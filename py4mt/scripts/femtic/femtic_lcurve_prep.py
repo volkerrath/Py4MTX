@@ -38,20 +38,8 @@ recognised (TRADE_OFF_KEYS, first one found wins).
 @project:  py4mt -- Python for Magnetotellurics
 @inversion: FEMTIC
 
-Provenance:
-    2026-11-17  Claude Sonnet 5.5 (Anthropic)
-                Created (date generated: 2026-11-17).  Author: Claude,
-                Anthropic.  Modelled on femtic_rto_prep.py (header, USER
-                SECTION, COPY_LIST / LINK_LIST via ens.put_files,
-                RELATIVE_LINKS, utl.write_param_summary).
-                AI-generated code; review before production use.
-    2026-11-17  Claude Sonnet 5.5 (Anthropic)
-                Renamed from femtic_lcurve.py to lcurve_prep.py (no code
-                change; the parameter summary is now lcurve_prep_summary.md).
-    2026-11-17  Claude Sonnet 5.5 (Anthropic)
-                Renamed again, lcurve_prep.py to femtic_lcurve_prep.py (same
-                naming as femtic_lcurve_plot.py); the parameter summary is
-                now femtic_lcurve_prep_summary.md.  No code change.
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: femtic_lcurve_prep_changelog.md
 """
 
 import os

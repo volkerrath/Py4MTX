@@ -251,3 +251,9 @@ input, all MT sites already covered, and a mixed file with all situations.
 - "Usui et al., 2018" is cited on slide 55 for the seafloor case. The
   manual gives no full reference for it, and none was looked up here, so no
   DOI is given. Verify the reference before citing it.
+
+---
+
+## Provenance
+
+Change history: [femtic_add_dummy_vtf_changelog.md](femtic_add_dummy_vtf_changelog.md)

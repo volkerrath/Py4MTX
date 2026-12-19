@@ -102,17 +102,11 @@ Constants: `DEM_SOURCES`, `DEM_STYLES`, `DEM_PRESETS`, `COPERNICUS_NOTICE`,
 numpy; `rasterio` (imported only when a GeoTIFF is read); matplotlib (only in
 `shade_dem`). `topo.py` is an older, separate SRTM helper and is not used here.
 
-## Testing
-
-Tested through `scripts/general/test_femtic_plot_sitemap.py` on synthetic files,
-with a stand-in for `rasterio` and without network access. The reading of real
-GeoTIFF files, the warping of projected rasters and the downloads have not been
-run.
+---
 
 ## Provenance
 
-| Date | Author | Change |
-|---|---|---|
-| 2026-11-27 | Claude Sonnet 5.5 (Anthropic) | Created from the DEM functions of `femtic_plot_sitemap.py` (written 2026-11-21, Claude): explicit `say` and `user_agent` arguments; `_raster_errors()` / `_tile_report()` are now `raster_errors()` / `tile_report()`; constants without leading underscore; new `load_dem()` and `dem_credit()`. AI-generated; review before production use. |
-
 Author of py4mt: Volker Rath (DIAS).
+
+Created 2026-11-27 (Claude Sonnet 5.5 (Anthropic)). AI-generated; review before use.
+Change history: [dem_changelog.md](dem_changelog.md)

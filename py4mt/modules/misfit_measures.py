@@ -36,7 +36,7 @@ Contents
 @author   vrath
 @project  py4mt
 @created  2026-11-27
-@modified 2026-11-27
+@modified 2026-12-19
 
 Provenance
 ----------
@@ -47,14 +47,7 @@ Generated   : 2026-11-27 (sample_moments, fit_measures and qq_quartile_line
 Notice      : This code is AI-generated. Review and test it before any
               production use.
 
-Changelog
----------
-2026-11-27  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
-            new module. sample_moments(), fit_measures() and
-            qq_quartile_line() moved here from femtic_misfit.py without a
-            change of their results; new: the selection of the plotted
-            measures (site_measures, box_items, box_text, hist_scale,
-            site_value and the constants). Tested on synthetic data only.
+Changelog: misfit_measures_changelog.md
 """
 from __future__ import annotations
 

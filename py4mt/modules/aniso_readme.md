@@ -100,3 +100,9 @@ useful when sampling/inverting `h_m`.)
 
 Author: Volker Rath (DIAS)  
 Updated with the help of ChatGPT (GPT-5.2 Thinking) on 2026-02-13 (UTC)
+
+---
+
+## Provenance
+
+Change history: [aniso_changelog.md](aniso_changelog.md)

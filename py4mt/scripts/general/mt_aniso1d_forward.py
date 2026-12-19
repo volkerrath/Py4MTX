@@ -10,20 +10,9 @@ text files, and generates diagnostic plots.
 @author:    Volker Rath (DIAS)
 @project:   py4mt — Python for Magnetotellurics
 @created:   2026-02-13 with the help of ChatGPT (GPT-5 Thinking)
-@modified:  2026-11-11 -- FIGURE_TITLE / PANEL_TITLES: titles of the three
-            figures ("auto" = PLTARGS["suptitle"] as before; None / "" = none;
-            text; dict per figure "imped" / "rhophas" / "phstens"), and the
-            panel titles can be switched off; Claude Sonnet 5.5 (Anthropic),
-            AI-generated, review before use
-@modified:  2026-11-20 -- phase panels of the rho/phase figure: a phase curve
-            that jumps by more than 180 deg between two periods (it leaves the
-            +-180 deg window) is interrupted and the two points are joined by a
-            dotted line (new PHASE_WRAP_MODE / PHASE_WRAP_STYLE, passed to
-            viz.plot_rhophas; needs the viz.py and data_viz.py of the same
-            date); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
-@modified:  2026-11-27 -- figure sizes are settings in cm: FIG_SIZE and FIG_SIZE_PT (before: fixed
-            in the code, in inch; the defaults give the same figures);
-            Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
+@modified:  2026-12-19
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: mt_aniso1d_forward_changelog.md
 """
 
 import os

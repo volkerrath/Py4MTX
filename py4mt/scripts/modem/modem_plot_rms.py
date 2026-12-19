@@ -7,6 +7,8 @@ Extracts nRMS values from .log files and creates convergence plots.
 
 @author: sbyrd
 Cleanup: 4 Mar 2026 by Claude (Anthropic)
+
+Changelog: modem_plot_rms_changelog.md
 """
 
 import os

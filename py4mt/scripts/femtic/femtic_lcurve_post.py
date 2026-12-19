@@ -85,36 +85,8 @@ References:
 @project:  py4mt -- Python for Magnetotellurics
 @inversion: FEMTIC
 
-Provenance:
-    2026-11-17  Claude Sonnet 5.5 (Anthropic)
-                Created (date generated: 2026-11-17).  Author: Claude,
-                Anthropic.  Built from femtic_lcurve_plot.py (run
-                harvesting, plot style, CNV_FILE, PLOT_TITLE via
-                fviz.resolve_title) and lc.py (Menger curvature corner);
-                spline corner added as option.  Not carried over from
-                femtic_lcurve_plot.py: SCALE_ROUGH / SCALE_MISFIT (the plot
-                is log-log by default) and the LC_dat.npz file (replaced by
-                <PLOT_NAME>_corner.npz).
-                AI-generated code; review before production use.
-    2026-11-17  Claude Sonnet 5.5 (Anthropic)
-                Revised on request: the Menger corner now comes from
-                inverse.py (calc_lc_corner, curvature) and the smoothing
-                splines from inverse.make_spline, instead of local copies;
-                the local vectorised Menger code was removed.  Differences
-                in behaviour: the +1 index offset of calc_lc_corner is
-                applied here, and collinear or coincident points give "no
-                menger estimate" (no per-point treatment any more).
-                AI-generated code; review before production use.
-    2026-11-17  Claude Sonnet 5.5 (Anthropic)
-                Corner marker in the L-curve plot is now a yellow star with
-                black edge by default (was red); CORNER_COLOR,
-                CORNER_MARKER and CORNER_SIZE added to the USER SECTION.
-                AI-generated code; review before production use.
-    2026-11-18  Claude Sonnet 5.5 (Anthropic)
-                Scale factors for linear axes (SCALE_X, SCALE_Y; "auto" or
-                a number) with the factor shown as "/ 10^n" in the axis
-                titles; PLOT_XLIM / PLOT_YLIM are now in data units.
-                AI-generated code; review before production use.
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: femtic_lcurve_post_changelog.md
 """
 
 import os

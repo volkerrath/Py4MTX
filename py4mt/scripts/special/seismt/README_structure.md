@@ -221,18 +221,9 @@ clear `ValueError` if `INTERP_FILE` isn't a `"joint"`-mode grid. Re-run
    is wired in; a small follow-up once seam (2) is resolved, not
    attempted here.
 
-## Verification performed
-
-Before delivery, the pairwise/Gramian identities noted above were checked
-numerically against a synthetic joint-grid dataset (not against real
-project data): `cos²θ + sin²θ = 1` to ~1e-16, and
-`det(Gram_{N=2}) = \|t\|²` to ~1e-20 — both consistent with the exact
-algebraic identities they're derived from. `ast.parse` and a
-definition-before-use scan were also run on the delivered file.
-
 ## Figure titles (`FIGURE_TITLE`)
 
-Added 2026-11-11 (Claude Sonnet 5.5 (Anthropic), AI-generated, review before use). `structure.py` has a new setting `FIGURE_TITLE`; the default `"auto"` gives the titles of before.
+`structure.py` has a new setting `FIGURE_TITLE`; the default `"auto"` gives the titles of before.
 
 | Value | Title |
 |---|---|
@@ -262,11 +253,8 @@ default). All outputs for a run are bundled into
 the zip name and each member's internal mtime), matching the rest of the
 pipeline's delivery convention.
 
-## Changes 2026-11-27 (sizes in cm)
+---
 
-Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.
+## Provenance
 
-New settings `MAP_FIG_SIZE = (17.78, 15.24)` and `SECTION_FIG_SIZE = (20.32, 10.16)`,
-width and height in cm (sections: the height is used if `VE < 1`, otherwise it is
-width / `VE`). Before, the sizes were fixed in the code in inch; the defaults give
-the same figures.
+Change history: [structure_changelog.md](structure_changelog.md)

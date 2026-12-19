@@ -157,13 +157,8 @@ Three integration seams, flagged rather than guessed at:
      resolved would be a small follow-up, not attempted here.
 
 Authors: Svetlana Byrdina (SMB), Volker Rath (DIAS)
-
-Changes
--------
-2026-11-27  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
-            New settings MAP_FIG_SIZE and SECTION_FIG_SIZE [cm] (before:
-            fixed in the code, in inch; the defaults give the same
-            figures).
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: structure_changelog.md
 """
 
 from pathlib import Path

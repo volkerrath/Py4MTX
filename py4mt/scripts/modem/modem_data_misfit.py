@@ -30,7 +30,7 @@ ensemble of runs (chosen calculated response of each member).
 @author   vrath
 @project  py4mt
 @created  2026-09-26
-@modified 2026-11-27
+@modified 2026-12-19
 
 Provenance
 ----------
@@ -144,27 +144,6 @@ Examples: "ensemble" (all pairs together form ONE ensemble, M members)
     #      (KEY_ROUND); gives RMS1 and RMS2 (Baba 2023; RMS2 needs M > 1).
     #   Quote globs so the shell does not expand them (the script expands them).
 
-Verification
-------------
-- ast.parse() passes; no non-ASCII characters in the source.
-- netCDF4/numba/h5py were not installable in the authoring environment;
-  modules/modem.py's new routines (read_data_rows, read_data_calc,
-  match_data_rows, read_data_misfit, modem_is_real_only_datatype) were
-  smoke-tested directly (netCDF4/numba stubbed, since neither is used by
-  these routines) against synthetic two-datatype (Full_Impedance +
-  Phase_Tensor), two-site, three-period observed/calculated file pairs:
-  column-count-based real/complex detection, block-header DataType
-  tracking, row matching (including an unmatched extra calculated row and
-  a malformed line), and the shared-error convention were all checked.
-- This script's own dataset/panel/plotting machinery is carried over
-  unchanged from femtic_data_misfit.py, whose synthetic-data verification
-  is documented in femtic_data_misfit_readme.md; it was not re-run here.
-- **Not yet run against real ModEM output.** In particular, the assumed
-  canonical DataType spelling ("Full_Impedance", "Phase_Tensor", ...) and
-  the default CALC_PATTERN ("*_NLCG_*.dat") should be checked against your
-  actual files -- both are flagged as unverified assumptions in
-  modem_data_split_readme.md for the same reasons.
-
 Method 4: "curves" (optional)
 -----------------------------
 Ported from femtic_data_misfit.py (2026-09-30c). One figure per selected
@@ -184,83 +163,7 @@ of Im(Z) is kept (CURVES_Z_CONJ negates it); Off_Diagonal_Rho_Phase holds
 rho in ohm m (CURVES_RHOPHS_LOG10 for log10) and phase in degrees;
 Full_Interstation_TF is not drawn.
 
-Changelog
----------
-2026-11-27  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
-            New settings PANEL_MEASURES, PANEL_MEASURES_FONTSIZE,
-            HIST_SCALE_MEASURE and SITE_MEASURES choose the measures of
-            data fit that are plotted (default: as before); "curves"
-            titles also know {fit} and one field per measure. The measure
-            routines come from the new module misfit_measures.py (needed
-            in modules/); fit_measures() now also returns std, skew and
-            kurt. PANEL_SIZE, HIST_PANEL_SIZE, QQ_PANEL_SIZE and
-            CURVES_PANEL_SIZE are in cm (before: inch; multiply own
-            values by 2.54). Tested on synthetic files only.
-2026-11-20  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
-            "curves": phase curves that leave the +-180 deg window. Where a
-            phase curve jumps by more than 180 deg between two periods, the
-            line is interrupted and the two points are joined by a dotted
-            line (data_viz.add_phase, mark_phase_wraps); the percentile
-            bands are split there and the density skips the interval, member
-            by member. New settings CURVES_PHASE_WRAP_MODE ("direct" |
-            "short" | "off"), CURVES_PHASE_WRAP_STYLE (dict of Matplotlib
-            line properties of the connection, None = data_viz default,
-            False = gap only) and CURVES_PHASE_WRAP_RANGE (set it to
-            (-3.14159, 3.14159) for phases in radians). Needs the data_viz.py
-            of the same date. draw_density / draw_bands got the keyword
-            wrap_range (None = as before).
-2026-11-11c Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
-            nRMS2 switched off: no modelling error is used. New setting
-            SHOW_RMS2 (default False): the crossplot panels show "nRMS" only,
-            the histograms and Q-Q plots use the conventional RMS1
-            normalization, and the tables drop the err+syn rows. True gives
-            the former output (RMS1 and RMS2, ensemble with M > 1). The y
-            label of the crossplot still reads "calculated (ensemble mean)"
-            for M > 1 (new keyword ensemble_mean of plot_crossplot_datatype).
-2026-11-11b Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
-            titles and colour bar position, in the form of all plot scripts.
-            New settings FIGURE_TITLE ("auto" = the titles of before; None /
-            False / "" = no figure titles; text with {placeholders}; a dict
-            per kind of figure "crossplot" / "histogram" / "qq" / "curves"),
-            PANEL_TITLES (False = no panel titles of the crossplot, histogram
-            and Q-Q panels), CROSSPLOT_CBAR_LOCATION (None = at the right as
-            before; "right", "left", "top", "bottom") and
-            CROSSPLOT_CBAR_SHRINK (0.85 as before). The plot functions have
-            the matching keywords figure_title, panel_titles, cbar_location,
-            cbar_shrink with defaults that give the figures of before.
-2026-11-11  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
-            direction of the period / frequency axis. CURVES_INVERT_X now
-            defaults to False: the response curves have the period increasing
-            from left to right (a frequency axis would decrease to the right).
-            It was True (period decreasing to the right, the data_viz
-            orientation); True still gives that. The band panels of the
-            residual histograms and Q-Q plots follow the same rule: with
-            *_BAND_AXIS = "frequency" they now run from high to low frequency
-            (were low to high), i.e. from short to long period like the
-            "period" bands; this changes the panel order and the row order
-            of the histogram / Q-Q tables.
-2026-10-09  Claude (Anthropic), AI-generated, review before use: new option
-            PLOT_DIR puts all figures (crossplot, histogram, Q-Q, curves)
-            into a separate directory (None = with the tables; relative
-            name = sub-directory of the output directory; absolute path =
-            one directory for all). Text tables stay in the output
-            directory. New helper resolve_plot_dir().
-2026-10-08  Claude (Anthropic), AI-generated, review before use: documentation
-            only -- explicit "single" and "ensemble" usage examples (config
-            block and command line) added to the Usage section and readme.
-2026-10-01  Claude (Anthropic): optional method "curves" ported from
-            femtic_data_misfit.py (response curves per site, ensemble
-            curves/density/bands, CURVES_OBSERVED_ONLY); build_dataset()
-            also keeps the per-member responses (cal_re_m, cal_im_m) and
-            site coordinates (site_x, site_y; NaN if the rows carry none).
-            The other three methods are unchanged.
-2026-09-26  Claude Sonnet 5 (Anthropic): initial version, using
-            femtic_data_misfit.py (2026-09-21d) as the template; obs/calc
-            file-pair run resolution and dataset building added on top of
-            the new modules/modem.py routines (read_data_rows,
-            read_data_calc, match_data_rows, read_data_misfit,
-            modem_is_real_only_datatype); crossplot/histogram/Q-Q plotting,
-            fit measures and table formatting carried over unchanged.
+Changelog: modem_data_misfit_changelog.md
 """
 from __future__ import annotations
 

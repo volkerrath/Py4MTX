@@ -10,11 +10,9 @@ Script driver for transdimensional (rjMCMC) 1-D MT inversion.
 | Author | Volker Rath (DIAS) / Claude (Opus 4.6, Anthropic) |
 | Part of | **py4mt** — Python for Magnetotellurics |
 | Created | 2026-03-07 |
-| Modified | 2026-03-07 — anisotropic example block, viz split |
-| Modified | 2026-03-07 — QC and posterior-model summary plots |
-| Modified | 2026-03-07 — impedance/PT data fit, aniso histograms, depth scale options |
-| Modified | 2026-03-08 — data I/O via data_proc (load_edi, load_npz, compute_rhophas, compute_pt) |
 | README generated | 8 March 2026 by Claude (Anthropic), from cleaned source |
+
+Change history: [mt_transdim1d_changelog.md](mt_transdim1d_changelog.md)
 
 ## Purpose
 

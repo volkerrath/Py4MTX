@@ -9,6 +9,8 @@ assembles a PDF catalogue.
 
 @author: sb & vr dec 2019
 Cleanup: 4 Mar 2026 by Claude (Anthropic)
+
+Changelog: mt_plot_strikes_changelog.md
 """
 
 import os

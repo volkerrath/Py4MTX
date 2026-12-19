@@ -12,15 +12,8 @@ Empirical Orthogonal Function (EOF) analysis of a FEMTIC model ensemble.
 | Inversion code | FEMTIC |
 | README generated | 2 March 2026 by Claude (Anthropic), from cleaned source |
 
-## Provenance
-
-| Date       | Author | Change                                                          |
-|------------|--------|-----------------------------------------------------------------|
-| 2025       | vrath  | Created (as femtic_ensemble_eof.py).                            |
-| 2026-03-03 | Claude | Renamed file to femtic_ens_eof; params to UPPERCASE.            |
-| 2026-08-13 | Claude Sonnet 5 | Added `femtic_ens_eof_summary.md` output at end of run: user-set (UPPERCASE) parameters, script path, and run date/time. |
-| 2026-10-28 | Claude Sonnet 5.5 (Anthropic) | The parameter summary `femtic_ens_eof_summary.md` is now written to `ENSEMBLE_DIR` (the working directory set in the script) instead of next to the script: `utl.write_param_summary(fname, out_dir=ENSEMBLE_DIR)`. Needs the `util.py` of the same date. AI-generated; review before production use. |
-| 2026-11-11 | Claude Sonnet 5.5 (Anthropic) | New `CNV_FILE` (one name or a list of candidate names; default `["femtic.cnv", "FEMTIC-DABIC.cnv"]`), passed to `fem.find_cnv_file()` and `fem.get_nrms()`. Needs the `femtic.py` of the same date. AI-generated; review before production use. |
+Created 2025 (vrath).
+Change history: [femtic_ens_eof_changelog.md](femtic_ens_eof_changelog.md)
 
 ## Purpose
 

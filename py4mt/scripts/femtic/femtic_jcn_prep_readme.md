@@ -16,6 +16,8 @@ Prepare jackknife uncertainty analysis directories for FEMTIC.
 | README updated | 13 August 2026 by Claude Sonnet 5 (Anthropic) — added `femtic_jcn_prep_summary.md` output at end of run |
 | README updated | 28 October 2026 by Claude Sonnet 5.5 (Anthropic) -- `femtic_jcn_prep_summary.md` is now written to `ENSEMBLE_DIR` instead of next to the script |
 
+Change history: [femtic_jcn_prep_changelog.md](femtic_jcn_prep_changelog.md)
+
 ## Migration (11 October 2026)
 
 The script used `fem.generate_directories()` and `fem.generate_data_fcn()`,

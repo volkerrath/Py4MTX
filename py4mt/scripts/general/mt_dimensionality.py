@@ -33,22 +33,14 @@ Input .npz files hold pickled objects: read only files that you trust.
 @author vrath
 @project py4mt
 @created 2026-11-28
-@modified 2026-11-28
+@modified 2026-12-19
 
 Provenance
 ----------
 Author: Claude (Anthropic), model Claude Sonnet 5.5.
 Date generated: 2026-11-28.
 This code is AI-generated and should be reviewed before production use.
-
-Changelog
----------
-2026-11-28  Claude Sonnet 5.5 (Anthropic): initial version. Replaces the
-            driver mt_dimens.py: EDI files and .npz collections, phase tensor
-            classes, skews, survey summary in .txt, .csv and .npz.
-2026-11-28  Claude Sonnet 5.5 (Anthropic): (b) corrected the description of
-            the percentage errors in the summary head (they refer to
-            max(|Re|, |Im|) of each element, not to |Z|).
+Changelog: mt_dimensionality_changelog.md
 """
 
 from __future__ import annotations

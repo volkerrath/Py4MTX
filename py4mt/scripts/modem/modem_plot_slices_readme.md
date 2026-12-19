@@ -14,6 +14,8 @@ Plot cross-sections through a 3-D ModEM resistivity model.
 | README generated | 2 March 2026 by Claude (Anthropic), from cleaned source |
 | Last cleanup | 4 March 2026 by Claude (Anthropic) |
 
+Change history: [modem_plot_slices_changelog.md](modem_plot_slices_changelog.md)
+
 ## Purpose
 
 Reads a (possibly anisotropic) ModEM model and prepares horizontal
@@ -25,15 +27,6 @@ and vertical slices for visualisation.
 - Build a `RegularGridInterpolator` for arbitrary slice planes.
 - Plot horizontal slices at specified depths.
 - Plot vertical slices along specified profiles.
-
-## Changes in this cleanup (4 Mar 2026)
-
-| Change | Description |
-|--------|-------------|
-| **UPPERCASE config** | All configuration constants renamed to `UPPER_SNAKE_CASE` (`RHOAIR`, `COMPONENTS`, `USE_ANISO`, `WORK_DIR`, `MOD_FILE`, `PLOT_FILE`). |
-| **Unused variables** | Removed `rng = np.random.default_rng()` and `nan = np.nan` (never used). |
-| **Hard-coded paths** | Replaced hard-coded `mypath` with `PY4MTX_ROOT` env var (consistent with other scripts). |
-| **Provenance line** | Added cleanup date to docstring. |
 
 ## Configuration
 

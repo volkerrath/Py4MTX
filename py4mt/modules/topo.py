@@ -14,6 +14,7 @@ Remarks
 - Filenames follow convention: N45E006.hgt.zip under continent directories (e.g., Eurasia).
 - Rotation is applied via affine transform; for grid alignment, consider reprojection.
 
+Changelog: topo_changelog.md
 """
 
 import os

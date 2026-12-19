@@ -27,6 +27,8 @@ Revision History:
       (other braces are used as they stand); or a dict {"<station>": spec,
       "default": spec}. The colour bar is not offered with a position: it
       sits in its own, hand-placed axes of the page layout.
+
+Changelog: plotrjmcmc_changelog.md
 '''
 
 import os

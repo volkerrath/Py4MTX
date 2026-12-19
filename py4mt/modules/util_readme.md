@@ -54,11 +54,11 @@ fall-back):
 | `utm_zone_from_latlon(lat, lon, override=None)` | `(zone, northern)` of one point |
 | `latlon_to_utm_zn(lat, lon, zone, northern)` | WGS84 → easting, northing [m] in the given zone (any longitude; outside the zone it is "extended" UTM) |
 | `utm_to_latlon_zn(E, N, zone, northern)` | the inverse |
-| `utm_common_zone(lats, lons, override=None)` | One `(zone, northern)` for a whole survey: zone of the mean position (longitudes unwrapped, so the antimeridian is handled). Use it when sites lie on both sides of a zone boundary (2026-11-20) |
-| `utm_central_meridian(zone)` | Central meridian of a zone [deg E] (2026-11-20) |
-| `geo_to_latlon(pair, tag, zone=None)` | `(lat, lon)` from a tagged pair: `"latlon"` = `[lat, lon]`, `"lonlat"` = `[lon, lat]`; with `zone`, also `check_lon_in_zone` (2026-11-29) |
-| `check_lon_in_zone(lat, lon, zone)` | `ValueError` if the position lies more than 30 deg of longitude from the zone's central meridian (usually lat / lon exchanged; not every exchange can be noticed) (2026-11-29) |
-| `utm_scale_factor(lat, lon, zone)` | Approximate grid scale factor k, to judge how much a site far from the central meridian is distorted (2026-11-20) |
+| `utm_common_zone(lats, lons, override=None)` | One `(zone, northern)` for a whole survey: zone of the mean position (longitudes unwrapped, so the antimeridian is handled). Use it when sites lie on both sides of a zone boundary |
+| `utm_central_meridian(zone)` | Central meridian of a zone [deg E] |
+| `geo_to_latlon(pair, tag, zone=None)` | `(lat, lon)` from a tagged pair: `"latlon"` = `[lat, lon]`, `"lonlat"` = `[lon, lat]`; with `zone`, also `check_lon_in_zone` |
+| `check_lon_in_zone(lat, lon, zone)` | `ValueError` if the position lies more than 30 deg of longitude from the zone's central meridian (usually lat / lon exchanged; not every exchange can be noticed) |
+| `utm_scale_factor(lat, lon, zone)` | Approximate grid scale factor k, to judge how much a site far from the central meridian is distorted |
 
 PROJ's `utm` (default Poder/Engsager algorithm) stays accurate far from the
 central meridian.  The series fall-back used when the pyproj call fails is good
@@ -172,7 +172,7 @@ run_queue(["./init.sh", "python process.py --site A01", "./cleanup.sh"])
 
 - `nan_like(a)` — NaN-filled array matching shape of `a`
 
-> **Moved to `inverse.py` (2026-05-25):** `KLD`, `dctn`, `idctn`,
+> **Moved to `inverse.py`:** `KLD`, `dctn`, `idctn`,
 > `fractrans`, `calc_lc_corner`, `curvature`, `circumradius`,
 > `circumcenter`, `calc_resnorm`, `calc_rms`.
 > Use `from inverse import <name>` directly.
@@ -203,7 +203,7 @@ run_queue(["./init.sh", "python process.py --site A01", "./cleanup.sh"])
 
 ## Plot title and colour bar settings
 
-Added 2026-11-11 (Claude Sonnet 5.5, AI-generated, review before use). The
+The
 settings of the plot scripts for titles and colour bar position; the same
 logic as `femtic_viz.resolve_title` / `check_cbar_location`, repeated here so
 that the scripts that do not use `femtic_viz` (`scripts/general`,
@@ -461,23 +461,8 @@ numpy; `rasterio` (imported only when a GeoTIFF is read); matplotlib (only in
 imports (`h5py`, `pyproj`). `topo.py` is an older, separate SRTM helper and is
 not used here.
 
-### Testing (DEM)
-
-The former `dem.py` was tested through
-`scripts/general/test_femtic_plot_sitemap.py` on synthetic files, with a
-stand-in for `rasterio` and without network access. The reading of real GeoTIFF
-files, the warping of projected rasters and the downloads have not been run.
-
 ---
 
-Author: Volker Rath (DIAS)
-Modified: 2026-03-25 — added ft_convention.py section; Claude Sonnet 4.6 (Anthropic)  
-Modified: 2026-03-26 — added unpack_compressed(), pack_compressed(), run_queue() sections; Claude Sonnet 4.6 (Anthropic)
-Modified: 2026-04-02 — added petrophysical models section (merged from resistivity_models.py); Claude Sonnet 4.6 (Anthropic)
-Modified: 2026-05-25 — moved numerical utilities (KL divergence, L-curve, DCT, residual norms) to `inverse.py`; removed shims; Claude Sonnet 4.6 (Anthropic)
-Modified: 2026-07-27 — `utm_zone_from_latlon`: raises a clear, actionable `ValueError` when `lat`/`lon` are `None` (or non-numeric) instead of an opaque `TypeError` from `float(None)`; also validates that a real `lat` is still supplied when `override` is given (needed for the hemisphere sign). No change to normal-case behavior. Claude Sonnet 5 (Anthropic)
-Modified: 2026-10-28 -- `write_param_summary(fname, namespace=None, out_path=None, out_dir=None)`: new `out_dir` argument. The per-script `<script>_summary.md` is written to `out_dir` (created if missing) -- the scripts pass their own working directory (`WORK_DIR`, `ENSEMBLE_DIR`, ...) -- instead of next to the script; without `out_dir`, or if it cannot be written, the old location (script directory) is used; `out_path` still overrides both. Claude Sonnet 5.5 (Anthropic); AI-generated, review before production use
-Modified: 2026-11-20 -- new `utm_common_zone()`, `utm_central_meridian()`, `utm_scale_factor()` (one UTM zone for a survey that crosses a zone boundary; used by `mt_make_sitelist.py`); tests in `scripts/general/test_utm_common_zone.py`. Claude Sonnet 5.5 (Anthropic); AI-generated, review before production use
-Modified: 2026-11-27 -- DEM routines written as `modules/dem.py` (from `femtic_plot_sitemap.py`). Claude Sonnet 5.5 (Anthropic); AI-generated, review before production use  
-Modified: 2026-11-29 -- new `GEO_TAGS`, `geo_to_latlon()`, `check_lon_in_zone()`: `"latlon"` = `[lat, lon]` and `"lonlat"` = `[lon, lat]` for all CRS-tagged positions. Claude Sonnet 5.5 (Anthropic); AI-generated, review before production use  
-Modified: 2026-11-29 -- merged `dem.py` and `dem_readme.md` (section "Digital elevation models (DEM)"). Claude Sonnet 5.5 (Anthropic); AI-generated, review before production use
+## Provenance
+
+Change history: [util_changelog.md](util_changelog.md)

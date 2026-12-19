@@ -13,6 +13,7 @@ selection (GCV, L-curve, ABIC). Helpers are imported from inverse.py.
 @author:    Volker Rath (DIAS)
 @project:   py4mt — Python for Magnetotellurics
 @created:   2026-02-13 with the help of ChatGPT (GPT-5 Thinking)
+Changelog: mt_aniso1d_inversion_changelog.md
 """
 
 from __future__ import annotations

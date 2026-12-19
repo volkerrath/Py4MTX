@@ -123,36 +123,14 @@ Swift (1967), PhD thesis, Massachusetts Institute of Technology (no DOI
 @author vrath
 @project py4mt
 @created 2026-11-28
-@modified 2026-11-28
+@modified 2026-12-19
 
 Provenance
 ----------
 Author: Claude (Anthropic), model Claude Sonnet 5.5.
 Date generated: 2026-11-28.
 This code is AI-generated and should be reviewed before production use.
-
-Changelog
----------
-2026-11-28  Claude Sonnet 5.5 (Anthropic): initial Python port of the
-            WALDIM 1.2 classification, with optional period/frequency bands.
-2026-11-28  Claude Sonnet 5.5 (Anthropic): (b) EDI reading through py4mt
-            data_proc.load_edi with explicit options (edi_options,
-            missing_error_percent, use_filename_as_station, default True);
-            corrected rules are now the default (waldim_compat=False); added
-            apparent resistivity, phase, strike, twist and shear with errors,
-            their band averages, and write_results(); corrected the source
-            errors listed above; standard-deviation errors holding the EDI
-            empty value are now recognised as missing.
-2026-11-28  Claude Sonnet 5.5 (Anthropic): (c) added site_parameters() and
-            save_site_npz(); results record waldim_compat.
-2026-11-28  Claude Sonnet 5.5 (Anthropic): (d) module renamed from waldim.py
-            to dimens.py; added the phase tensor, Swift and Bahr skews, phase
-            tensor classes (ft_convention), reason codes and flags, classes at
-            other thresholds (stability_thresholds), an optional bootstrap
-            (n_bootstrap), band errors that include the scatter, the input of
-            .npz collections and station files, summarise_band(),
-            survey_summary() and write_summary(); save_site_npz() compares
-            file names without case.
+Changelog: dimens_changelog.md
 """
 
 from __future__ import annotations

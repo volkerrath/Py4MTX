@@ -15,6 +15,7 @@ Cleanup: 4 Mar 2026 by Claude (Anthropic)
 2026-11-11: HIST_TITLE: title of the histograms ("auto" = the model file name
     as before; None / "" = none; text with {model}; dict per model file name);
     Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
+Changelog: modem_mod_stats_changelog.md
 """
 
 import os

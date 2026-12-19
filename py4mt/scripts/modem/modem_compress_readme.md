@@ -13,6 +13,8 @@ reconstruct, report accuracy, and optionally write the result.
 | Inversion code | ModEM |
 | Written | April 2026 |
 
+Change history: [modem_compress_changelog.md](modem_compress_changelog.md)
+
 ## Purpose
 
 Reads a ModEM `.rho` model, compresses it in a chosen spectral or

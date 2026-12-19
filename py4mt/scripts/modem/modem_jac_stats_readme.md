@@ -12,6 +12,8 @@ Compute and print statistics on a ModEM Jacobian matrix.
 | Inversion code | ModEM |
 | README generated | 2 March 2026 by Claude (Anthropic), from cleaned source |
 
+Change history: [modem_jac_stats_changelog.md](modem_jac_stats_changelog.md)
+
 ## Purpose
 
 Reads a processed Jacobian (sparse or raw) and computes summary

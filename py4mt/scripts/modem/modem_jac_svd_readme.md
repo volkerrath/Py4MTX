@@ -12,6 +12,8 @@ Compute randomised truncated SVD of a ModEM Jacobian.
 | Inversion code | ModEM |
 | README generated | 2 March 2026 by Claude (Anthropic), from cleaned source |
 
+Change history: [modem_jac_svd_changelog.md](modem_jac_svd_changelog.md)
+
 ## Purpose
 
 Reads a processed (sparse) Jacobian and computes its truncated Singular
@@ -55,9 +57,3 @@ For each parameter combination (k, o, s):
 ## Dependencies
 
 `numpy`, `scipy.sparse`, py4mt: `modem`, `jac_proc`, `util`, `version`.
-
-## Changelog
-
-| Date | Author | Change |
-|---|---|---|
-| 2026-07-17 | Claude Sonnet 5 (Anthropic) | `scipy.sparse`: migrated from legacy matrix to array-equivalent API — `scs.diags(S[:])` → `scs.diags_array(S[:])` when reconstructing `D = U @ S @ Vt`. No functional change; already combined via `@`. |

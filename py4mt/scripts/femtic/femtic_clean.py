@@ -65,20 +65,12 @@ path, run date/time and a result table) is written to WORK_DIR.
 @author: vrath
 @project: py4mt
 @created: 2026-10-28
-@modified: 2026-10-28
+@modified: 2026-12-19
 
 AI-generated code -- author: Claude, Anthropic.
 Date generated: 2026-10-28.
 Review before use in production; the script deletes files.
-
-Provenance
-----------
-    2026-10-28  Claude Sonnet 5.5 (Anthropic)
-                Created. Dry run by default; --delete to act; protected
-                patterns by file name or relative path; optional recursion;
-                key=value command-line form; self-contained summary writer
-                (stdlib only) that puts femtic_clean_summary.md into
-                WORK_DIR.
+Changelog: femtic_clean_changelog.md
 """
 from __future__ import annotations
 

@@ -12,50 +12,9 @@ A collection NPZ file with all stations is saved at the end.
 @author:    Volker Rath (DIAS)
 @project:   py4mt — Python for Magnetotellurics
 @created:   2026-02-13 with the help of ChatGPT (GPT-5 Thinking)
-@modified:  2026-03-16 — freq_order, D+/rho+ test (DPLUS), add_rhoplus plot; Claude Sonnet 4.6 (Anthropic)
-@modified:  2026-03-18 — add_noise option in SET_ERRORS (mode='fix' only); Claude Sonnet 4.6 (Anthropic)
-@modified:  2026-03-25 — FT_CORRECTION block (manufacturer, from/to convention); Claude Sonnet 4.6 (Anthropic)
-@modified:  2026-03-30 — adapt plot block to updated data_viz: per-call ylim overrides (no PLTARGS mutation), DPLUS subplot row, remove bogus required-key guard from add_tipper/add_pt; Claude Sonnet 4.6 (Anthropic)
-@modified:  2026-06-12 — correct_ft_convention imported from data_proc (absorbed from mt_ft_convention); Claude Sonnet 4.6 (Anthropic)
-@modified:  2026-06-13 — compute_zavg added to INVARS block (Zavg, Zavg_err); Claude Sonnet 4.6 (Anthropic)
-@modified:  2026-11-11 -- FIGURE_TITLE: title of the station figures ("auto" = station | name as before; None / "" = none; text with {station}, {name_str}; dict per station); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
-@modified:  2026-11-20 -- (1) INTERPOLATE: one frequency grid for all stations (freq_per_dec points per decade on absolute decades, band = common band of all stations or an explicit range); the interpolation now runs first, so PT, invariants, errors and rho/phi live on the new grid (they were left on the old one); the DPLUS block reads Z/Z_err from data_dict. (2) MANUFACTURER = "auto": FT convention (exp(-iwt) / exp(+iwt)) detected per station from the data (data_proc.detect_ft_convention) with a summary table; the notes on FT_CORRECTION corrected (load_edi has already converted Phoenix data). (3) OUT_FILES token "observe": one FEMTIC observe.dat for all stations, optionally with the dummy VTF stations (femtic.edi_list_to_observe_dat). (4) PLOT_DIR is only created when PLOT is set; EDI list sorted. Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
-@modified:  2026-11-20 (b) -- INTERPOLATE: the grid is preset for the whole survey (freq_range "survey" = band of all stations, default; "common" = intersection; or (fmin, fmax)) and every station is written on the part of it that its own band covers; extrap_decades (1/x decade) allows extrapolation just outside the band (flag data_dict["extrapolated"]); stations with no grid frequency are skipped; the old "identical frequencies" check is replaced by a coverage report and a <COLL_NAME>_freq_coverage.csv; allow_extrapolation removed. Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
-@modified:  2026-11-20 (c) -- INTERPOLATE: new interp_pars key n_freq = exactly N frequencies, log-spaced between the limits of freq_range ('survey', 'common' or (fmin, fmax)) with both limits as grid points (data_proc.make_freq_grid_n); freq_per_dec and n_freq are alternatives (exactly one must be set); n_freq is popped before interpolate_data. Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
-@modified:  2026-11-20 (c) -- observe.dat: OBS_INVALID = "drop" | "mark" (and OBS_INVALID_SE) chooses how invalid data are written: the frequency is left out ("drop", as before) or only the bad component is written with a negative error, which FEMTIC does not use ("mark"); the per-station counts are printed. Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
-@modified:  2026-11-20 (d) -- phase panels: where a phase curve leaves the +-180 deg window the solid line is interrupted and the jump is drawn as a dotted connection; PHASE_WRAP_MODE ('direct', 'short', 'off') and PHASE_WRAP_STYLE (dict of Line2D keywords, False = no connection) in the plot configuration, passed to data_viz.add_phase; Claude Sonnet 5.5 (Anthropic); AI-generated, review before use
-@modified:  2026-11-27 -- new plot settings FIG_SIZE and FIG_ROW_HEIGHT [cm] (before: fixed in the
-            code, in inch; the defaults give the same figures);
-            Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
-@modified:  2026-12-02 -- new stage EDIT_DATA: delete sites / frequencies (single values or bands) /
-            data types, given as lists, from an existing FEMTIC observe.dat or ModEM data file and
-            write the reduced file under a new name (the input is not changed); new module
-            data_edit.py; EDIT_ONLY runs the stage alone (no EDI files needed), otherwise it runs
-            after the EDI processing (default input: the observe.dat written there); with
-            EDIT_DATA = False nothing changes;
-            Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
-@modified:  2026-12-02 (b) -- EDIT_DATA stage: EDIT_DUMMY_VTF = "add" | "remove" adds the dummy VTF
-            stations of the FEMTIC manual (slides 55-58; the engine of femtic_add_dummy_vtf.py,
-            now in data_edit.py) to an observe.dat or removes them again (after the deletions);
-            settings EDIT_SITE_TYPE, EDIT_DUMMY_ID_OFFSET, EDIT_DUMMY_REUSE, EDIT_DUMMY_RENUMBER,
-            EDIT_DUMMY_IMPROVE_ALL, EDIT_DUMMY_MATCH_TOL_KM, EDIT_OWNER_COLUMN, EDIT_HAS_OWNER,
-            EDIT_HAS_ELEC; Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
-@modified:  2026-12-13 -- plots: PLTARGS["xlim"] / ["ylim"] are used (the plot calls overwrote
-            them with fixed values); xlim None = decades of the station; per-panel y limits in
-            PLOT_YLIM; D+ gets standard deviations instead of variances;
-            Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
-@modified:  2026-12-13 (b) -- INTERPOLATE: interp_pars["interp_method"] = "gcvspline" (as before),
-            "pchip" or "gcv_full" (see data_proc.interpolate_data);
-            Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
-@modified:  2026-12-15 -- WORKFLOW: the stages (interpolate, smooth, decimate, rotate, derived,
-            set_errors) run in the order of a list, each with its own parameters, and a stage can
-            be repeated; None = the fixed order of the switches as before (same results).  New
-            stages "smooth" (data_proc.smooth_data: GCV spline of Z normalised by its envelope, or
-            Savitzky-Golay) and "decimate" (data_proc.decimate_data); smooth_pars, decim_pars.
-            The processing runs stage by stage over all stations instead of station by station;
-            interp_pars, err_pars and ANGLE are always defined; the extrapolation flag survives
-            a second interpolation;
-            Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
+@modified:  2026-12-19
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: mt_data_processor_changelog.md
 """
 
 import os

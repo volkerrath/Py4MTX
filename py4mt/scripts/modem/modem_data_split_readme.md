@@ -14,6 +14,8 @@ Split ModEM data files into period-band subsets.
 | Last cleanup | 4 March 2026 by Claude (Anthropic) |
 | NRMS option added | 30 July 2026 by Claude (Anthropic) |
 
+Change history: [modem_data_split_changelog.md](modem_data_split_changelog.md)
+
 ## Purpose
 
 Reads ModEM-format data files and splits each into separate files by
@@ -28,17 +30,6 @@ inspection, or frequency-dependent sensitivity studies.
    - Count unique periods and sites in the selection.
 2. If data exist for the band, rewrite the header with updated counts and
    write the subset to a new file named `*_perband<N>.dat`.
-
-## Changes in this cleanup (4 Mar 2026)
-
-| Change | Description |
-|--------|-------------|
-| **Unused imports** | Removed `time`, `datetime`, `warnings` (none used). |
-| **Unused variables** | Removed `rng`, `nan` (never used). |
-| **Provenance line** | Added cleanup date to docstring. |
-
-Note: Configuration constants were already `UPPER_SNAKE_CASE` in the
-previous cleanup pass.
 
 ## Configuration
 

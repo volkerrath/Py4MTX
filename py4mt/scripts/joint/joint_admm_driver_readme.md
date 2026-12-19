@@ -107,6 +107,9 @@ where `||r||² = ||m_mt - z||² + ||m_sv - z||²` (primal residual) and
 
 ---
 
+
 ## Authorship
 
 Volker Rath (DIAS) — 2026-05-12, Claude Sonnet 4.6 (Anthropic)
+
+Change history: [joint_admm_driver_changelog.md](joint_admm_driver_changelog.md)

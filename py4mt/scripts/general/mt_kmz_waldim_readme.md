@@ -12,6 +12,8 @@ Export WALDIM dimensionality analysis results as a KMZ file for Google Earth.
 | README generated | 2 March 2026 by Claude (Anthropic), from cleaned source |
 | Last cleanup | 4 March 2026 by Claude (Anthropic) |
 
+Change history: [mt_kmz_waldim_changelog.md](mt_kmz_waldim_changelog.md)
+
 ## Purpose
 
 Reads WALDIM dimensionality classification output and creates a
@@ -34,21 +36,6 @@ colour scheme.
 | 7 | 3-D/2-D or 3-D/1-D indistinguishable |
 | 8 | Anisotropy hint: homogeneous anisotropic medium |
 | 9 | Anisotropy hint: anisotropic body within 2-D medium |
-
-## Bugs fixed during earlier cleanup (2 Mar 2026)
-
-| Bug | Description |
-|-----|-------------|
-| **`kml` variable shadow** | Boolean flag overwritten by KML object. Renamed: `SAVE_KML`/`SAVE_KMZ` for flags, `kml_obj` for the object. |
-| **Duplicated styling code** | Extracted into `_style_site()` helper. |
-| **Unused variable** | `bnd_name` defined but never used. Removed. |
-
-## Changes in this cleanup (4 Mar 2026)
-
-| Change | Description |
-|--------|-------------|
-| **UPPERCASE config** | All configuration constants renamed to `UPPER_SNAKE_CASE` (`WORK_DIR`, `EDI_DIR`, `USE_FREQS`, `CLASS3`, `SAVE_KML`, `SAVE_KMZ`, `SITE_ICON`, `SITE_TCOLOR`, `SITE_TSCALE`, `SITE_ISCALE`, `KML_DIR`, `KML_FILE`, `DIM_FILE`, `DIM_DIR`, `ICON_DIR`, `DESC`). |
-| **Provenance line** | Added cleanup date to docstring. |
 
 ## Configuration
 

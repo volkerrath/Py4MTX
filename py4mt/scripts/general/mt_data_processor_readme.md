@@ -10,16 +10,8 @@ Batch MT station processing script.
 | Author | Volker Rath (DIAS), with ChatGPT (GPT-5 Thinking), 2026-02-13 |
 | Part of | **py4mt** — Python for Magnetotellurics |
 | README generated | 3 March 2026 by Claude (Anthropic), from cleaned source |
-| Modified | 2026-03-07 — unified save_xxx(**data_dict, path=...) calling convention |
-| Modified | 2026-03-16 — freq_order, D+/rho+ test (DPLUS), add_rhoplus plot; Claude Sonnet 4.6 (Anthropic) |
-| Modified | 2026-03-18 — add_noise option in SET_ERRORS (mode='fix' only), random_state passthrough; Claude Sonnet 4.6 (Anthropic) |
-| Modified | 2026-03-30 — adapt plot block to updated data_viz: per-call ylim overrides (no PLTARGS mutation), DPLUS subplot row, removed bogus required-key guard from add_tipper/add_pt; Claude Sonnet 4.6 (Anthropic) |
-| Modified | 2026-06-12 — `correct_ft_convention` imported from `data_proc`; Claude Sonnet 4.6 (Anthropic) |
-| Modified | 2026-06-13 — `compute_zavg` added to `INVARS` block (`Zavg`, `Zavg_err`); Claude Sonnet 4.6 (Anthropic) |
-| Modified | 2026-11-20 — one preset frequency grid for all stations (`freq_range`, `anchor`, `extrap_decades`), each station on the part of it that its band covers, interpolation first; `MANUFACTURER = "auto"` (FT convention detected from the data); `observe` token in `OUT_FILES` (FEMTIC `observe.dat` with dummy VTF stations); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use |
-| Modified | 2026-12-02 -- new stage `EDIT_DATA`: delete sites / frequencies / data types, given as lists, from an existing FEMTIC `observe.dat` or ModEM data file (new module `data_edit.py`); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use |
-| Modified | 2026-12-02 (b) -- `EDIT_DUMMY_VTF = "add" | "remove"`: add the dummy VTF stations of the FEMTIC manual to an `observe.dat` or remove them (engine of `femtic_add_dummy_vtf.py`, now in `data_edit.py`); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use |
-| Modified | 2026-12-15 -- `WORKFLOW`: the processing stages (interpolate, smooth, decimate, rotate, derived, set_errors) in an order and with parameters given as a list; new stages `smooth` (`smooth_data`) and `decimate` (`decimate_data`); `smooth_pars`, `decim_pars`; `WORKFLOW = None` gives the old result; Claude Sonnet 5.5 (Anthropic), AI-generated, review before use |
+
+Change history: [mt_data_processor_changelog.md](mt_data_processor_changelog.md)
 
 ## Purpose
 
@@ -377,7 +369,7 @@ A 3×2 subplot figure is generated per station (4×2 when `DPLUS = True`) showin
 automatically.  Per-panel `ylim` overrides are passed as `**{**PLTARGS, "ylim": (...)}` —
 the shared `PLTARGS` dict is never mutated between calls.
 
-Phase wrap-around (2026-11-20): where a phase curve leaves the +-180 deg window
+Phase wrap-around: where a phase curve leaves the +-180 deg window
 and re-enters on the other side, the solid line and the error band are
 interrupted and the jump is drawn as a dotted connection instead of a long
 vertical streak.  Configuration (inside the `if PLOT:` block, passed to the
@@ -390,7 +382,7 @@ two `add_phase` calls only, not through `PLTARGS`):
 
 See `data_viz_readme.md` for the details.
 
-Figure title (2026-11-11): `FIGURE_TITLE` (default `"auto"` = `<station><NAME_STR with " | " for "_">` as before; `None`, `False`, `""` = none; text with `{station}`, `{name_str}`, `{key}` (= the station); dict `{"<station>": spec, "default": spec}`). It is read inside the `if PLOT:` block and resolved by `util.resolve_title` (needs the `util.py` of the same date).
+Figure title: `FIGURE_TITLE` (default `"auto"` = `<station><NAME_STR with " | " for "_">` as before; `None`, `False`, `""` = none; text with `{station}`, `{name_str}`, `{key}` (= the station); dict `{"<station>": spec, "default": spec}`). It is read inside the `if PLOT:` block and resolved by `util.resolve_title` (needs the `util.py` of the same date).
 
 Empty axes are removed. Plots are saved in all formats listed in `PLOT_FORMAT`
 (default: PDF at 600 DPI).
@@ -398,113 +390,3 @@ Empty axes are removed. Plots are saved in all formats listed in `PLOT_FORMAT`
 ## Dependencies
 
 `numpy`, `matplotlib`; py4mt: `data_proc` (`load_edi`, `compute_rhoplus`, …), `data_viz` (`add_rhoplus`, …), `util`, `version`.  With `EDIT_DATA`: `data_edit` (and `femtic` for FEMTIC files; both imported only then).
-
-## Changes 2026-11-11 (titles)
-
-`FIGURE_TITLE` for the station figures (see *Diagnostic plots*). Claude Sonnet 5.5 (Anthropic): AI-generated; review before use. Defaults give the figures of before. Only compile-checked and tested at the level of the title logic (`util.resolve_title`, `test_util_titles.py`); the script was not run end to end.
-
-## Changes 2026-11-20 (frequency grid, FT detection, observe.dat)
-
-Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.
-
-- **One preset frequency grid**: `interp_pars` has `freq_range` ("survey" default,
-  "common", or a band), `anchor`, `extrap_decades`; the grid is built once by
-  `data_proc.common_freq_grid`, and every station is written on the part of it
-  that its band covers.  Before, `freq_per_dec` gave a `linspace` between the lowest
-  and highest frequency of each station.  A coverage report and
-  `<COLL_NAME>_freq_coverage.csv` replace the former "identical frequencies" check.
-- **Interpolation first**: the derived quantities were left on the old grid, the
-  D+ block used stale Z and errors, and the `freq_order` tag did not match the
-  array; all fixed.
-- **`MANUFACTURER = "auto"`**: FT convention from the data, summary table.
-- **`observe` token**: FEMTIC `observe.dat` with dummy VTF stations.
-- `PLOT_DIR` is only created when `PLOT = True` (it raised a `NameError` otherwise);
-  the EDI list is sorted.
-- Tests: `test_data_proc_freq_ft.py` (82 cases, synthetic layered Earth; they pass).
-  The script was run end to end on a synthetic survey of 5 stations with different
-  bands and mixed conventions (with stand-ins for `h5py` and `pyproj`, which were
-  not installed where this was written); not yet run on your data.
-
-## Changes 2026-11-20 (c) (invalid data in observe.dat)
-
-Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.  `OBS_INVALID`
-("drop" as before, or "mark") and `OBS_INVALID_SE`; see *FEMTIC observe.dat*.
-`femtic.edi_list_to_observe_dat` also treats 1e32 markers as invalid (before they were
-written as huge valid numbers) and no longer writes `nan` errors.
-
-## Changes 2026-11-20 (e) (exactly N frequencies)
-
-Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.  New `interp_pars`
-key `n_freq` (see *Interpolation*); `freq_per_dec` and `n_freq` are alternatives.
-Needs the `data_proc.py` of the same date (`make_freq_grid_n`, `common_freq_grid(n_freq=...)`).
-Tests: `test_data_proc_freq_ft.py` (124 cases now); ran end to end on a synthetic
-survey of 5 stations (explicit limits: every station exactly N identical
-frequencies; "survey": subsets of one N-point grid; both / neither set: the script
-stops with a message).
-
-## Changes 2026-11-20 (d) (phase wrap-around in the plots)
-
-Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.  `PHASE_WRAP_MODE`
-and `PHASE_WRAP_STYLE` (plot configuration) are passed to `data_viz.add_phase`; see
-*Diagnostic plots*.  Needs the `data_viz.py` of the same date.  Ran end to end on a
-synthetic survey (plots written); the phase-wrap logic itself is covered by
-`test_data_viz_phase_wrap.py`.
-
-## Changes 2026-11-27 (figure size in cm)
-
-Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.  New settings of the plot
-block: `FIG_SIZE = (20.32, 35.56)` [cm] (width, height of a figure with three rows
-of panels) and `FIG_ROW_HEIGHT = 10.16` [cm] (added for each further row).
-Before, these were fixed in the code in inch; the defaults give the same figures.
-
-## Changes 2026-12-02 (delete sites / frequencies / data types)
-
-Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.  New stage `EDIT_DATA` (settings
-`EDIT_*`, see *Deleting sites / frequencies / data types from a data file*) and new module
-`data_edit.py` (+ `data_edit_readme.md`).  The script only gained the settings, the function
-`run_edit_stage()` and two calls; with `EDIT_DATA = False` (default) nothing else changed.
-Tests: `test_data_edit.py` (97 checks, synthetic FEMTIC and ModEM files).  The script was run in
-`EDIT_ONLY` mode on a synthetic FEMTIC and a synthetic ModEM file (with stand-ins for `h5py`
-and `pyproj`, which were not installed where this was written), and on an empty EDI folder
-with `EDIT_DATA = False`, where its output is the same as before.  `run_edit_stage()` was
-also called with `EDIT_ONLY = False` (the file `OBSERVE_FILE`), but the complete EDI
-pipeline followed by the stage was not run.  Not tried on your data.
-
-## Changes 2026-12-02 (b) (dummy VTF stations)
-
-Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.  `EDIT_DUMMY_VTF = "add" | "remove"` and the
-settings `EDIT_SITE_TYPE`, `EDIT_DUMMY_ID_OFFSET`, `EDIT_DUMMY_REUSE`, `EDIT_DUMMY_RENUMBER`,
-`EDIT_DUMMY_IMPROVE_ALL`, `EDIT_DUMMY_MATCH_TOL_KM`, `EDIT_OWNER_COLUMN`, `EDIT_HAS_OWNER`, `EDIT_HAS_ELEC` (see
-*Editing a data file*).  The adding is the engine of `femtic_add_dummy_vtf.py`, ported into `data_edit.py`
-(that script is unchanged); the removing is new.  Tests: `test_data_edit_dummy.py` (1587 checks; the output of
-"add" equals that of the script in 512 combinations), `test_data_edit.py` (97).  Run through the script in
-`EDIT_ONLY` mode on a synthetic file: add (seafloor), add together with a deleted site and frequency, remove;
-a ModEM file with `EDIT_DUMMY_VTF` stops with a message.  Not tried on your data.
-
-## Changes 2026-12-13 (station plots)
-
-Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.
-
-- `PLTARGS["xlim"]` sets the period range of all panels; `None` (or a `None` end) = full decades
-  around the station's periods.  Before, the plot calls overwrote it with `(1e-4, 1e3)`.
-- `PLOT_YLIM` holds the y limits per panel type (`rho`, `phase`, `tipper`, `pt`); a
-  `PLTARGS["ylim"]` other than `None` applies to all panels.
-- The D+ test gets standard deviations (it got variances).
-- Error bands: see `data_viz_readme.md`, 2026-12-13.
-
-## Changes 2026-12-13 (b) (interpolation method)
-
-Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.  `interp_pars["interp_method"]`:
-`"gcvspline"` (default, unchanged results), `"pchip"` (interpolation through the data) or `"gcv_full"`
-(GCV minimum searched over the whole lambda range); table in `data_proc_readme.md`.  An unknown value stops the
-script before the station loop.
-
-## Changes 2026-12-15 (processing sequence, smoothing, decimation)
-
-Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.
-
-- New list `WORKFLOW` (default `None` = the old fixed order) and the stages `smooth` and `decimate`; parameters in `smooth_pars`
-  and `decim_pars`.  Details and rules above, functions in `data_proc_readme.md`.
-- `interp_pars`, `err_pars` and `ANGLE` are always defined (they were only set when their switch was on), so that the stages can
-  be used from the list.
-- The coverage table needs a grid; with a list without `interpolate` it is not printed.

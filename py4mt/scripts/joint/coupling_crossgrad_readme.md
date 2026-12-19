@@ -127,6 +127,9 @@ NumPy only. `scipy.spatial.cKDTree` is not used here; see
 
 ---
 
+
 ## Authorship
 
 Volker Rath (DIAS) — 2026-05-12, Claude Sonnet 4.6 (Anthropic)
+
+Change history: [coupling_crossgrad_changelog.md](coupling_crossgrad_changelog.md)

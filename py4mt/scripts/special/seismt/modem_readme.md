@@ -330,3 +330,9 @@ kl_truncation_analysis(rho_target, modes, mean_m, shape=shape, singular_values=s
 - ModEM stores models in a **Fortran order** layout; keep an eye on `order='F'` reshaping in readers/writers.
 - Be consistent about whether a model is stored in **linear resistivity** or **log-transformed** values.
   The `trans` argument in readers/writers controls this.
+
+---
+
+## Provenance
+
+Change history: [modem_changelog.md](modem_changelog.md)

@@ -12,7 +12,7 @@ members and sites are collected, plotted as histograms and summarised.
 @author vrath
 @project py4mt
 @created 2026-11-13
-@modified 2026-11-27
+@modified 2026-12-19
 
 AI-GENERATED CODE NOTICE
 ------------------------
@@ -97,33 +97,7 @@ Requires
 numpy, matplotlib; femtic.py, util.py, version.py (py4mt, found via
 PY4MTX_ROOT); h5py only for the optional type check.
 
-Provenance
-----------
-    2026-11-13  Claude Sonnet 5.5 (Anthropic)
-                Created. Collects distortion_iter<best>.dat of the accepted
-                members (selection as in femtic_ens_post.py), pooled and
-                per-site histograms of the elements, condition number,
-                determinant and gain of C, statistics CSV and results NPZ.
-                AI-generated; review before production use.
-    2026-11-13b Claude Sonnet 5.5 (Anthropic)
-                OUTPUT_FORMATS: one string or a list, any format matplotlib
-                writes (png, pdf, jpg, svg, eps, tif, ...); names are
-                normalised and checked before the ensemble is read; new
-                JPEG_QUALITY; text stays text in pdf / eps / ps.
-                AI-generated; review before production use.
-    2026-11-13c Claude Sonnet 5.5 (Anthropic)
-                New PRINT_BEST: table of the distortion matrices of the
-                best-fit member (smallest nRMS) for every site.
-                AI-generated; review before production use.
-    2026-11-14  Claude Sonnet 5.5 (Anthropic)
-                New PLOT_MEMBERS: figures for one member or a short list of
-                members ("best", names, patterns, numbers); the file names
-                carry the members' names; PER_SITE needs two or more members.
-                AI-generated; review before production use.
-    2026-11-27  Claude Sonnet 5.5 (Anthropic)
-                FIGSIZE_PANEL is in cm (before: inch); the default
-                (9.144, 7.366) is the former (3.6, 2.9). Multiply own values
-                by 2.54. AI-generated; review before production use.
+Changelog: femtic_distort_stat_changelog.md
 """
 
 from __future__ import annotations

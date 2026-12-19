@@ -11,6 +11,8 @@ not yet implemented.
 
 @author: vrath
 Cleanup: 4 Mar 2026 by Claude (Anthropic)
+
+Changelog: modem_plot_slices_changelog.md
 """
 
 import os

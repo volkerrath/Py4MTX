@@ -10,17 +10,8 @@ Zssq / Zdet / Zavg — site overlay, log-average plots, and NPZ export.
 | Author | Volker Rath (DIAS), 2026-06-12 |
 | Part of | **py4mt** — Python for Magnetotellurics |
 | README generated | 2026-06-12 by Claude Sonnet 4.6 (Anthropic) |
-| Modified | 2026-06-12 — initial version; Claude Sonnet 4.6 (Anthropic) |
-| Modified | 2026-06-12 — annotation to axes-fraction lower-left; `LEGEND_SITES` switch; Claude Sonnet 4.6 (Anthropic) |
-| Modified | 2026-06-12 — legend fontsize/ncol scaled by `LEGEND_SITES`; Claude Sonnet 4.6 (Anthropic) |
-| Modified | 2026-06-12 — `PLOT_SSQ` / `PLOT_DET` switches; unified `_rho_phi_from_zinvar` and `_plot_invar`; Claude Sonnet 4.6 (Anthropic) |
-| Modified | 2026-06-13 — `PLOT_AVG`: Zavg = sqrt(Zxy·Zyx) off-diagonal geometric mean; `_plot_invar` returns averages; NPZ save per quantity; Claude Sonnet 4.6 (Anthropic) |
-| Modified | 2026-06-13 — removed `PLOT_XY` / `PLOT_YX`; added `FREQ_RANGE` frequency mask; Claude Sonnet 4.6 (Anthropic) |
-| Modified | 2026-06-13 — `PLOT_AVG` switched to direct `"Zavg"` key lookup; Claude Sonnet 4.6 (Anthropic) |
-| Modified | 2026-06-13 — `FIG_SIZE_CM`; `PLOT_ERRORS` / `ERR_ALPHA` shaded std bands on all three averages; `rho_std` / `phi_std` added to NPZ; Claude Sonnet 4.6 (Anthropic) |
-| Modified | 2026-06-13 — Zavg phase folded to [0°, 90°] via `fold_phase` flag; Claude Sonnet 4.6 (Anthropic) |
-| Modified | 2026-06-13 — `ERRORS` switch (`"std"`/`"bootstrap"`/`None`); bootstrap std-of-the-mean per bin and globally; global interval in print/annotation; `rho_global_std` in NPZ; Claude Sonnet 4.6 (Anthropic) |
-| Modified | 2026-09-07 — `BUILD_FROM_EDI` switch: collection can now be built directly from `EDI_DIR` via the new `data_proc.make_collection()` instead of requiring a pre-existing `COLL_FILE`; optional `SAVE_COLLECTION` caches the built collection to `COLL_FILE`; added `PY4MTX_ROOT` sys.path setup and `data_proc` import; Claude Sonnet 5 (Anthropic) |
+
+Change history: [mt_get_averages_changelog.md](mt_get_averages_changelog.md)
 
 ## Purpose
 
@@ -205,7 +196,7 @@ where `tag` ∈ {`ssq`, `det`, `avg`}.
 | `ERRORS` | `"bootstrap"` | Error estimator: `"std"` (sample std, spatial spread), `"bootstrap"` (bootstrap std-of-the-mean), or `None` |
 | `ERR_NSIM` | `500` | Number of bootstrap resamples (used only when `ERRORS="bootstrap"`) |
 | `ERR_ALPHA` | `0.20` | Opacity of the std shading |
-| `PHASE_WRAP_MODE` | `"direct"` | Phase panel (2026-11-20): a phase curve (site curves, average) that jumps by more than 180 deg between two neighbouring periods, i.e. leaves the +-180 deg window, is interrupted and the two points joined by a separate line; the +-1 std band is cut there. `"direct"` straight line, `"short"` through the window edge, `"off"` as before. Only `Zssq` and `Zdet` can wrap (`Zavg` is folded to 0-90 deg), and with `YLIM_PHASE = (0, 90)` the connection is outside the axes |
+| `PHASE_WRAP_MODE` | `"direct"` | Phase panel: a phase curve (site curves, average) that jumps by more than 180 deg between two neighbouring periods, i.e. leaves the +-180 deg window, is interrupted and the two points joined by a separate line; the +-1 std band is cut there. `"direct"` straight line, `"short"` through the window edge, `"off"` as before. Only `Zssq` and `Zdet` can wrap (`Zavg` is folded to 0-90 deg), and with `YLIM_PHASE = (0, 90)` the connection is outside the axes |
 | `PHASE_WRAP_STYLE` | `None` | Dict of Matplotlib line properties of the connection over the dotted default, e.g. `{"linestyle": "--", "alpha": 0.5}`; colour, width and opacity of the curve are inherited; `None` = dotted; `False` = gap only |
 | `LEGEND_SITES` | `True` | If `True`, all station names in legend; if `False`, averages only (larger font) |
 | `SITE_ALPHA` | `0.35` | Opacity of individual site curves |
@@ -213,7 +204,7 @@ where `tag` ∈ {`ssq`, `det`, `avg`}.
 | `AVG_LW` | `3.0` | Line width of the frequency-wise average curve |
 | `AVG_COLOR` | `"red"` | Colour of the frequency-wise average curve |
 | `SITE_CMAP` | `"tab20"` | Matplotlib colormap used to colour site curves |
-| `FIGURE_TITLE` | `"auto"` | Figure title (2026-11-11). `"auto"` = `<label> — apparent resistivity & phase` as before; `None`, `False`, `""` = none; text with `{label}`, `{tag}`, `{key}` (= `{tag}`); dict per quantity `{"ssq": spec, "det": spec, "avg": spec, "default": spec}`. The script now imports `util` (`import util as utl`) for `utl.resolve_title`. |
+| `FIGURE_TITLE` | `"auto"` | Figure title. `"auto"` = `<label> — apparent resistivity & phase` as before; `None`, `False`, `""` = none; text with `{label}`, `{tag}`, `{key}` (= `{tag}`); dict per quantity `{"ssq": spec, "det": spec, "avg": spec, "default": spec}`. The script now imports `util` (`import util as utl`) for `utl.resolve_title`. |
 
 ## Internal helpers
 
@@ -265,18 +256,3 @@ path).
 (if loading a pre-built `COLL_FILE`), or `compute_invariants=True` — the
 default — in `data_proc.make_collection()` (if `BUILD_FROM_EDI = True`).
 `Zavg` requires only that `Z` is present (always the case).
-
-## Changes 2026-11-11 (titles)
-
-`FIGURE_TITLE` (table *Plot appearance*). Claude Sonnet 5.5 (Anthropic): AI-generated; review before use. Defaults give the figures of before. Only compile-checked and tested at the level of the title logic (`util.resolve_title`, `test_util_titles.py`); the script was not run end to end.
-
-## Changes 2026-11-20 (phase wraps)
-
-`PHASE_WRAP_MODE` / `PHASE_WRAP_STYLE` (table *Plot appearance*): the phase panel uses `data_viz.mark_phase_wraps` for the
-site curves and the average, and cuts the std band where the average wraps (`data_viz.phase_wrap_index`). Needs the
-`data_viz.py` of the same date. Claude Sonnet 5.5 (Anthropic): AI-generated; review before use. Ran on a synthetic
-collection (three sites that wrap at slightly different periods).
-
-Caveat, not changed: the frequency-wise phase average is the arithmetic mean over the sites. In a bin where some sites
-are just below +180 deg and others just above -180 deg the mean falls in the middle of the window (and the std is
-large), whatever the plot does with the wrap; a circular mean would be needed there.

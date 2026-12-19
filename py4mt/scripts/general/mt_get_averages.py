@@ -41,20 +41,9 @@ rho_global (scalar), n_sites (int).
 @author:    vrath (VR)
 @project:   py4mt — Python for Magnetotellurics
 @created:   2026-06-12
-@modified:  2026-06-12 — initial version; Claude Sonnet 4.6 (Anthropic)
-@modified:  2026-06-12 — annotation to axes-fraction lower-left; LEGEND_SITES switch; Claude Sonnet 4.6 (Anthropic)
-@modified:  2026-06-12 — legend fontsize/ncol scaled by LEGEND_SITES (fs=10/ncol=1 vs fs=5/ncol=4); Claude Sonnet 4.6 (Anthropic)
-@modified:  2026-06-12 — PLOT_SSQ / PLOT_DET switches; unified _rho_phi_from_zinvar and _plot_invar; Claude Sonnet 4.6 (Anthropic)
-@modified:  2026-06-13 — PLOT_AVG: Zavg = sqrt(Zxy*Zyx) off-diagonal geometric mean; _plot_invar returns averages; NPZ save per quantity; Claude Sonnet 4.6 (Anthropic)
-@modified:  2026-06-13 — removed PLOT_XY/YX; added FREQ_RANGE frequency mask; Claude Sonnet 4.6 (Anthropic)
-@modified:  2026-06-13 — PLOT_AVG switched to direct "Zavg" key lookup (analog to Zdet/Zssq); Claude Sonnet 4.6 (Anthropic)
-@modified:  2026-06-13 — FIG_SIZE_CM parameter; PLOT_ERRORS/ERR_ALPHA: per-bin std shading on rho and phase for all three averages; rho_std/phi_std added to NPZ output; Claude Sonnet 4.6 (Anthropic)
-@modified:  2026-06-13 — Zavg phase folded to [0°,90°] via fold_phase flag in _INVAR_SPEC; Claude Sonnet 4.6 (Anthropic)
-@modified:  2026-06-13 — ERRORS switch ("std"/"bootstrap"/None); bootstrap std-of-the-mean per bin and globally; global interval in print/annotation; rho_global_std in NPZ; Claude Sonnet 4.6 (Anthropic)
-@modified:  2026-06-13 — fix global error: resample per-site log-means (not pooled values), stay in log space, report multiplicative factor ×/÷ σ_g; Claude Sonnet 4.6 (Anthropic)
-@modified:  2026-09-07 — BUILD_FROM_EDI switch: collection can now be built directly from an EDI_DIR via the new data_proc.make_collection() instead of requiring a pre-existing COLL_FILE; optional SAVE_COLLECTION caches the built collection to COLL_FILE; added PY4MTX_ROOT sys.path setup and data_proc import; Claude Sonnet 5 (Anthropic)
-@modified:  2026-11-11 — FIGURE_TITLE: title of the figures ("auto" = "<label> — apparent resistivity & phase" as before; None / "" = none; text with {label}, {tag}; dict per quantity "ssq" / "det" / "avg"); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
-@modified:  2026-11-20 -- phase panel: a phase curve (site curves, average) that jumps by more than 180 deg between two neighbouring periods (it leaves the +-180 deg window) is interrupted and the two points are joined by a dotted line, the +-1 std band is cut there; new PHASE_WRAP_MODE / PHASE_WRAP_STYLE (data_viz.mark_phase_wraps, needs the data_viz.py of the same date); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
+@modified:  2026-12-19
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: mt_get_averages_changelog.md
 """
 
 from __future__ import annotations

@@ -231,13 +231,6 @@ pass restores spatial continuity while preserving the robustness advantage.
 
 ---
 
-## Changelog
+## Provenance
 
-| Date | Author | Change |
-|---|---|---|
-| 2026-06-11 | vrath / Claude Sonnet 4.6 (Anthropic) | Created. |
-| 2026-08-13 | Claude Sonnet 5 (Anthropic) | Added `femtic_mod_math_summary.md` output at end of run: writes user-set (UPPERCASE) parameters, script path, and run date/time. |
-| 2026-10-28 | Claude Sonnet 5.5 (Anthropic) | The parameter summary `femtic_mod_math_summary.md` is now written to `ENSEMBLE_DIR` (the working directory set in the script) instead of next to the script: `utl.write_param_summary(fname, out_dir=ENSEMBLE_DIR)`. Needs the `util.py` of the same date. AI-generated; review before production use. |
-| 2026-11-11 | Claude Sonnet 5.5 (Anthropic) | New `CNV_FILE` (one name or a list of candidate names; default `["femtic.cnv", "FEMTIC-DABIC.cnv"]`). The file is found with `fem.find_cnv_file()` and its last row is read by column name (`fem.read_cnv_last()`) instead of the fixed positions 0 and 8, which fitted only the layout with distortion columns. Needs the `femtic.py` of the same date. AI-generated; review before production use. |
-| 2026-11-26 | Claude Sonnet 5.5 (Anthropic) | Optional single-panel output (`PLOT_SINGLE_PANELS`, default `False`): one figure per slice. Needs `femtic_viz.py` of the same date. Tested on synthetic files only. AI-generated; review before production use. |
-| 2026-11-26b | Claude Sonnet 5.5 (Anthropic) | All user settings are km, UTM coordinates too: `SMOOTH_SIGMA` (3.0), `PLOT_SLICES`, `PLOT_XLIM / YLIM / ZLIM`, `PROJECTION_DIST`, `UTM_ORIGIN_E / _N`, `MAP_MARKERS` (before: metres; the defaults are the same lengths written in km). Personal settings in metres must be converted; a value that looks like metres stops with an error (`fem.KmUnitError`), smaller values given in metres are read as km. Needs `femtic.py` of the same date. Tested on synthetic files only: same model files and figures as before. AI-generated; review before production use. |
+Change history: [femtic_mod_math_changelog.md](femtic_mod_math_changelog.md)

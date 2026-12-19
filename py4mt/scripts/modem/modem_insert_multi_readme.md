@@ -13,6 +13,8 @@ Generate multiple perturbed models for null-space analysis.
 | README generated | 2 March 2026 by Claude (Anthropic), from cleaned source |
 | Last cleanup | 4 March 2026 by Claude (Anthropic) |
 
+Change history: [modem_insert_multi_changelog.md](modem_insert_multi_changelog.md)
+
 ## Purpose
 
 Creates a set of perturbed ModEM models (e.g. checkerboard or random
@@ -28,15 +30,6 @@ can actually resolve.
 3. Project the perturbed model onto the Jacobian column space
    with `jac.project_model`.
 4. Write the projected model.
-
-## Changes in this cleanup (4 Mar 2026)
-
-| Change | Description |
-|--------|-------------|
-| **UPPERCASE config** | All configuration constants renamed to `UPPER_SNAKE_CASE` (`BLANK`, `RHOAIR`, `MOD_DIR_IN`, `MOD_DIR_OUT`, `MOD_FILE_IN`, `MOD_FILE_OUT`, `MOD_ORIG`, `SVD_FILE`, `MOD_OUT_SINGLE`, `PADDING`, `BODY_MASK`, `BODY_VAL`, `FLIP`, `MODEL_SET`, `METHOD`). |
-| **Unused imports** | Removed `numpy.linalg` (not used). |
-| **Unused variables** | Removed `rng`, `nan` (never used). |
-| **Provenance line** | Added cleanup date to docstring. |
 
 ## Configuration
 

@@ -8,47 +8,8 @@ Reads FEMTIC convergence files (default femtic.cnv, see CNV_FILE) from a
 set of inversion directories and generates convergence plots as PDF.
 
 @author: vrath
-
-Provenance:
-    2025       vrath   Created.
-    2026-03-03 Claude  Renamed user-set parameters to UPPERCASE.
-    2026-08-13 Claude Sonnet 5 (Anthropic)
-                       Added femtic_convergence_plot_summary.md output at
-                       end of run: writes user-set (UPPERCASE) parameters,
-                       script path, and run date/time via
-                       utl.write_param_summary().
-    2026-10-08 Claude Sonnet 5.5 (Anthropic)
-                Convergence file name is now configurable (CNV_FILE,
-                default "femtic.cnv"; a list of candidates is allowed,
-                first existing wins) via fem.resolve_cnv_path(), which
-                requires the femtic.py of the same date. Also replaced the
-                hard-coded column indices (nline[5], [7], [8]) by
-                fem.read_cnv(), which reads column positions from each
-                file's header row, as in the other femtic_* scripts.
-                AI-generated; review before production use.
-    2026-10-28  Claude Sonnet 5.5 (Anthropic)
-                The parameter summary femtic_convergence_plot_summary.md
-                is now written to the working directory set in this script
-                (WORK_DIR) instead of next to the script:
-                utl.write_param_summary(fname, out_dir=WORK_DIR). Needs
-                the util.py of the same date (new out_dir argument).
-                AI-generated; review before production use.
-    2026-11-11  Claude Sonnet 5.5 (Anthropic)
-                New PLOT_TITLE in the form of the title settings of all
-                plot scripts: "auto" (default; the title of before: the
-                PLOT_NAME and the first alpha), None / False / "" (no
-                title), text (placeholders {plot_name}, {alpha}, {what},
-                {dir}, {run}) or a dict {run directory name: spec, "default":
-                spec}, via fviz.resolve_title() (femtic_viz.py of the same
-                date). The figures with the default are unchanged.
-                AI-generated; review before production use.
-    2026-11-11b Claude Sonnet 5.5 (Anthropic)
-                CNV_FILE now defaults to the list ["femtic.cnv",
-                "FEMTIC-DABIC.cnv"] (as in the other femtic_* scripts); a run
-                directory without any of the files is skipped with a message
-                (read_cnv raises FileNotFoundError, now caught). Needs the
-                femtic.py of the same date. AI-generated; review before
-                production use.
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: femtic_convergence_plot_changelog.md
 """
 
 import os

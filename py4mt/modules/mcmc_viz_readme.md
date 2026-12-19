@@ -122,3 +122,9 @@ plt.savefig("site001_posterior.pdf")
 
 Author: Volker Rath (DIAS)
 Created with the help of ChatGPT (GPT-5 Thinking) on 2026-02-13 (UTC)
+
+---
+
+## Provenance
+
+Change history: [mcmc_viz_changelog.md](mcmc_viz_changelog.md)

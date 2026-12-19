@@ -13,7 +13,7 @@ estimated distortion matrix of that site.
 @author vrath
 @project py4mt
 @created 2026-11-13
-@modified 2026-12-13
+@modified 2026-12-19
 
 AI-GENERATED CODE NOTICE
 ------------------------
@@ -118,42 +118,7 @@ References
   tutorial on some properties. Exploration Geophysics, 47(2), 85-99.
   doi:10.1071/EG14093
 
-Provenance
-----------
-    2026-11-13  Claude Sonnet 5.5 (Anthropic)
-                Created. Reads observe.dat and distortion_iter<N>.dat (N from
-                femtic.cnv: "best", "last" or a number), corrects (or applies)
-                the distortion matrices of the MT sites with first-order error
-                propagation, writes a new observe file and a per-site report,
-                and re-reads the written file as a check. AI-generated; review
-                before production use.
-    2026-11-13b Claude Sonnet 5.5 (Anthropic)
-                Plots of the original and the corrected data with
-                femtic_viz.plot_data_ensemble: overview of all MT sites and one
-                figure per site for the most distorted sites (new settings
-                PLOT, PLOT_OVERVIEW, PLOT_SITES, PLOT_WHAT, PLOT_COMPS,
-                PLOT_ERRORS, PLOT_PERIOD_LIMITS, PLOT_FILE, PLOT_FORMATS,
-                PLOT_DPI, PLOT_TITLE, SHOW). Needs the femtic_viz.py /
-                data_viz.py of the project. AI-generated; review before use.
-    2026-11-20  Claude Sonnet 5.5 (Anthropic)
-                Phase curves of the data plots that leave the +-180 deg window
-                are interrupted and the two points joined by a dotted line:
-                new settings PLOT_PHASE_WRAP_MODE ("direct" | "short" | "off")
-                and PLOT_PHASE_WRAP_STYLE (dict of Matplotlib line properties;
-                None = dotted; False = gap only), passed to
-                femtic_viz.plot_data_ensemble. Needs the femtic_viz.py /
-                data_viz.py of the same date. AI-generated; review before use.
-    2026-11-27  Claude Sonnet 5.5 (Anthropic)
-                New setting PLOT_PANEL_SIZE [cm] (width of one panel column,
-                height of the data figures), passed to the new keyword
-                panel_size of plot_orig_vs_corrected (before: 5.0 x 3.8 inch,
-                fixed in the code; the default is the same size).
-                AI-generated; review before use.
-    2026-12-13  Claude Sonnet 5.5 (Anthropic)
-                Data plots pass pert_label ("corrected" / "distorted") to
-                femtic_viz.plot_data_ensemble, whose legend now names the two
-                data sets. Needs the femtic_viz.py of the same date. Not run
-                here (syntax checked). AI-generated; review before use.
+Changelog: femtic_distcorr_changelog.md
 """
 
 from __future__ import annotations

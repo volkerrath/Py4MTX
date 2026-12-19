@@ -11,6 +11,8 @@ Generate synthetic MT site locations and EDI files on a regular grid.
 | Part of | **py4mt** — Python for Magnetotellurics |
 | README generated | 3 March 2026 by Claude (Anthropic), from cleaned source |
 
+Change history: [modem_generate_sites_synthetic_changelog.md](modem_generate_sites_synthetic_changelog.md)
+
 ## Purpose
 
 Creates a rectangular grid of magnetotelluric (MT) station locations and
@@ -61,9 +63,3 @@ studies where a controlled site layout is needed.
 ## Note
 
 `EDI_GEN = "rect random"` is not implemented: it gives the regular grid, with `rect_random` in the file names.
-
-## Changes
-
-2026-12-13 -- repaired for the current `data_proc` / `util` interfaces (imports, template loading, UTM
-projection, `set_errors`, `interpolate_data`; interpolation now precedes the derived quantities; unused
-`import modem` removed); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use.

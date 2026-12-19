@@ -13,6 +13,8 @@ Plot nRMS convergence curves from ModEM NLCG log files.
 | README generated | 2 March 2026 by Claude (Anthropic), from cleaned source |
 | Last cleanup | 4 March 2026 by Claude (Anthropic) |
 
+Change history: [modem_plot_rms_changelog.md](modem_plot_rms_changelog.md)
+
 ## Purpose
 
 Parses one or more ModEM `.log` files to extract the normalised RMS
@@ -31,14 +33,6 @@ and appends it to a list.
 |------|----------|
 | `<logfile>.csv` | Two-column CSV: iteration number, nRMS. |
 | `rms.pdf` | Convergence plot with one curve per log file. |
-
-## Changes in this cleanup (4 Mar 2026)
-
-| Change | Description |
-|--------|-------------|
-| **UPPERCASE config** | All configuration constants renamed to `UPPER_SNAKE_CASE` (`DIRECTORY`, `FILENAME_IN`, `LEGEND_LABELS`, `PLOT_FILE`). |
-| **Output path** | Extracted hard-coded `directory + "rms.pdf"` into `PLOT_FILE` constant. |
-| **Provenance line** | Added cleanup date to docstring. |
 
 ## Configuration
 

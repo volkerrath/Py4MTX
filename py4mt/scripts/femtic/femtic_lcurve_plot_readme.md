@@ -140,16 +140,5 @@ offset tuple `ann_offset` in the script if crowding still occurs.
 
 ## Provenance
 
-| Date | Author | Description |
-|------|--------|-------------|
-| 2025 | vrath | Created |
-| 2026-03-03 | vrath / Claude Sonnet 4.6 | Renamed user-set parameters to UPPERCASE |
-| 2026-06-17 | vrath / Claude Sonnet 4.6 | Added `PLOT_LOG_X` / `PLOT_LOG_Y` for independent log₁₀ axes |
-| 2026-06-18 | vrath / Claude Sonnet 4.6 | Added `PLOT_XLIM` / `PLOT_YLIM`; offset annotations from markers via `xytext` |
-| 2026-07-05 | vrath / Claude Sonnet 5 | Added `SCALE_ROUGH` / `SCALE_MISFIT` optional axis scaling factors, displayed as "×10ⁿ" in the axis label; not applied to `nrms` or to saved `LC_dat.npz`; `PLOT_XLIM`/`PLOT_YLIM` auto-rescaled to match |
-| 2026-08-13 | Claude Sonnet 5 (Anthropic) | Added `femtic_lcurve_plot_summary.md` output at end of run: user-set (UPPERCASE) parameters, script path, and run date/time |
-| 2026-09-07 | Claude Sonnet 5 (Anthropic) | Removed `DISTORTION` and the raw-token-count / index-based column lookup (8 vs 10 columns) it drove: that heuristic silently matched only those two specific `femtic.cnv` layouts and misread nRMS (e.g. reading `Distortion` or `Misfit` instead of `RMS`) for any other column count. Now uses `fem.read_cnv()`, which reads column positions from each file's own header row (case-insensitive substring match), same fix already applied to `femtic_ens_post.py`'s `get_nrms()` and (2026-09-07) `femtic_ens_plot.py` / `femtic_ens_repair.py`. |
-| 2026-10-08 | Claude Sonnet 5.5 (Anthropic) | Convergence file name configurable via `CNV_FILE` (default `femtic.cnv`), passed to `fem.read_cnv(..., filename=)`. AI-generated; review before production use. |
-| 2026-10-28 | Claude Sonnet 5.5 (Anthropic) | The parameter summary `femtic_lcurve_plot_summary.md` is now written to `WORK_DIR` (the working directory set in the script) instead of next to the script: `utl.write_param_summary(fname, out_dir=WORK_DIR)`. Needs the `util.py` of the same date. AI-generated; review before production use. |
-| 2026-11-11 | Claude Sonnet 5.5 (Anthropic) | `PLOT_TITLE` takes the forms of the title settings of all plot scripts (`"auto"` = `L-curve`, none, text with `{what}`, dict). A plain string works as before. |
-| 2026-11-11 | Claude Sonnet 5.5 (Anthropic) | A run directory without any of the `CNV_FILE` names is skipped with a message instead of stopping the script (`read_cnv` raises `FileNotFoundError`, now caught). Needs the `femtic.py` of the same date. AI-generated; review before production use. |
+Created 2025 (vrath).
+Change history: [femtic_lcurve_plot_changelog.md](femtic_lcurve_plot_changelog.md)

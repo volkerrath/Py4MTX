@@ -25,13 +25,12 @@ per site using an existing EDI template.
 @author:    sb & vr  July 2020
 @project:   py4mt — Python for Magnetotellurics
 @inversion: ModEM
-@modified:  2026-12-13 -- repaired for the current data_proc / util interfaces (imports,
-            template loading, UTM projection, set_errors, interpolate_data; interpolation
-            now precedes the derived quantities; unused "import modem" removed);
-            Claude Sonnet 5.5 (Anthropic)
+@modified:  2026-12-19
 
 Provenance: the 2026-12-13 changes are AI-generated (Claude, Anthropic) and should be
 reviewed before production use.
+
+Changelog: modem_generate_sites_synthetic_changelog.md
 """
 
 import os

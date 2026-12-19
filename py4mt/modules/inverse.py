@@ -60,60 +60,8 @@ Author: Volker Rath (DIAS)
 Original numerical utilities created with GPT-5 Thinking on 2025-12-21 (UTC).
 1-D inversion helpers created with GPT-5 Thinking on 2026-02-13 (UTC).
 
-Changelog
----------
-2026-05-25  Migrated from util.py by Claude Sonnet 4.6 (Anthropic):
-    Moved KL divergence, L-curve corner estimation, N-D DCT wrappers,
-    fractional derivatives, and residual-norm helpers here from util.py,
-    where they were misplaced among general-purpose utilities.
-    Added scipy.fftpack import (dct, idct) required by dctn/idctn.
-    Deprecation shims left in util.py for backwards compatibility.
-
-2026-03-02  Cleanup and merge by Claude (Anthropic, Opus 4.6):
-    Numerical utilities (formerly standalone inverse.py):
-    - Fixed calc_covar_simple "naive" method: loop body was accumulating the
-      full matrix product Xc.T @ Yc on every iteration instead of the per-row
-      outer product np.outer(Xc[i], Yc[i]).
-    - Fixed splitbreg rhs computation: a ternary expression
-      ``rhs = JTy + mu * (...) if D_is_sparse else (...)`` bound the whole
-      assignment to the conditional, and both branches were identical.
-      Replaced with a single unconditional expression.
-    - Fixed calc_covar_nice exponentiation: ``CorrXY ** expo1`` can produce
-      NaN for negative correlations with non-integer intermediate exponents.
-      Changed to ``np.abs(CorrXY) ** expo1`` (and expo2), consistent with
-      the existing expo2_candidates loop.
-    - Removed redundant sparse/dense conditionals in splitbreg (JTJ_mv,
-      DTD_mv, JTy, Dx, rhs): both branches were identical because the @
-      operator already dispatches correctly for sparse and dense operands.
-
-    1-D inversion (formerly inv1d.py):
-    - Fixed normalize_model: strict rejection of legacy keys ("rop",
-      "ustr_deg", etc.) made the documented legacy handler unreachable dead
-      code.  The docstring promised legacy support.  Replaced the hard
-      rejection with a FutureWarning deprecation so the legacy path works
-      again as documented.
-    - Fixed _extract_site_data: returned (dd, False) for the wrapped-dict
-      case; changed to (dd, True) to match the documented semantics.
-    - Fixed _pack_Z_obs: second branch ``elif Ze.shape == Z.real.shape``
-      was identical to the first branch ``Ze.shape == Z.shape`` (.real does
-      not change shape), making it unreachable dead code.  Removed.
-    - Fixed invert_site: phase tensor was computed twice from the same Zcal
-      per iteration (once as Pcal for residuals, once as P0 for the
-      Jacobian).  Merged into a single P0 computation.
-    - Extracted repeated inline ``comp_map`` dict to module-level constant
-      ``_COMP_MAP``.
-
-    Merge:
-    - Consolidated imports; organized into thematic sections.
-    - Fixed PEP 8 spacing throughout.
-
-Modified: 2026-07-17 by Claude Sonnet 5 (Anthropic) — migrated from legacy
-    scipy.sparse matrix classes to the array-equivalent API: updated
-    sp.spmatrix type hints to sp.sparray (splitbreg, msqrt_sparse, isspd);
-    replaced sp.identity() with sp.eye_array() and sp.csc_matrix() with
-    sp.csc_array() in msqrt_sparse; replaced sp.diags() (legacy dia_matrix)
-    with sp.diags_array() in msqrt_sparse. No functional change — all
-    sparse operations already used @ for matrix products.
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: inverse_changelog.md
 """
 
 from __future__ import annotations

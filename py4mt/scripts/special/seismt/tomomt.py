@@ -79,25 +79,7 @@ Authors: Svetlana Byrdina (SMB) & Volker Rath (DIAS)
 AI-assisted development: Claude (Anthropic)
 License: GNU General Public License v3 (GPL-3.0-or-later)
 AI-generated code — review before use in production.
-
-Changes
--------
-2026-11-11  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
-            new resolve_title() (the FIGURE_TITLE setting of the plot
-            scripts: "auto" / none / text with placeholders / dict per
-            figure); build_panel_figure() and finish_panel_colorbar()
-            ignore blanks around the colour bar position.
-2026-11-29  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
-            "latlon" now means [lat, lon]; new "lonlat" = [lon, lat]
-            (before, "latlon" was read as [lon, lat]). profile_utm_km()
-            (VSLICES coord; default "lonlat", so entries without coord are
-            read as before; unknown values raise instead of being taken as
-            UTM) and estimate_utm_origin() (calibration crs / coords). New
-            geo_to_latlon() with a check against exchanged lat / lon.
-            BREAKING for coord="latlon" entries written [lon, lat].
-            Removed the copy of poisson_seismic.py pasted at the end of the
-            file, which stopped the module from importing; that module
-            itself is unchanged.
+Changelog: tomomt_changelog.md
 """
 
 import glob

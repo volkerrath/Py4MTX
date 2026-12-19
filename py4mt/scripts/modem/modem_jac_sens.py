@@ -12,6 +12,8 @@ Transforms: 'vol'/'siz' (volume normalisation), 'max', 'sur', 'log'.
 
 @author: vrath
 Cleanup: 4 Mar 2026 by Claude (Anthropic)
+
+Changelog: modem_jac_sens_changelog.md
 """
 
 import os

@@ -12,31 +12,8 @@ References:
     1114-1134, doi: 10.1111/1365-2478.12058
 
 @author: vrath
-
-Provenance:
-    2025       vrath   Created.
-    2026-03-03 Claude  Renamed user-set parameters to UPPERCASE.
-    2026-08-13 Claude Sonnet 5 (Anthropic)
-                       Added femtic_ens_from_covar_summary.md output at end
-                       of run: writes user-set (UPPERCASE) parameters,
-                       script path, and run date/time via
-                       utl.write_param_summary().
-    2026-10-28  Claude Sonnet 5.5 (Anthropic)
-                       The parameter summary
-                       femtic_ens_from_covar_summary.md is now written to
-                       the working directory set in this script
-                       (NEW_ENSEMBLE_DIR) instead of next to the script:
-                       utl.write_param_summary(fname,
-                       out_dir=NEW_ENSEMBLE_DIR). Needs the util.py of the
-                       same date (new out_dir argument). AI-generated;
-                       review before production use.
-    2026-11-22  Claude Sonnet 5.5 (Anthropic)
-                       femtic_ens_from_covar_summary.md now ends with the
-                       contents of the results .npz that was read
-                       (COVAR_RESULTS): every key with shape, type and
-                       meaning (fem.append_results_contents(), femtic.py of
-                       the same date). Nothing else changes. AI-generated;
-                       review before production use.
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: femtic_ens_from_covar_changelog.md
 """
 
 import os

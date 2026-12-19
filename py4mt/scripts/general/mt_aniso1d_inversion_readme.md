@@ -11,6 +11,8 @@ Deterministic anisotropic 1-D MT inversion driver.
 | Part of | **py4mt** — Python for Magnetotellurics |
 | README generated | 3 March 2026 by Claude (Anthropic), from cleaned source |
 
+Change history: [mt_aniso1d_inversion_changelog.md](mt_aniso1d_inversion_changelog.md)
+
 ## Purpose
 
 Batch deterministic inversion of anisotropic 1-D MT data. Reads `.npz`

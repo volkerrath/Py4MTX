@@ -54,71 +54,7 @@ the names of the two files the script writes, the parameter summary
 AI-generated code -- author: Claude, Anthropic.
 Date generated: 2026-06-12.
 Review before use in production.
-
-Provenance:
-    2026-06-12  Claude, Anthropic  Created.
-    2026-08-13  Claude Sonnet 5 (Anthropic)
-                Added femtic_summarize_model_cells_summary.md output after
-                CLI argument parsing: writes the resolved parameters,
-                script path, and run date/time via a self-contained
-                _write_param_summary() helper (stdlib only).
-    2026-10-24  Claude Sonnet 5.5 (Anthropic)
-                Added the physical model size (x, y, z range of the mesh
-                nodes, in km by default) to the per-iteration summary,
-                read from mesh.dat by the new parse_mesh_extent() (stdlib
-                only, one read per directory). Added a USER SECTION with
-                all user parameters in capitals (PATHS, MESH_FILE,
-                SIZE_UNIT, SIZE_DECIMALS, OCEAN); the ocean override that
-                was only a function keyword is now reachable from there.
-                The parameter summary file now records all of them.
-    2026-10-24  Claude Sonnet 5.5 (Anthropic)
-                Added the usual Py4MTX header: PY4MTX_DATA / PY4MTX_ROOT
-                from the environment, py4mt/modules and py4mt/scripts put
-                on sys.path, version/util title line. The parsing code
-                itself is unchanged and still uses the standard library
-                only; femtic.py is not imported.
-    2026-10-24  Claude Sonnet 5.5 (Anthropic)
-                Added the optional LaTeX table (LATEX_FILE, LATEX_CAPTION,
-                LATEX_LABEL, LATEX_STANDALONE in the USER SECTION; builder
-                latex_table()). The printed summary is unchanged.
-    2026-10-28  Claude Sonnet 5.5 (Anthropic)
-                Renamed from femtic_summarize_model_cells.py to
-                summarize_model.py (the parameter summary and the default
-                LATEX_FILE name follow the script name).
-                Generalised from tetrahedral to hexahedral meshes, which
-                may be deformed. The element label is no longer fixed to
-                "tetrahedra": it comes from the type line of mesh.dat
-                (TETRA -> tetrahedra, any type containing HEX -> hexahedra,
-                otherwise "cell type unknown"). parse_mesh_extent() now also
-                returns cell_type and the element count of the mesh, and
-                requires integer node ids, so that a mesh.dat that does not
-                have an "id x y z" node block gives an n/a message instead
-                of a wrong size. A different element count in mesh.dat and
-                resistivity_block is reported as a warning. New optional
-                CELL_STATS / HEX_NODE_ORDER: parse_mesh_cells() reads the
-                element block and gives total and min/median/max cell
-                volume (tetrahedra and hexahedra, exact for deformed
-                hexahedra) and the regular/deformed classification of
-                hexahedra; failed checks (node ids out of range, repeated
-                vertices, volumes of mixed sign or zero) are reported
-                instead of printing numbers. The TETRA layout follows
-                read_femtic_mesh() in femtic.py; the hexahedral layouts are
-                ASSUMED (same node block; vertex ids are the last 8 tokens
-                of an element line, as for TETRA) and are NOT verified
-                against real FEMTIC files. Regular (axis-aligned) and
-                deformed hexahedra and the TETRA output were tested on
-                synthetic meshes only. Cosmetic: removed a stray "3" from
-                a banner line.
-    2026-10-28  Claude Sonnet 5.5 (Anthropic)
-                Renamed from summarize_model.py to femtic_summarize_model.py
-                (the femtic_ prefix of the other scripts in this directory).
-                New user parameter OUT_FILE: a prefix for the names of the
-                parameter summary .md file and of the LaTeX .tex file (a
-                path separator in it is refused). It replaces the hard-coded
-                "Ubinas_" in the default LATEX_FILE, which is now the script
-                name + ".tex"; OUT_FILE is set to "Ubinas_" so that the
-                .tex name keeps its prefix, and the .md file gets it too.
-                The parameter summary records OUT_FILE.
+Changelog: femtic_summarize_model_changelog.md
 """
 from __future__ import annotations
 

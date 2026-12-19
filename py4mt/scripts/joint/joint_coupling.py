@@ -25,8 +25,9 @@ Imports from the four self-contained sibling modules:
 @author:   Volker Rath (DIAS)
 @project:  py4mt — Python for Magnetotellurics
 @created:  2026-05-12 — VR / Claude Sonnet 4.6 (Anthropic)
-@modified: 2026-05-12 — imports from consolidated coupling_*.py modules,
-           VR / Claude Sonnet 4.6 (Anthropic)
+@modified: 2026-12-19
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: joint_coupling_changelog.md
 """
 
 from __future__ import annotations

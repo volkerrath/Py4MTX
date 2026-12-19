@@ -86,20 +86,6 @@ All plotters read their configuration from `**pltargs`. Common keys:
 
 ---
 
-## Changelog
+## Provenance
 
-### Changelog (2026-11-20) — phase wraps in `plot_rhophas` (Claude Sonnet 5.5 (Anthropic), AI-generated, review before use)
-- New opt-in keys `phase_wrap_mode`, `phase_wrap_style`, `phase_wrap_range`, `phase_wrap_curves` of `**pltargs` (see `plot_rhophas`); default `"off"`, so existing figures are unchanged. Needs `data_viz.py` of the same date (`mark_phase_wraps`).
-- Tests: `scripts/general/test_phase_wrap_plotters.py`.
-
-### Changelog (2026-10-11) — FEMTIC I/O alignment
-- `plot_sparsity_pattern`: the sparse-matrix check is now `ensembles.check_sparse_matrix` (the function lives in `ensembles.py`; the former `femtic.check_sparse_matrix` call raised `AttributeError`).
-
-### Changelog (2026-07-17) — scipy.sparse: matrix → array API
-- Migrated from legacy `scipy.sparse` matrix classes to the array-equivalent
-  API in `plot_sparsity_pattern`: `coo_matrix` → `coo_array`; removed a
-  redundant, now-unused duplicate import line that still referenced the
-  legacy `csr_matrix`/`csc_matrix`/`coo_matrix` names.
-
-Author: Volker Rath (DIAS)
-scipy.sparse matrix → array migration by Claude Sonnet 5 (Anthropic) on 2026-07-17.
+Change history: [viz_changelog.md](viz_changelog.md)

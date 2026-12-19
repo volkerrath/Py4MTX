@@ -14,8 +14,9 @@ Helpers are imported from mcmc.py.
 @author:    Volker Rath (DIAS)
 @project:   py4mt — Python for Magnetotellurics
 @created:   2026-02-12 with the help of ChatGPT (GPT-5 Thinking)
-@modified:  2026-03-01 — Gaussian prior option, Claude (Opus 4.6, Anthropic)
-@modified:  2026-03-01 — Matérn covariance kernels, Claude (Opus 4.6, Anthropic)
+@modified:  2026-12-19
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: mt_aniso1d_sampler_changelog.md
 """
 
 from __future__ import annotations

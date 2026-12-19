@@ -262,3 +262,9 @@ Re-run whenever `INTERP_VARS`, `USE_CONDUCTIVITY`, `TARGET_GRID`, the
 `RBF_*`/`KRIGING_*`/`IDW_*` settings, `MASK_TO_CONVEX_HULL`,
 `APPLY_ROI_MASK`/`ROI_*`, `COMPUTE_GRADIENT`/`GRADIENT_*`, or
 `precompute.py`'s own output change.
+
+---
+
+## Provenance
+
+Change history: [interpolate_changelog.md](interpolate_changelog.md)

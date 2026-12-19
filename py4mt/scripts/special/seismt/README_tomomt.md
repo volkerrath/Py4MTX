@@ -58,7 +58,7 @@ While porting this, the original three-way duplication was checked
 carefully: `plot_joint.py`'s own `_INTERP_METHOD_TAG_MAP` included
 `"krige"` as a spelling variant that an earlier draft of the
 consolidated version omitted — caught and fixed before delivery (see
-"Verification performed" below).
+tomomt_changelog.md).
 
 ## What deliberately stayed OUT — per-script by design, not oversight
 
@@ -96,48 +96,6 @@ consolidated version omitted — caught and fixed before delivery (see
   shared versions — i.e. already correctly using the shared module, not
   duplicating its logic. No change needed there.
 
-## Verification performed
-
-- `ast.parse` on every edited file (`tomomt.py`, `cluster.py`,
-  `crossplots.py`, `interpolate.py`, `plot_joint.py`, `precompute.py`,
-  `structure.py`, `plotpy.py`).
-- `tomomt.py` imported standalone (pyproj/xarray stubbed — neither is
-  installed in the environment this was built in) and every new
-  function spot-checked: `derive_interp_tag` against several filename
-  variants (including the recovered `"krige"` case), `resolve_path`,
-  `title_suffix`, `group_label`, `maybe_show` (confirmed it's a no-op
-  under a non-interactive backend even when `show_plots=True`),
-  `map_panel_size_in`/`build_map_figure` (arithmetic checked against
-  hand-computed expected values).
-- `structure.py` and `crossplots.py`: full smoke test against a
-  synthetic joint-grid dataset (2D/3D cross-plots, cross-gradient/
-  cosine/Gramian maps, `save_paris`, `zip_outputs`) — re-run a second
-  time after `tomomt.py` had two more rounds of edits, to catch any
-  regression from the later changes.
-- `cluster.py`, `plot_joint.py`, `interpolate.py`, `precompute.py`:
-  these are linear, Spyder-style scripts that read real NetCDF/ModEM
-  data and execute top-to-bottom at import time (no `if __name__ ==
-  "__main__":` guard), so a full import-based test isn't practical
-  without real project data. Instead, each edited function
-  (`ncpath`/`outpath`, `safe_to_netcdf`, `save_fig`, `_maybe_show`,
-  `create_map_figure`/`create_map_figure_pair`, `_derive_interp_tag`)
-  was extracted and exercised directly against `tomomt` with the same
-  globals it would see in the real script (`NC_DIR`, `PLOT_DIR`,
-  `PLOT_FORMATS`, `FIG_WIDTH`, region bounds, etc.), including
-  `safe_to_netcdf`'s actual read-only-file recovery path (created a
-  chmod'd-read-only stale file, confirmed it gets overwritten).
-- `plotpy.py`'s backward-compatibility shim: imported standalone,
-  spot-checked that the functions the three unseen scripts
-  (`{SITE_PREFIX}_plot_seis.py` etc.) would plausibly need are all present as
-  `plotpy.<name>`.
-- Diffed every edited file against its pre-refactor version: `cluster.py`
-  (67 diff lines), `interpolate.py` (21), `plot_joint.py` (108),
-  `precompute.py` (22), `structure.py` (137) — all reviewed by eye to
-  confirm every change was either an import-line edit, a `plotpy.` →
-  `tomomt.` rename, or a function body replaced by a call into `tomomt`
-  with the same arguments. `modem.py` was not touched (no duplication
-  was found in or against it) — confirmed unchanged.
-
 ## What's unchanged
 
 Every script's own settings, output filenames, figure content, and
@@ -145,21 +103,8 @@ public function signatures are the same as before **except** the one
 `INTERP_TAG` normalisation change in `structure.py`/`crossplots.py`
 described above. Nothing in `modem.py` was touched.
 
-## Changes 2026-11-11 (Claude Sonnet 5.5 (Anthropic), AI-generated, review before use)
+---
 
-- New `resolve_title(spec, key=None, auto="", *, name="FIGURE_TITLE", **fields)`: the `FIGURE_TITLE` setting of the plot scripts (`"auto"` / none / text with placeholders / dict per figure); the same logic as `femtic_viz.resolve_title`. Used by `cluster.py`, `cluster_remap.py`, `crossplots.py`, `plot_femtic_mesh.py`, `plot_interp.py`, `plot_interp_tacna.py`, `plot_joint.py`, `plot_modem_image.py`, `plot_modem_mesh.py`, `structure.py`; `plot_seis.py` (which still imports the old `plotpy`) and `plot_modem.py` (self-contained) carry a private copy.
-- `build_panel_figure()` and `finish_panel_colorbar()` ignore blanks around the colour bar position (`" right"`).
-- **Found, not changed:** the `tomomt.py` supplied has stray pasted text from `poisson_seismic.py` near line 2344, which gives an `IndentationError` on import (the same in the original). The tests (`test_seismt_titles.py`) therefore extract the functions with `ast` instead of importing the module. The file needs cleaning up before the scripts can import it.
+## Provenance
 
-## Changes 2026-11-29 (Claude Sonnet 5.5 (Anthropic), AI-generated, review before use)
-
-- `"latlon"` now means `[lat, lon]`, new `"lonlat"` = `[lon, lat]`:
-  `profile_utm_km()` (`coord`; default `"lonlat"`, unknown values raise) and
-  `estimate_utm_origin()` (calibration `crs` / `coords`). New
-  `geo_to_latlon(pair, tag, zone)`, which refuses a position more than 30 deg
-  of longitude from the zone's central meridian (usually lat / lon exchanged).
-- The pasted copy of `poisson_seismic.py` at the end of `tomomt.py` (see
-  2026-11-11, "Found, not changed") is removed; the module imports again.
-  `poisson_seismic.py` is unchanged.
-- Not run on real data (`pyproj` not installed where this was tested).
-
+Change history: [tomomt_changelog.md](tomomt_changelog.md)

@@ -83,6 +83,9 @@ Notice    : This code is AI-generated.  Review and test it before any
             filter_data_file: add / remove dummy VTF stations (the engine of
             scripts/femtic/femtic_add_dummy_vtf.py, ported; same output in 512 test
             cases); Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
+
+@modified:  2026-12-19
+Changelog: data_edit_changelog.md
 """
 
 from __future__ import annotations

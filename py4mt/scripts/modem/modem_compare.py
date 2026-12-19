@@ -9,6 +9,8 @@ and cross-gradient, and writes the results to new .rho files.
 Author: vrath
 Created: Fri Sep 11 15:41:25 2020
 Provenance: cleaned/debugged with Claude (Anthropic), Mar 2026
+
+Changelog: modem_compare_changelog.md
 """
 
 import os

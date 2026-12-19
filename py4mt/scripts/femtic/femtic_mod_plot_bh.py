@@ -64,19 +64,10 @@ production use.
 @author vrath
 @project py4mt
 @created 2026-06-04 (Claude Sonnet 4.6, Anthropic)
-@modified 2026-12-12 (Claude Sonnet 5.5, Anthropic)
+@modified 2026-12-19
 
 Provenance
 ----------
-    2026-06-04  vrath / Claude Sonnet 4.6 (Anthropic)
-                Split from femtic_mod_plot_slice.py.  Borehole config block
-                (BOREHOLE_*, PLOT_BOREHOLE) and execution step moved here.
-                fviz (femtic_viz) used directly.
-    2026-06-04  vrath / Claude Sonnet 4.6 (Anthropic)
-                Added BOREHOLE_MARKERS config block for free annotations
-                (arrows + text) and LEGEND_FONTSIZE for the legend / panel
-                title font size.  Both forwarded to
-                ``fviz.plot_borehole_logs``.
 
 @modified: 2026-06-04  vrath / Claude Sonnet 4.6 (Anthropic)
 @modified: 2026-08-13  Claude Sonnet 5 (Anthropic) -- Added
@@ -145,33 +136,7 @@ Provenance
     MOD_CLIM [0, 4], MOD_BH_XLIM None, panel size, font sizes, MOD_DPI 400,
     no annotations. No change of the code. Tested on synthetic files only.
     AI-generated; review before production use.
-
-2026-11-26 (km)  Claude Sonnet 5.5 (Anthropic)
-              User settings are km throughout, UTM coordinates too (before:
-              UTM and some per-entry values in metres). Personal settings in
-              metres must be converted; values that look like metres stop
-              with an error (fem.KmUnitError). Concerns MOD_UTM_ORIGIN_E /
-              _N and (value, 'utm') borehole positions. Needs femtic.py of
-              the same date. Tested on synthetic files only. AI-generated;
-              review before production use.
-
-2026-11-29  Claude Sonnet 5.5 (Anthropic)
-              Borehole x / y may be tagged "latlon" or "lonlat" (x =
-              longitude, y = latitude with either). Needs femtic.py,
-              femtic_viz.py and util.py of the same date. Tested on
-              synthetic files only. AI-generated; review before production
-              use.
-
-2026-12-12  Claude Sonnet 5.5 (Anthropic)
-              Radius average / median around a borehole: new settings
-              MOD_BH_RADIUS (km, None = off), MOD_BH_RADIUS_STAT,
-              MOD_BH_RADIUS_POINTS, MOD_BH_RADIUS_MIN_FRAC, entry keys
-              "radius" / "radius_stat", MOD_BH_STYLE keys "rad_avg" /
-              "rad_med". The .npz gets rad_avg_<name>, rad_med_<name> and
-              rad_n_<name>. Without a radius figures and results are
-              unchanged. Needs femtic.py and femtic_viz.py of the same date.
-              Tested on synthetic files only.
-              AI-generated; review before production use.
+Changelog: femtic_mod_plot_bh_changelog.md
 """
 
 from __future__ import annotations

@@ -9,6 +9,8 @@ null space.
 
 @author: vrath
 Cleanup: 4 Mar 2026 by Claude (Anthropic)
+
+Changelog: modem_insert_multi_changelog.md
 """
 
 import os

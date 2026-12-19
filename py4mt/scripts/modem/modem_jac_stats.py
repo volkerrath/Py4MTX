@@ -7,6 +7,7 @@ Splits the Jacobian by component, site, and/or frequency band and
 prints summary statistics for each subset.
 
 @author: vrath
+Changelog: modem_jac_stats_changelog.md
 """
 
 import os

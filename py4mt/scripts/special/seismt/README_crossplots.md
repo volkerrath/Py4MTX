@@ -129,7 +129,7 @@ being a one-off exception.
 
 ## Figure titles (`FIGURE_TITLE`)
 
-Added 2026-11-11 (Claude Sonnet 5.5 (Anthropic), AI-generated, review before use). `crossplots.py` has a new setting `FIGURE_TITLE`; the default `"auto"` gives the titles of before.
+`crossplots.py` has a new setting `FIGURE_TITLE`; the default `"auto"` gives the titles of before.
 
 | Value | Title |
 |---|---|
@@ -161,22 +161,8 @@ outputs for a run are bundled into
 both the zip name and each member's internal mtime), matching the rest
 of the pipeline's delivery convention.
 
-## Verification performed
+---
 
-`ast.parse` was run on the delivered file. Functional smoke tests were
-run against a synthetic joint-grid dataset (not real project data):
-`log10()` transform and axis labelling for `LOG_FIELDS`, colour-by-depth
-and colour-by-field paths, the uncoloured path, `hexbin` mode, the 3-D
-triple plot (including the pairwise-*r* annotation, moved to the
-bottom-left corner after an initial layout check showed it overlapping
-the title in some view angles), forced subsampling with a small
-`MAX_POINTS`, and `DEPTH_RANGE` filtering (confirmed it strictly reduces
-the point count relative to the unfiltered case).
+## Provenance
 
-## Changes 2026-11-27 (sizes in cm)
-
-Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.
-
-New settings `FIG_SIZE = (16.51, 15.24)` (pairs) and `FIG_SIZE_3D = (19.05, 16.51)`
-(triples), width and height in cm. Before, the sizes were fixed in the code in
-inch; the defaults give the same figures.
+Change history: [crossplots_changelog.md](crossplots_changelog.md)

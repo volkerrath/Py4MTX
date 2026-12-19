@@ -18,17 +18,8 @@ style customization (colors, markers, font sizes, axis limits, etc.).
 
 Author: Volker Rath (DIAS)
 Created: 2020-12-27
-Modified: 2026-07-17 by Claude Sonnet 5 (Anthropic) — migrated from legacy
-    scipy.sparse matrix classes to the array-equivalent API in
-    plot_sparsity_pattern: coo_matrix -> coo_array; removed a redundant,
-    now-unused duplicate import line that still referenced the legacy
-    csr_matrix/csc_matrix/coo_matrix names.
-Modified: 2026-11-20 by Claude Sonnet 5.5 (Anthropic), AI-generated, review
-    before use -- plot_rhophas: phase curves that leave the +-180 deg window
-    can be interrupted at the wrap and the two points joined by a separate
-    line (dotted by default); opt-in through the new keys phase_wrap_mode,
-    phase_wrap_style, phase_wrap_range, phase_wrap_curves of **pltargs
-    (default: off, as before). Uses data_viz.mark_phase_wraps.
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: viz_changelog.md
 """
 
 import os

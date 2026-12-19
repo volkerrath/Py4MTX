@@ -10,9 +10,9 @@ PyMC driver for anisotropic 1-D MT inversion.
 | Author | Volker Rath (DIAS) |
 | Part of | **py4mt** — Python for Magnetotellurics |
 | Created | 2026-02-12, with ChatGPT (GPT-5 Thinking) |
-| Modified | 2026-03-01 — Gaussian prior option, Claude (Opus 4.6, Anthropic) |
-| Modified | 2026-03-01 — Matérn covariance kernels, Claude (Opus 4.6, Anthropic) |
 | README generated | 3 March 2026 by Claude (Anthropic), from cleaned source |
+
+Change history: [mt_aniso1d_sampler_changelog.md](mt_aniso1d_sampler_changelog.md)
 
 ## Purpose
 

@@ -15,6 +15,7 @@ Dependencies
 
 Author: Volker Rath (DIAS)
 Created by ChatGPT (GPT-5 Thinking) on 2025-12-21
+Changelog: modem_changelog.md
 """
 
 import os

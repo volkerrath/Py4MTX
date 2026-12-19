@@ -108,7 +108,7 @@ Additional `**line_kw` are forwarded to the underlying `ax.loglog` / `ax.semilog
 - `linestyle` (str) — override the default line style. All plotters pop this from `**line_kw` before the plot call. For `add_tipper` and `add_pt`, the override is applied uniformly to all components; when omitted, each component keeps its own default (`"-"` for real parts, `"--"` for imaginary parts in `add_tipper`).
 - `marker` (str or None) — override the marker symbol. `add_rho` and `add_phase` have **no default marker** (marker-free lines by default); pass `marker="o"` to restore the old behaviour. `add_tipper` and `add_pt` keep their meaningful per-component defaults (`o`, `^`, `s`, `d`) but accept a uniform override via `marker=`. `add_rhoplus` applies the marker only to the ρ_a line; the ρ⁺ line always has no marker.
 
-### Phase curves that leave the +-180 deg window (`add_phase`, 2026-11-20)
+### Phase curves that leave the +-180 deg window (`add_phase`)
 
 The phase of a complex number lives in a window of 360 deg (here -180 to
 +180).  Where a curve leaves it on one side and re-enters on the other, two
@@ -146,7 +146,7 @@ through the middle of the window.  The three arguments are consumed by
 `"ls"` is accepted as an alias of `"linestyle"`.  Tests:
 `scripts/general/test_data_viz_phase_wrap.py` (41 cases).
 
-#### The same for phase lines drawn by other code (2026-11-20, later)
+#### The same for phase lines drawn by other code
 
 `add_phase` is built on two public helpers that other plotters use:
 
@@ -233,3 +233,9 @@ Modified: 2026-04-12 — removed hardcoded marker="o" from add_rho, add_phase, a
 Modified: 2026-11-20 -- `add_phase`: phase curves that leave the +-180 deg window are interrupted and the jump is drawn as a connection in a style dict (`wrap_mode`, `wrap_style`, `wrap_range`, module default `PHASE_WRAP_STYLE`); `ls` accepted as alias of `linestyle`; `_maybe_fill_between(breaks=...)`. Claude Sonnet 5.5 (Anthropic); AI-generated, review before production use
 Modified: 2026-11-20 (b) -- public helpers `mark_phase_wraps(ax, line, ...)` and `phase_wrap_index(x, y, lo, hi)`, constant `PHASE_WRAP_GID`; `add_phase` uses `mark_phase_wraps`; `wrap_style=True` accepted (= default style). Used by femtic_misfit, femtic_viz.plot_data_ensemble, viz.plot_rhophas (opt-in) and several plotting scripts. Claude Sonnet 5.5 (Anthropic); AI-generated, review before production use
 Modified: 2026-12-13 -- error bands: a data dict with `err_kind = "var"` is square-rooted (before, variances were drawn as 1-sigma for tipper, phase tensor and Z); a real `T_err` covers Re and Im; `add_rho` / `add_rhoplus` bands run from `rho/(1 + err/rho)` to `rho + err`, so they stay positive on the log axis. Claude Sonnet 5.5 (Anthropic); AI-generated, review before production use
+
+---
+
+## Provenance
+
+Change history: [data_viz_changelog.md](data_viz_changelog.md)

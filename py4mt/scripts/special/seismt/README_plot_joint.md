@@ -158,7 +158,7 @@ filename (e.g. pasted into a slide or PDF report).
 
 ## Figure titles (`FIGURE_TITLE`)
 
-Added 2026-11-11 (Claude Sonnet 5.5 (Anthropic), AI-generated, review before use). `plot_joint.py` has a new setting `FIGURE_TITLE`; the default `"auto"` gives the titles of before.
+`plot_joint.py` has a new setting `FIGURE_TITLE`; the default `"auto"` gives the titles of before.
 
 | Value | Title |
 |---|---|
@@ -177,14 +177,8 @@ The position of the colour bar is the existing `COLORBAR_POSITION` (`"right"`, `
 (`RegularGridInterpolator`, only used for `"joint"`-mode vertical
 sections), plus the local `tomomt.py` helper module.
 
-## Changes 2026-11-27 (sizes in cm)
-
-Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.
-
-`plot_joint.py`: `COLORBAR_PAD` is in **cm** (before: inch); the default `0.254` is the former
-`0.10`. Multiply a personal value by 2.54.
-
 ---
-Authors: Svetlana Byrdina (SMB) & Volker Rath (DIAS).
-AI-assisted development: Claude (Anthropic).
-License: GNU General Public License v3 (GPL-3.0-or-later).
+
+## Provenance
+
+Change history: [plot_joint_changelog.md](plot_joint_changelog.md)

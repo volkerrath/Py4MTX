@@ -27,18 +27,12 @@ This isotropic driver is restricted to the isotropic likelihoods:
 @author:    Volker Rath (DIAS)
 @project:   py4mt — Python for Magnetotellurics
 @created:   2026-03-07 — Claude (Opus 4.6, Anthropic)
-@modified:  2026-03-07 — anisotropic example block, viz split
-@modified:  2026-03-08 — data I/O via data_proc
-@modified:  2026-03-09 — Z_det likelihood for isotropic; Z-component + PT
-                          likelihood for anisotropic; helpers moved to transdim.py
-@modified:  2026-11-11 — FIGURE_TITLE / PANEL_TITLES / CBAR_LOCATION / CBAR_SHRINK:
-                          titles of the three figures and the position of the colour
-                          bars of the posterior-model figure (defaults: figures of
-                          before); needs the matching keywords of transdim_viz;
-                          Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
+@modified:  2026-12-19
 
 Author: Volker Rath (DIAS)
 Created with the help of ChatGPT (GPT-5 Thinking) on 2026-03-11 UTC
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: mt_transdim_iso1d_changelog.md
 """
 
 from __future__ import annotations

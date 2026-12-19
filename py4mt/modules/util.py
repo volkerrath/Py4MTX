@@ -22,17 +22,8 @@ Provides helpers for:
 
 Author: Volker Rath (DIAS)
 Created: 2020-11-01
-Modified: 2026-03-25 — added section headers; docstrings for undocumented functions; get_percentile verbose parameter; cleanup; Claude Sonnet 4.6 (Anthropic)
-Modified: 2026-03-26 — added unpack_compressed(), pack_compressed(), run_queue(); Claude Sonnet 4.6 (Anthropic)
-Modified: 2026-04-02 — merged resistivity_models.py (petrophysical models); Claude Sonnet 4.6 (Anthropic)
-Modified: 2026-05-23 — added utm_zone_from_latlon(), latlon_to_utm_zn(), utm_to_latlon_zn() (zone+hemisphere API with pyproj-primary / Helmert fallback); Claude Sonnet 4.6 (Anthropic)
-Modified: 2026-05-25 — moved KL divergence, L-curve, DCT wrappers, fractional derivative, and residual-norm helpers to inverse.py; removed shims; Claude Sonnet 4.6 (Anthropic)
-Modified: 2026-08-13 — added write_param_summary() (writes a per-script Markdown summary of UPPERCASE user-set parameters, script path, and run date/time); Claude Sonnet 5 (Anthropic)
-Modified: 2026-10-28 -- write_param_summary(): new out_dir argument, so the summary can be written to the working directory set in the calling script instead of next to it (falls back to the script directory if out_dir cannot be used); Claude Sonnet 5.5 (Anthropic); AI-generated, review before production use
-Modified: 2026-11-11 -- new section "Plot title and colour bar settings": resolve_title() and check_cbar_location(), the title and colour bar location settings shared by the plot scripts (same logic as femtic_viz.resolve_title / check_cbar_location, repeated here so that scripts need no femtic_viz); Claude Sonnet 5.5 (Anthropic); AI-generated, review before production use
-Modified: 2026-11-20 -- new utm_common_zone(), utm_central_meridian() and utm_scale_factor() (one UTM zone for a whole survey, so that sites on both sides of a zone boundary share one grid; used by mt_make_sitelist.py); Claude Sonnet 5.5 (Anthropic); AI-generated, review before production use
-Modified: 2026-11-29 -- new GEO_TAGS, MAX_ZONE_OFFSET_DEG, geo_to_latlon() and check_lon_in_zone(): one definition of the two geographic CRS tags, "latlon" = [lat, lon] and "lonlat" = [lon, lat], with a plausibility check against exchanged latitude and longitude; Claude Sonnet 5.5 (Anthropic); AI-generated, review before production use
-Modified: 2026-11-29 -- merged modules/dem.py (new section "Digital elevation models (DEM)", code unchanged; dem.py removed, use util instead); Claude Sonnet 5.5 (Anthropic); AI-generated, review before production use
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: util_changelog.md
 """
 
 from __future__ import annotations

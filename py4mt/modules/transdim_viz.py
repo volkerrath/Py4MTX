@@ -23,14 +23,9 @@ Contents
 @author:    Volker Rath (DIAS) / Claude (Opus 4.6, Anthropic)
 @project:   py4mt — Python for Magnetotellurics
 @created:   2026-03-07 — split from transdim.py
-@modified:  2026-11-11 — titles and colour bar position, as in the plot scripts:
-            plot_results(figure_title, panel_titles), the single-panel
-            functions (title), plot_qc(figure_title) and
-            plot_posterior_model(figure_title, cbar_location, cbar_shrink).
-            Defaults give the figures of before. None = the automatic title
-            (for plot_results: no figure title, as before), "" = none, any
-            other text is used as given; Claude Sonnet 5.5 (Anthropic),
-            AI-generated, review before use
+@modified:  2026-12-19
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: transdim_viz_changelog.md
 """
 
 from __future__ import annotations

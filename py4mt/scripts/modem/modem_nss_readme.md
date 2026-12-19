@@ -35,7 +35,7 @@ round-trip built for FEMTIC's directory-based, file-I/O ensemble workflow.
 ModEM has no unstructured mesh, no free-region concept, and no need for
 that file round-trip for a single NSS candidate.
 
-`ensembles.py` therefore gained (2026-07-19) a mesh-agnostic **perturbation
+`ensembles.py` therefore gained a mesh-agnostic **perturbation
 machine** that factors the pilot-point-placement + Ordinary-Kriging core
 out of `generate_gst_model_ensemble`, so a single realisation can be
 generated in memory given nothing but a target point cloud:
@@ -280,12 +280,10 @@ Same guidance as `femtic_nss.py`:
 
 ---
 
-## Provenance
-
-| Date | Author | Change |
-|------|--------|--------|
-| 2026-07-19 | vrath / Claude Sonnet 5 (Anthropic) | Created. Generalises `femtic_nss.py` to ModEM's structured rectilinear grid. Jacobian I/O modelled on `modem_jac_svd.py`. GST perturbation (step 4) uses the new mesh-agnostic `ensembles.generate_gst_perturbation_modem`, added to `ensembles.py` on the same date, instead of FEMTIC's directory-based `generate_gst_model_ensemble`. Nullspace-shuttle mathematics unchanged from `femtic_nss.py`. Several I/O-layer assumptions (Jacobian scaling, column indexing, U-vs-Vt after transposed rSVD) are flagged inline and in "Assumptions to verify" above pending confirmation against `jac_proc.py`. |
 
 ## Author
 
 Volker Rath (DIAS) — July 2026
+
+Created 2026-07-19 (vrath / Claude Sonnet 5 (Anthropic)). AI-generated; review before use.
+Change history: [modem_nss_changelog.md](modem_nss_changelog.md)

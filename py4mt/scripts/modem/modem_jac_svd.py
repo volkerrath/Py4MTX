@@ -8,14 +8,8 @@ various ranks, oversampling factors, and subspace iterations. Reports
 the operator-norm accuracy as a percentage of the full Jacobian.
 
 @author: vrath
-
-Provenance:
-    2026-07-17  Claude Sonnet 5 (Anthropic)
-                        scipy.sparse: migrated from legacy matrix to
-                        array-equivalent API — scs.diags(S[:]) →
-                        scs.diags_array(S[:]) when reconstructing D = U @ S
-                        @ Vt. No functional change; already combined via
-                        the @ operator.
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: modem_jac_svd_changelog.md
 """
 
 import os

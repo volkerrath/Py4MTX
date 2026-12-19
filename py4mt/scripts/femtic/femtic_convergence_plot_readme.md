@@ -12,16 +12,8 @@ Plot iteration-by-iteration convergence curves from FEMTIC inversions.
 | Inversion code | FEMTIC |
 | README generated | 2 March 2026 by Claude (Anthropic), from cleaned source |
 
-## Provenance
-
-| Date       | Author | Change                                       |
-|------------|--------|----------------------------------------------|
-| 2025       | vrath  | Created.                                     |
-| 2026-03-03 | Claude | Renamed user-set parameters to UPPERCASE.    |
-| 2026-08-13 | Claude Sonnet 5 | Added `femtic_convergence_plot_summary.md` output at end of run: user-set (UPPERCASE) parameters, script path, and run date/time. |
-| 2026-10-08 | Claude Sonnet 5.5 | Convergence file name configurable via `CNV_FILE` (default `femtic.cnv`; list of candidates allowed); column positions now read from the header row via `fem.read_cnv()` instead of fixed indices. AI-generated; review before production use. |
-| 2026-10-28 | Claude Sonnet 5.5 (Anthropic) | The parameter summary `femtic_convergence_plot_summary.md` is now written to `WORK_DIR` (the working directory set in the script) instead of next to the script: `utl.write_param_summary(fname, out_dir=WORK_DIR)`. Needs the `util.py` of the same date. AI-generated; review before production use. |
-| 2026-11-11 | Claude Sonnet 5.5 (Anthropic) | `CNV_FILE` now defaults to the list `["femtic.cnv", "FEMTIC-DABIC.cnv"]` (as in the other `femtic_*` scripts); a run directory without any of the files is skipped with a message (`read_cnv` raises `FileNotFoundError`, now caught). Needs the `femtic.py` of the same date. AI-generated; review before production use. |
+Created 2025 (vrath).
+Change history: [femtic_convergence_plot_changelog.md](femtic_convergence_plot_changelog.md)
 
 ## Purpose
 

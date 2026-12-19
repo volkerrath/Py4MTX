@@ -136,7 +136,7 @@ Set `MODEL_DIRECT` to either; set to `None` to load from `MODEL_NPZ`.
 
 ### Titles and colour bars
 
-Added 2026-11-11 (%s, AI-generated, review before use). Defaults give the figures of before. They need the `transdim_viz.py` of the same date (new keywords, see `transdim_viz_readme.md`).
+Defaults give the figures of before. They need the `transdim_viz.py` of the same date (new keywords, see `transdim_viz_readme.md`).
 
 | Constant | Default | Description |
 |----------|---------|-------------|
@@ -223,3 +223,9 @@ The forward model is provided by `aniso.py` (specifically
 Author: Volker Rath (DIAS)
 Created: 2026-03-07, Claude (Opus 4.6, Anthropic)
 Modified: 2026-03-09 — Z_comps + PT likelihood; aniso proposal σ parameters; helpers moved to transdim.py
+
+---
+
+## Provenance
+
+Change history: [mt_transdim_aniso1d_changelog.md](mt_transdim_aniso1d_changelog.md)

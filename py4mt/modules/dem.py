@@ -44,21 +44,11 @@ Generated   : 2026-11-27
 Notice      : This code is AI-generated. Review and test it before any
               production use.
 
-Changelog
----------
-2026-11-27  Claude Sonnet 5.5 (Anthropic), AI-generated, review before use:
-            created. The DEM functions of femtic_plot_sitemap.py (written
-            2026-11-21, Claude) moved here; changes: explicit `say` and
-            `user_agent` arguments; _raster_errors() and _tile_report() are now
-            raster_errors() and tile_report(); the constants have lost their
-            leading underscore; load_dem() and dem_credit() are new (the DEM
-            steps of the script's run()). Tested on synthetic files only, with
-            a stand-in for rasterio and without network access.
-
 @author vrath
 @project py4mt
 @created 2026-11-27
-@modified 2026-11-27
+@modified 2026-12-19
+Changelog: dem_changelog.md
 """
 from __future__ import annotations
 

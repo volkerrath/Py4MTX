@@ -12,6 +12,8 @@ Plot impedance strike directions from MT station data.
 | README generated | 2 March 2026 by Claude (Anthropic), from cleaned source |
 | Last cleanup | 4 March 2026 by Claude (Anthropic) |
 
+Change history: [mt_plot_strikes_changelog.md](mt_plot_strikes_changelog.md)
+
 ## Purpose
 
 Uses mtpy to generate strike-direction rose diagrams from MT impedance
@@ -27,24 +29,6 @@ a PDF catalogue.
 4. Plot per-decade strike roses (impedance, tipper, phase tensor, invariants).
 5. Loop over stations and plot individual strike diagrams.
 6. Optionally build a PDF catalogue.
-
-## Bugs fixed during earlier cleanup (2 Mar 2026)
-
-| Bug | Description |
-|-----|-------------|
-| **Wrong docstring** | Said "produces a site list". Replaced. |
-| **Unused imports** | `getpass`, `datetime`, `contextily`, `PdfPages` removed. |
-| **Hard-coded `PY4MTX_DATA`** | Removed override. |
-| **Unused variables** | `rng`, `nan`, `blank`, `rhoair` removed. |
-| **Hard-coded survey name** | `'enfield'` changed to use `SURVEY_NAME`. |
-
-## Changes in this cleanup (4 Mar 2026)
-
-| Change | Description |
-|--------|-------------|
-| **UPPERCASE config** | All configuration constants renamed to `UPPER_SNAKE_CASE` (`EPSG`, `WORK_DIR`, `EDI_DIR`, `SURVEY_NAME`, `COLLECTION`, `FROM_EDIS`, `PLT_DIR`, `PLOT_FMT`, `DPI`, `PDF_CATALOG`, `PDF_CATALOG_NAME`). |
-| **Import fix** | `from dtpy import …` corrected to `from mtpy import …` (dtpy is not a real package; this was likely a typo or alias). |
-| **Provenance line** | Added cleanup date to docstring. |
 
 ## Configuration
 

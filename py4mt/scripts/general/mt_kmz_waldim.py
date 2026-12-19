@@ -16,6 +16,8 @@ References:
 
 @author: sb & vr may 2023
 Cleanup: 4 Mar 2026 by Claude (Anthropic)
+
+Changelog: mt_kmz_waldim_changelog.md
 """
 
 import os

@@ -332,7 +332,7 @@ statistical summary rows.
 Note: `fviz.plot_ensemble_slices` does not currently support `depth_km`/
 `horiz_km` axis-unit scaling (plain metres only) — a call passing those
 kwargs would raise `TypeError`; this script no longer does so as of
-2026-07-25 (see Provenance).
+2026-07-25 (see femtic_gst_prep_changelog.md).
 
 ### Inline display in Spyder (`MOD_SHOW_IN_SPYDER`)
 
@@ -500,7 +500,7 @@ No sparse-matrix file (`.npz`) is required.
 
 ### Titles and colour bars of the slice figures
 
-Added 2026-11-11 (Claude Sonnet 5.5 (Anthropic), AI-generated, review before use); the forms of the title settings (`"auto"`, `None` / `False` / `""`, text with `{placeholders}`, dict per figure) are described in `femtic_viz_readme.md`, *Titles and colour bars*. Defaults give the figures of before. The joint bars need the `femtic_viz.py` of the same date.
+the forms of the title settings (`"auto"`, `None` / `False` / `""`, text with `{placeholders}`, dict per figure) are described in `femtic_viz_readme.md`, *Titles and colour bars*. Defaults give the figures of before. The joint bars need the `femtic_viz.py` of the same date.
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -511,105 +511,11 @@ Added 2026-11-11 (Claude Sonnet 5.5 (Anthropic), AI-generated, review before use
 | `ENS_TITLE` | `"auto"` | Title of the joint ensemble figure (and of the per-member figures with `ENS_PER_MEMBER`): `"auto"` = `Ensemble (N members)` / `Ensemble member i -- file`; text with `{n_members}` (`{index}`, `{label}`, `{file}` for the member figures); dict `{"joint": spec, 0: spec, "default": spec}` |
 | `ENS_PANEL_TITLES`, `ENS_CBAR_LOCATION`, `ENS_CBAR_SHRINK`, `ENS_CBAR_THICKNESS` | `True`, `None`, `0.7`, `None` | As the `MOD_*` settings, for the ensemble figure: with a position there are joint bars, one for log10(rho) and one for the std row |
 
-## Provenance
-
-| Date       | Author        | Change                                                        |
-|------------|---------------|---------------------------------------------------------------|
-| 2026-04-27 | vrath / Claude | Created, modelled on `femtic_rto_prep.py`. GST model          |
-|            |               | perturbation replaces roughness-matrix prior draw with        |
-|            |               | pilot-point Ordinary Kriging (gstools). Data perturbation     |
-|            |               | block unchanged from RTO. `MOD_PP_MODE` supports `"random"`,  |
-|            |               | `"fixed"`, and `"mixed"` pilot-point strategies.              |
-|            |               | `MOD_OUTPUT_TARGET` controls which FEMTIC files are written.  |
-| 2026-05-13 | Claude | Added `PLOT_SLICES_ENS` block: `ENS_SLICES` / `ENS_CMAP` / `ENS_CLIM` / `ENS_STAT_ROWS` config; calls `fviz.plot_ensemble_slices` for exact tet-plane intersection ensemble figure. Member file list uses `MOD_RESISTIVITY_FILE`. |
-| 2026-05-27 | vrath / Claude Sonnet 4.6 (Anthropic) | Added `PLOT_SLICES_QC` block: `QC_SLICES` / `QC_CMAP` / `QC_CLIM` / `QC_*` config; calls `fviz.plot_model_slices` per selected member after model ensemble generation, saves `gst_qc*.pdf` in each member's subdirectory. |
-| 2026-05-28 | Claude Sonnet 4.6 (Anthropic) | Added `RELATIVE_LINKS` config variable (default `True`); passed as `relative_links` to `ens.generate_directories`. Relative symlinks survive `tgz`/copy to another machine; set `False` for legacy absolute-path behaviour. |
-| 2026-05-31 | vrath / Claude Sonnet 4.6 (Anthropic) | `QC_SLICES` / `ENS_SLICES`: documented optional `invert_x` key (bool, default `False`) for `ns`, `ew`, and `plane` slice panels — flips horizontal axis left-to-right for comparison with other software. |
-| 2026-06-06 | Claude Sonnet 4.6 (Anthropic) | Added `"extrema"` pilot-point mode: new config variables `MOD_PP_ROI`, `MOD_PP_EXTREMA_K`, `MOD_PP_EXTREMA_WHICH`; all three passed to `ens.generate_gst_model_ensemble`. Pilot-point skeleton is seeded at local log₁₀(ρ) minima and/or maxima of the reference model within `MOD_PP_ROI`, plus `MOD_N_PP` random fill points. `scipy.spatial` added to dependencies. |
-| 2026-07-05 | vrath / Claude Sonnet 5 (Anthropic) | Added `MOD_PP_VALUE_MODE` (`"uniform"` \| `"reference"`) and `MOD_PP_VALUE_DELTA` config variables, passed to `ens.generate_gst_model_ensemble` as `pp_value_mode` / `pp_value_delta`. `"uniform"` (default) preserves the original `Uniform(MOD_LOG_RHO_MIN, MOD_LOG_RHO_MAX)` pilot-point draw. `"reference"` instead draws `referencemodel(nearest free region) ± MOD_PP_VALUE_DELTA`, anchoring pilot-point values to the local reference model. |
-| 2026-07-05 | vrath / Claude Sonnet 5 (Anthropic) | Raised default `MOD_PP_EXTREMA_K` from 9 to 30 (recommended range 7–15 → 20–40) — the local extremum test was flagging too many spurious minima/maxima at small k. Corrected stale "Model diagnostic figures" description: figures plot the **generated `MOD_RESISTIVITY_FILE`** (reference model after pilot-point Kriging), not a side-by-side reference-vs-Kriged comparison. |
-| 2026-07-09 | vrath / Claude Sonnet 5 (Anthropic) | Moved `MOD_ORIGIN_METHOD` next to the `MOD_UTM_ORIGIN_*`/`MOD_UTM_ZONE_OVERRIDE` block; removed the duplicate later declaration next to the site-overlay settings. The shared plotting config block now has identical variable order and naming to `femtic_ens_post.py` and `femtic_nss.py` (single `MOD_DPI` knob in all three — `femtic_ens_post.py`'s earlier `MOD_QC_DPI`/`MOD_STATS_DPI` split was also removed). The `fviz.plot_model_slices()` call is byte-for-byte identical in every visual-affecting argument across all three scripts — only the models plotted differ. |
-| 2026-07-25 | Claude Sonnet 5 (Anthropic) | Added `RANDOM_SEED` (default `None`) for optional reproducible ensembles — a shared, optionally seeded `rng` now also drives `ens.generate_data_ensemble` (new `rng` parameter, forwarded to `femtic.modify_data`). Added `MOD_SAVE_PILOT_POINTS` (default `True`) / `MOD_PILOT_POINTS_FILE`: writes every member's pilot-point coordinates and drawn log₁₀(ρ) values to a compressed `pilot_points.npz`, with `RANDOM_SEED` and pilot-point/variogram config recorded for a self-describing archive. See `ensembles_readme.md` for the underlying `generate_gst_model_ensemble` / `generate_data_ensemble` changes. |
-| 2026-07-25 | Claude Sonnet 5 (Anthropic) | Added `MOD_TICK_FONTSIZE`/`MOD_LABEL_FONTSIZE` (QC/model slice plots) and `ENS_TICK_FONTSIZE`/`ENS_LABEL_FONTSIZE` (ensemble slice plot) — axis tick/label font sizes were previously fixed at `femtic_viz.py`'s internal defaults with no way to override them here. Also removed `depth_km=True`/`horiz_km=True` from the `plot_ensemble_slices` call — that function doesn't accept those parameters and the call would have raised `TypeError` the first time `PLOT_SLICES_ENS` was set `True` (dormant since it defaults to `False`). Corrected the "QC slice plot" table above, which still documented the old `QC_SLICES`/`QC_CMAP`/etc. variables removed by the 2026-06-07 update. |
-| 2026-07-25 | Claude Sonnet 5 (Anthropic) | Added `MOD_SHOW_IN_SPYDER` (default `True`): when running inside Spyder, every saved figure (QC, model, ensemble) is also displayed inline via `plt.show()`, without changing what gets saved to disk. No effect outside Spyder. |
-| 2026-09-06 | Claude Sonnet 5 (Anthropic) | Added `MOD_SHOW_MODEL_CENTRE` (default `True`): marks the model origin on `"map"` panels whenever `MOD_DISPLAY_COORDS` is `"utm"`/`"latlon"`, via `fviz.plot_model_slices`'s new `show_model_centre` parameter. Override style with a `MOD_MAP_MARKERS` entry carrying `"is_model_centre": True`. |
-| 2026-09-09 | Claude Sonnet 5 (Anthropic) | Added `MOD_PP_REGEN_EVERY` (default `None` = unchanged behaviour): passed to `ens.generate_gst_model_ensemble`'s new `pp_regen_every` parameter, which redraws the *random* pilot-point component (whole point set for `MOD_PP_MODE="random"`; random-fill portion of `"mixed"`/`"extrema"`) only once every `MOD_PP_REGEN_EVERY` consecutive members instead of every member — pilot-point values are still redrawn every member regardless, so members sharing a block still differ. Separates "spread from pilot-point value randomness" from "spread from pilot-point location randomness". No effect for `MOD_PP_MODE = "fixed"`. See `ensembles_readme.md` for the full explanation and an example. Also fixed a pre-existing bug found while wiring this in: the `ens.generate_gst_model_ensemble` call passed `output_target=MOD_OUTPUFalseT_TARGET`, an undefined variable (the actual config variable is `MOD_OUTPUT_TARGET`), which raised `NameError` on every `PERTURB_MOD=True` run before Kriging could start; corrected to `MOD_OUTPUT_TARGET`. |
-| 2026-08-13 | Claude Sonnet 5 (Anthropic) | Added `femtic_gst_prep_summary.md` output at end of run: writes user-set (UPPERCASE) parameters, script path, and run date/time. |
-| 2026-08-24 | Claude Sonnet 5 (Anthropic) | Added `PLOT_ONLY` mode: forces `PERTURB_MOD`/`PERTURB_DAT` off and skips `generate_directories()` entirely (which would otherwise overwrite already-Kriged member models via `COPY_LIST`), then re-plots existing member files from disk via `PLOT_DATA`/`PLOT_MODEL`/`PLOT_SLICES_QC`/`PLOT_SLICES_ENS`. Required making `MOD_MESH`/`MOD_RESISTIVITY_FILE`/`MOD_REFERENCE_FILE` unconditional (previously only defined inside `if PERTURB_MOD:`, a latent `NameError` risk) and decoupling the `PLOT_DATA` block from `if PERTURB_DAT:`. Missing per-member files are warned about and skipped, never a hard error. |
-| 2026-09-19 | Claude Sonnet 5 (Anthropic) | Plot extent made consistent with `femtic_ens_post.py`: added `MOD_ROI_AUTO` / `MOD_ROI_PAD_XY` / `MOD_ROI_ZLIM` (same names, defaults and semantics). `MOD_XLIM`/`MOD_YLIM` now come from the site bounding box + padding and `MOD_ZLIM` from `MOD_ROI_ZLIM` whenever sites are available, for QC/model and ensemble slice plots alike (`ENS_*LIM` are re-linked to the result unless given a separate value). The origin/site-resolution block now also runs for `PLOT_SLICES_ENS`. `MOD_PP_ROI` (extrema-search region) is deliberately left untouched and independent of the plot extent. Also corrected stale metre-based unit wording for `MOD_XLIM`/`YLIM`/`ZLIM` and `ENS_*LIM` in this README (values are km). |
-| 2026-10-28 | Claude Sonnet 5.5 (Anthropic) | The parameter summary `femtic_gst_prep_summary.md` is now written to `ENSEMBLE_DIR` (the working directory set in the script) instead of next to the script: `utl.write_param_summary(fname, out_dir=ENSEMBLE_DIR)`. Needs the `util.py` of the same date. AI-generated; review before production use. |
-| 2026-11-11 | Claude Sonnet 5.5 (Anthropic) | Titles and colour bars of the slice figures: new `MOD_TITLE` / `ENS_TITLE`, `MOD_PANEL_TITLES` / `ENS_PANEL_TITLES`, `MOD_CBAR_LOCATION` / `ENS_CBAR_LOCATION`, `MOD_CBAR_SHRINK` / `ENS_CBAR_SHRINK`, `MOD_CBAR_THICKNESS` / `ENS_CBAR_THICKNESS` (section *Titles and colour bars of the slice figures*). `_plot_member_slices()` got the arguments `kind` and `index` for the title placeholders. Defaults: figures unchanged. Needs the `femtic_viz.py` of the same date. Not run end to end (no site / mesh data here); the changed calls were compile-checked. |
-| 2026-11-12 | Claude Sonnet 5.5 (Anthropic) | Fault trace in the slice figures. `ENS_SLICES` / `MOD_SLICES` may contain a fault from two surface points (`kind="profile"` with `p1`, `p2`, `dip`; `overlay=True`, optionally `panel=False` for the trace without a fault panel). `ENS_SLICES` are resolved with `fem.resolve_slice_positions()` for `plot_ensemble_slices` only when an entry is a `"profile"` or has `overlay` / `panel=False` (otherwise unchanged). Needs `femtic.py` / `femtic_viz.py` of the same date; see `femtic_viz_readme.md`, "Fault planes". Script not run here (syntax check and a synthetic-mesh test of the plot function). AI-generated; review before production use. |
-| 2026-11-20 | Claude Sonnet 5.5 (Anthropic) | Phase curves of the data plots that leave the +-180 deg window are interrupted and the two points joined by a dotted line: new `DAT_PHASE_WRAP_MODE` / `DAT_PHASE_WRAP_STYLE`, passed to `fviz.plot_data_ensemble`. Needs `femtic_viz.py` / `data_viz.py` of the same date. AI-generated; review before use. |
-| 2026-11-26 | Claude Sonnet 5.5 (Anthropic) | All user settings are km, UTM coordinates too: `MOD_UTM_ORIGIN_E / _N`, `"utm"` positions, profiles and per-panel limits of `MOD_SLICES` / `ENS_SLICES` (before: metres). The local converter is replaced by `fem.slices_km_to_m`, which also converts a plane `point` and profile entries (before: left in km). Pilot-point box / coordinates, variogram range and plot limits were km already and are now checked too. A value that looks like metres stops with an error (`fem.KmUnitError`); smaller values given in metres cannot be recognised and are read as km. Needs `femtic.py` of the same date. Tested on synthetic data only. AI-generated; review before production use. |
-| 2026-12-01 | Claude Sonnet 5.5 (Anthropic) | New `MOD_ITER0_SHIFT` / `MOD_ITER0_SCALE` (defaults `0.0` / `1.0`): shift and scale of the initial model, see "Shift and scale of the initial model". Needs the `ensembles.py` of the same date, which also fixes member files that are symlinks (`referencemodel.dat` in `LINK_LIST`, target `"both"`) being written through to the template. Library tested on synthetic files with a stand-in for gstools; the script was not run end to end. AI-generated; review before production use. |
-| 2026-12-12 | Claude Sonnet 5.5 (Anthropic) | Repair: a patch had been applied twice; removed the duplicated `DAT_LAYOUT` / `VIZ_SITE_*` settings block, docstring paragraph and site-selection block. No change in results. AI-generated; review before production use. |
+---
 
 ## Author
 
 Volker Rath (DIAS) — April 2026
 
-## 2026-12-13 -- data-plot legend
-
-(Claude Sonnet 5.5, Anthropic; AI-generated, review before production use.)
-The legend of the data figures lists every component as original and as
-perturbed data, drawn like the curve (needs `femtic_viz.py` of the same date).
-
-## 2026-12-13 -- compare switch, unperturbed data, template protection
-
-(Claude Sonnet 5.5, Anthropic; AI-generated, review before production use.)
-
-- `PLOT_SLICES_COMPARE` (default `False`): per selected member
-  `gst_compare<PLOT_STR>.pdf` with the reference model, the Kriged prior
-  (`<member>/referencemodel.dat`) and the initial model
-  (`<member>/resistivity_block_iter0.dat`) side by side. Replaces `gst_qc` and
-  `gst_model`. Equal models share a column, so the default configuration
-  (`MOD_OUTPUT_TARGET = "both"`, shift 0, scale 1) gives two columns.
-  Settings `COMPARE_*`; the IDDP1 section and marker are for Krafla.
-- Data plots: if a member's `observe.dat` equals the template's (the usual
-  case), no per-member figure is made; one figure with the original data only is
-  written to `plots/gst_data<PLOT_STR>.pdf`. Perturbed members are plotted as
-  before, original and perturbed.
-- Bug fix (`ensembles.generate_data_ensemble`): with `PERTURB_DAT = True` the
-  perturbed data were written through the member link into
-  `templates/observe.dat`. The template was overwritten, all members showed the
-  same file and the noise accumulated from member to member. If a GST member
-  directory holds `observe_orig.dat`, check `templates/observe.dat` against its
-  source.
-
-### 2026-12-13 -- memory of the slice figures
-
-(Claude Sonnet 5.5, Anthropic; AI-generated, review before production use.)
-Each slice figure is freed before the next one is drawn (`gc.collect()`).
-
-### 2026-12-15 -- error floor and ceiling (`RESET_ERRORS`)
-
-(Claude Sonnet 5.5, Anthropic; AI-generated, review before production use.)
-`ERR_FLOOR`, `ERR_CEIL` and `ERR_LIMIT_REF` in the `RESET_ERRORS` block, passed to `ens.generate_data_ensemble`:
-
-- **Layout.** `[MT, VTF, PT]` like `errors`; each entry is `[]` (no limit), `[x]` (all components) or one value per column
-  (8 for MT, 4 for VTF and PT; the Re and Im column of a pair get the same value). `None` for a column = no limit there.
-  `sigma := min(max(sigma, floor), ceil)`.
-- **Units.** MT: fraction of `sqrt(|Zxy| * |Zyx|)` of the same site and frequency, from the as-read data
-  (`err_limit_ref = "offdiag"`, default; `[0.03]` = 3 % of that amplitude for every impedance component, the usual floor of
-  MT inversion; it follows the frequency dependence of Z), or ohm (`err_limit_ref = "abs"`; observe.dat holds SI impedance,
-  1 mV/km/nT = 4*pi*1e-4 ohm). VTF and PT: always absolute (dimensionless). A frequency without off-diagonal
-  amplitude is left as it is.
-- **Order.** The limits act on the errors after the reset from `errors` (or on the errors read from the file where `errors`
-  is empty) and before the perturbation, so the written error column and the drawn noise both follow them. `scalfac`
-  scales only the perturbation.
-- **Unused data.** Errors that are not finite or <= 0 (FEMTIC does not use these components; also data that are exactly
-  zero after the reset) are never changed, so a limit cannot bring them back.
-- A floor above the ceiling of the same column, a negative or infinite limit, a wrong length and an unknown
-  `err_limit_ref` raise `ValueError`. With `out=True` the number of errors raised / lowered is printed per block.
-
-```python
-RESET_ERRORS = True
-ERR_FLOOR = ([0.03], [0.02], [0.02])   # MT: 3 % of sqrt(|Zxy*Zyx|); VTF, PT: absolute
-ERR_CEIL  = ([0.50], [], [])           # MT: at most 50 % of it; none for VTF, PT
-```
-
-Defaults give the same member files as before. **Note:** the reset, and with it the limits, runs inside the data
-perturbation. With the usual `PERTURB_DAT = False` the errors of the members are not reset at all, even with
-`RESET_ERRORS = True` (as before this change); the script now prints a note in that case. Needs `femtic.py` and
-`ensembles.py` of the same date. Tested on synthetic observe.dat files only.
+Created 2026-04-27 (vrath / Claude). AI-generated; review before use.
+Change history: [femtic_gst_prep_changelog.md](femtic_gst_prep_changelog.md)

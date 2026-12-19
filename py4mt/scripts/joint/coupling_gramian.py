@@ -25,6 +25,7 @@ Zhdanov, M. S., Gribenko, A. V., & Wilson, G. (2012). GRL 39, L09301.
 @author:   Volker Rath (DIAS)
 @project:  py4mt — Python for Magnetotellurics
 @created:  2026-05-12 — VR / Claude Sonnet 4.6 (Anthropic)
+Changelog: coupling_gramian_changelog.md
 """
 
 from __future__ import annotations

@@ -13,6 +13,8 @@ Read, normalise, mask, and sparsify a ModEM Jacobian matrix.
 | README generated | 2 March 2026 by Claude (Anthropic), from cleaned source |
 | Last cleanup | 4 March 2026 by Claude (Anthropic) |
 
+Change history: [modem_jac_proc_changelog.md](modem_jac_proc_changelog.md)
+
 ## Purpose
 
 Primary Jacobian preprocessing script. Reads a raw ModEM Jacobian
@@ -30,14 +32,6 @@ format for downstream analysis.
 4. **Air masking** — zero out Jacobian columns corresponding to air cells.
 5. **Sparsification** — entries with |J̃_ij|/max < threshold are set to
    zero; the matrix is stored as a scipy sparse matrix.
-
-## Changes in this cleanup (4 Mar 2026)
-
-| Change | Description |
-|--------|-------------|
-| **UPPERCASE config** | All configuration constants renamed to `UPPER_SNAKE_CASE` (`SPARSE_THRESH`, `SPARSE`, `ERROR_SCALE`, `SCALE`, `RHOAIR`, `RHOSEA`, `WORK_DIR`, `J_FILES`, `M_FILE`). |
-| **Unused variables** | Removed `rng`, `nan` (never used). |
-| **Provenance line** | Added cleanup date to docstring. |
 
 ## Configuration
 

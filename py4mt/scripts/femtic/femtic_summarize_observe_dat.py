@@ -47,29 +47,7 @@ frequencies) are reported on an extra line.
 AI-generated code -- author: Claude, Anthropic.
 Date generated: 2026-06-10.
 Review before use in production.
-
-Provenance
-----------
-    2026-06-10  Claude Sonnet 4.6 (Anthropic)   Created.
-    2026-06-12  Claude Sonnet 4.6 (Anthropic)   Replaced Unicode box chars with plain ASCII.
-    2026-08-13  Claude Sonnet 5 (Anthropic)     Added femtic_summarize_observe_dat_summary.md
-                output: writes CLI parameters, script path, and run date/time via a
-                self-contained _write_param_summary() helper (no femtic/util dependency).
-    2026-10-24  Claude Sonnet 5.5 (Anthropic)
-                Added the usual Py4MTX header (PY4MTX_DATA / PY4MTX_ROOT from
-                the environment, py4mt/modules and py4mt/scripts on sys.path,
-                version/util title line). Because femtic.py is now found, the
-                table is no longer printed by femtic._print_observe_summary
-                (it uses Unicode box characters) but always by this script, in
-                plain ASCII; parsing is still delegated to femtic.py. Added a
-                USER SECTION (PATHS); command-line paths still replace it.
-                The fallback message now says why femtic.py could not be
-                imported (femtic.py itself needs ensembles.py on the path).
-                Added the AI-generated notice above.
-    2026-10-24  Claude Sonnet 5.5 (Anthropic)
-                Added the optional LaTeX table (LATEX_FILE, LATEX_CAPTION,
-                LATEX_LABEL, LATEX_STANDALONE in the USER SECTION; builder
-                latex_table()). The printed summary is unchanged.
+Changelog: femtic_summarize_observe_dat_changelog.md
 """
 from __future__ import annotations
 

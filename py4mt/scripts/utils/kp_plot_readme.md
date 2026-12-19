@@ -51,15 +51,9 @@ at the end.
 matplotlib, numpy, pandas, requests; network access to `kp.gfz.de`. Check the
 terms of GFZ for the use and citation of the data.
 
-## Testing
-
-`test_kp_plot_title.py` (titles). The figure size was checked on made-up data;
-the download from GFZ was not run.
+---
 
 ## Provenance
 
-| Date | Author | Change |
-|---|---|---|
-| 2026-10-17 | Volker Rath (DIAS), with the help of ChatGPT (GPT-6) | script created |
-| 2026-11-11 | Claude Sonnet 5.5 (Anthropic) | `--title` / `plot_kp(title=...)`. AI-generated; review before use. |
-| 2026-11-27 | Claude Sonnet 5.5 (Anthropic) | `--size` / `plot_kp(size=...)`: figure size in cm, default 33.02 x 11.43 (the former 13 x 4.5 inch, fixed in the code). Readme written. AI-generated; review before use. |
+Created 2026-10-17 (Volker Rath (DIAS), with the help of ChatGPT (GPT-6)).
+Change history: [kp_plot_changelog.md](kp_plot_changelog.md)

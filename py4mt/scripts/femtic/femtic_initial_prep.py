@@ -46,17 +46,8 @@ Safety:
 @project:  py4mt -- Python for Magnetotellurics
 @inversion: FEMTIC
 
-Provenance:
-    2026-11-23  Claude Sonnet 5.5 (Anthropic)
-                Created as femtic_initial.py, renamed to femtic_initial_prep.py
-                the same day on request (date generated: 2026-11-23).
-                Author: Claude, Anthropic.  Modelled on femtic_lcurve_prep.py
-                (header, USER SECTION, COPY_LIST / LINK_LIST via
-                ens.put_files, RELATIVE_LINKS, SKIP_FINISHED / CNV_FILE,
-                template checksum, utl.write_param_summary); the model is
-                written with fem.insert_model (as MOD_ITER0_HOMOGENEOUS in
-                femtic_rto_prep.py).
-                AI-generated code; review before production use.
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: femtic_initial_prep_changelog.md
 """
 
 import os

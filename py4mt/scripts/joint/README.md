@@ -152,6 +152,9 @@ result = admm_joint_mt_seis(..., coupling=coupling, fix_method="sv")
 
 ---
 
+
 ## Authorship
 
 Volker Rath (DIAS) — 2026-05-12, Claude Sonnet 4.6 (Anthropic)
+
+Change history: [README_changelog.md](README_changelog.md)

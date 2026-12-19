@@ -23,8 +23,7 @@ Contents: [Requirements](#requirements), [Quick start](#quick-start),
 [What the script does](#what-the-script-does),
 [Screen report](#screen-report), [Output files](#output-files),
 [Class codes](#class-codes), [Reading the results](#reading-the-results),
-[Messages](#messages), [Test run](#test-run), [References](#references),
-[Changelog](#changelog).
+[Messages](#messages), [References](#references).
 
 ## Requirements
 
@@ -336,22 +335,6 @@ The threshold applies to \|beta\|, not to 2 \|beta\|.
 
 Other messages of the module, and its warnings: `dimens_readme.md`, "Messages".
 
-## Test run
-
-The four files of `py4mt/data/edi/orig`, default settings (2026-11-28), number of
-frequencies:
-
-| site | used | WAL: undetermined, 1D, 2D, other | phase tensor: 1D, 2D, 3D |
-|---|---|---|---|
-| BONN_22_synth_proc | 26 | 6, 4, 0, 16 | 17, 9, 0 |
-| DELTA_20 | 14 | 4, 4, 2, 4 | 14, 0, 0 |
-| Metronix | 26 (2 removed) | 18, 0, 0, 8 | 0, 13, 13 |
-| Phoenix2025 | 104 | 6, 17, 5, 76 | 34, 23, 47 |
-
-Phoenix2025.edi has no impedance errors that `load_edi` returns here; 5 percent
-were assumed. The runs used a stand-in for `util.py`, because `h5py` and
-`pyproj` were not installed where this was written.
-
 ## References
 
 - Marti, A., Queralt, P., Ledo, J. (2009). WALDIM: A code for the
@@ -372,11 +355,8 @@ were assumed. The runs used a stand-in for `util.py`, because `h5py` and
   magnetotelluric impedance tensor: regional induction and local telluric
   distortion. Journal of Geophysics, 62, 119-127.
 
-## Changelog
+---
 
-- 2026-11-28  Claude Sonnet 5.5 (Anthropic): initial version; replaces
-  mt_dimens.py. AI-generated; review before production use.
-- 2026-11-28  Claude Sonnet 5.5 (Anthropic): (b) readme completed (requirements,
-  examples, screen report, columns, class codes, messages, references); script
-  text on percentage errors corrected. AI-generated; review before production
-  use.
+## Provenance
+
+Change history: [mt_dimensionality_changelog.md](mt_dimensionality_changelog.md)

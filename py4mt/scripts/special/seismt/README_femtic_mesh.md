@@ -180,7 +180,7 @@ metres↔km unit conversion and the UTM-origin offset (see
 
 ## Figure titles (`FIGURE_TITLE`)
 
-Added 2026-11-11 (Claude Sonnet 5.5 (Anthropic), AI-generated, review before use). `plot_femtic_mesh.py` has a new setting `FIGURE_TITLE`; the default `"auto"` gives the titles of before.
+`plot_femtic_mesh.py` has a new setting `FIGURE_TITLE`; the default `"auto"` gives the titles of before.
 
 | Value | Title |
 |---|---|
@@ -214,20 +214,8 @@ itself changes, or whenever `DEPTH_SLICES_KM`/`VSLICES`/any plotting
 setting changes — there's no separate precompute step to re-run first,
 unlike the ModEM/seismic scripts.
 
-## Changes 2026-11-27 (sizes in cm)
+---
 
-Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.
+## Provenance
 
-`plot_femtic_mesh.py`: `COLORBAR_PAD` is in **cm** (before: inch); the default `0.254` is the former
-`0.10`. Multiply a personal value by 2.54.
-
-## Changes 2026-11-29 ("latlon" and "lonlat")
-
-Claude Sonnet 5.5 (Anthropic): AI-generated; review before use.
-
-`plot_femtic_mesh.py`: the `VSLICES` key `coord` states the order of `p1` / `p2`:
-`"lonlat"` = `[lon, lat]` (default), `"latlon"` = `[lat, lon]`, `"utm"` =
-`[E, N]` in km. Before, `"latlon"` meant `[lon, lat]`. The entries supplied are
-now tagged `"lonlat"`; **own `coord="latlon"` entries written `[lon, lat]` must
-be retagged** (they stop with an error: position does not fit UTM zone 19).
-
+Change history: [femtic_mesh_changelog.md](femtic_mesh_changelog.md)

@@ -15,18 +15,8 @@ Dependencies
 
 Author: Volker Rath (DIAS)
 Created by ChatGPT (GPT-5 Thinking) on 2025-12-21
-
-Changelog
----------
-2026-09-26  Claude Sonnet 5 (Anthropic): added data-misfit helpers
-            (read_data_rows, read_data_calc, match_data_rows,
-            read_data_misfit, modem_is_real_only_datatype,
-            MODEM_REAL_ONLY_DATATYPES, MODEM_COMPLEX_DATATYPES), placed
-            just after read_data(). Written for modem_data_misfit.py
-            (observed-vs-calculated crossplot/histogram/Q-Q diagnostics,
-            modelled on femtic_data_misfit.py). AI-generated; reviewed by
-            ast.parse() and a synthetic-data smoke test (see
-            modem_readme.md), not yet run against real ModEM output.
+AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+Changelog: modem_changelog.md
 """
 
 import os

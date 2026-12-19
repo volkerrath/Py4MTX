@@ -124,6 +124,9 @@ NumPy only.
 
 ---
 
+
 ## Authorship
 
 Volker Rath (DIAS) — 2026-05-12, Claude Sonnet 4.6 (Anthropic)
+
+Change history: [coupling_fcm_changelog.md](coupling_fcm_changelog.md)

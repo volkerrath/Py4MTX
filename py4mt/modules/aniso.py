@@ -50,6 +50,7 @@ API simple for script-style use.
 
 Author: Volker Rath (DIAS)
 Created with the help of ChatGPT (GPT-5 Thinking) on 2026-02-13 (UTC)
+Changelog: aniso_changelog.md
 """
 
 from __future__ import annotations

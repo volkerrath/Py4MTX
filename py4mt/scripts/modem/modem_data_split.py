@@ -9,6 +9,8 @@ period interval, suitable for band-by-band inversion or analysis.
 @author: vrath (Feb 2021 / May 2024)
 Cleanup: 4 Mar 2026 by Claude (Anthropic)
 NRMS option added: 30 Jul 2026 by Claude (Anthropic)
+
+Changelog: modem_data_split_changelog.md
 """
 
 import os
