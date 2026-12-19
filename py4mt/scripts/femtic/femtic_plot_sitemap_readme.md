@@ -14,11 +14,15 @@ downloaded once and cached, read with `rasterio`); GLO-90, the AWS Terrain Tiles
 tiles of your own, a DEM file or no DEM are the alternatives. Profile lines (cross-section
 lines, with swath, distance ticks and the sites in the swath) and other polylines
 or polygons (faults, coast lines, caldera rims, ...) can be drawn on the maps.
+A switch list at the start of the CONFIG (`ACTIVATE_SITES`, `ACTIVATE_NRMS`, ...) says which
+of these blocks are made (see "What is made"). One of them is a map of just the positions
+of the sites, taken from the FEMTIC runs (any member, e.g. the best one) or, without FEMTIC
+results, from an EDI directory or a collection of `mt_data_processor.py` (see "Sites").
 
 Same layout as the other FEMTIC scripts: a CONFIG block of UPPERCASE settings
 at the top of the script, `WORK_DIR` as the base of all relative paths,
 `-w` / `-i` / `--dem` / `--runs` / `--stat` / `--measures` / `--dim-source` /
-`--profile` / `--line` / `--no-overlays` on the command line, `settings()` /
+`--sites-from` / `--activate` / `--label-slice` / `--label-sub` / `--label-fontsize` / `--label-color` / `--panel-title` / `--profile` / `--line` / `--no-overlays` on the command line, `settings()` /
 `run()` for use from other code. For a plot of the one nRMS per site (all bands, all components) see
 also `femtic_plot_nrms.py`; this script adds the bands x components selections,
 the tables and the DEM sources.
@@ -84,6 +88,53 @@ Needs in `modules/`: `femtic_misfit.py` (with the modules it imports),
 
 ---
 
+## What is made
+
+The first block of the CONFIG is a list of switches. A block is made if its switch is
+`True`; several can be on at once. On the command line `--activate NAME [NAME ...]` sets
+all of them: the blocks named are on, the others off.
+
+| Switch (default) | `--activate` | Block | Entries of `SITE_MEASURES` |
+|---|---|---|---|
+| `ACTIVATE_SITES` (`False`) | `sites` | map of the positions of the sites (see "Sites") | none needed |
+| `ACTIVATE_NRMS` (`True`) | `nrms` | the fit measures per site (nRMS, rMAE, ..., see "Fit measures") | `nrms`, `r_mae`, ... |
+| `ACTIVATE_DISTORTION` (`False`) | `distortion` | the strength of the galvanic distortion | `distortion` |
+| `ACTIVATE_WALDIM` (`False`) | `waldim` | the dimensionality of the impedances (see "Dimensionality") | `dim`, `ptdim`, `ptskew`, `ellipt`, `swift`, `bahr` |
+| `ACTIVATE_PT` (`False`) | `pt` | the phase tensor ellipses | `pt` |
+
+`SITE_MEASURES` lists the detailed measures of the other four blocks. How the two fit
+together:
+
+- A block that is on and has no entry in `SITE_MEASURES` gets its default measure
+  (`nrms`, `distortion`, `dim`, `pt`).
+- An entry of a block that is switched off is not made; a note names it
+  (`NOTE: dim of SITE_MEASURES is not made: ACTIVATE_WALDIM is False.`). So
+  `SITE_MEASURES = ["nrms", "dim"]` needs `ACTIVATE_WALDIM = True`. Before the switches
+  existed, every entry was made; with the defaults and `SITE_MEASURES = "nrms"` nothing
+  changes.
+- With only `ACTIVATE_SITES` on, `SITE_MEASURES` is not used.
+- With none on, the script stops with return code 2.
+
+On the command line, `--measures NAME ...` without `--activate` (and without
+`--sites-from`) switches on exactly the blocks of the measures named, so
+`--measures pt` makes the phase tensors only. With `--activate`, the `--measures` that
+are given are the entries of `SITE_MEASURES`, and an entry of a block that is not
+named in `--activate` is dropped as above. `--sites-from`: see "Sites".
+
+```
+python femtic_plot_sitemap.py --activate sites                # the sites map only
+python femtic_plot_sitemap.py --activate sites nrms           # sites map and nRMS maps
+python femtic_plot_sitemap.py --activate nrms waldim --measures nrms dim ptskew
+```
+
+```python
+import femtic_plot_sitemap as sm
+cfg = sm.settings("/data/krafla", ACTIVATE_SITES=True, ACTIVATE_NRMS=False, SITES_RUN="best")
+sm.run(cfg)
+```
+
+---
+
 ## Quick start
 
 ```
@@ -111,6 +162,13 @@ python femtic_plot_sitemap.py -w /data/krafla --dem none                  # medi
 python femtic_plot_sitemap.py -w /data/krafla --stat std                  # spread of the members
 python femtic_plot_sitemap.py -w /data/krafla --stat p90 --runs "krafla_rto_1*"
 
+# just the sites (see "Sites"): of the runs (SITES_RUN in the script), or from files
+python femtic_plot_sitemap.py -w /data/krafla --activate sites          # sites of the first member
+python femtic_plot_sitemap.py -w /data/krafla --sites-from -i best      # same, read at the best iteration
+python femtic_plot_sitemap.py -w /data/krafla --activate sites nrms     # sites map and nRMS maps
+python femtic_plot_sitemap.py -w /data/survey --sites-from edi                  # all edi/*.edi
+python femtic_plot_sitemap.py -w /data/survey --sites-from results/all_collection.npz --dem none
+
 # profiles and polylines (lon lat); PROFILES / LINES in the script give more options
 python femtic_plot_sitemap.py -w /data/krafla/krafla_rto_26 --profile "A-A'" -16.83 65.69 -16.73 65.73
 python femtic_plot_sitemap.py -w /data/krafla/krafla_rto_26 --line gis/faults.txt --line gis/rim.geojson
@@ -131,6 +189,154 @@ Return codes: 0 success, 1 data could not be read or nothing could be plotted,
 For the Krafla ensemble (`krafla_ens/krafla_rto_26`, site ids = sitenum + 1) the
 defaults are enough: the positions are matched (100 of 100 sites, largest distance
 0.7 m); `SITE_MATCH = "id"` would need `SITE_ID_OFFSET = 1`.
+
+---
+
+## Sites
+
+With `ACTIVATE_SITES` (`--activate sites`, or `--sites-from`) the script draws the
+positions of sites on the DEM: filled icons of one colour (`SITES_COLOR`), with the site
+names (`SITE_LABELS`) and the `PROFILES` / `LINES`. No measure is computed. The extent
+(`MAP_EXTENT_MODE`, ...), the DEM, the overlays, fonts, `PANEL_SIZE` and `DISPLAY_COORDS`
+are those of the maps of the results. `SITES_FROM` says where the positions come from:
+
+**`SITES_FROM = None` (the default): the sites of the FEMTIC runs.** These are the entries
+of `site.dat` that have data in the run chosen by `SITES_RUN`, read at `ITERATION` with
+the settings of the maps of the results (`RUN_PATHS` / `RESULTS_PATH`, `TEMPLATES_DIR`,
+`SITE_DAT`, `SITE_MATCH`, `DATATYPES`, ...). `SITES_RUN` is one of:
+
+| `SITES_RUN` | Sites |
+|---|---|
+| `"first"` (default) | the first member that can be read |
+| `"best"` | the member with the smallest nRMS at `ITERATION` (with `ITERATION = "best"`: the best iteration of each member) |
+| `"all"` | every site that has data in at least one member |
+| a member name | that member (the name of its directory, as in the tables), e.g. `"ann02"`; an error if it cannot be read |
+| a number | that member, counted from 0 in the order of the members |
+
+For one member the title says "10 sites (ann02, iteration 3)", for several "10 sites
+(3 members)"; the `source` column of `_sites.csv` holds the results file. With a single
+run `"first"`, `"best"` and `"all"` are the same.
+With other blocks on (`--activate sites nrms`) the sites map is made in the same run as
+their maps, with the same members, extent and DEM, and `SITES_RUN` chooses its sites in the
+same way; the maps of the results are not changed by it.
+
+**`SITES_FROM` = a path or a list: EDI files or a collection.** No FEMTIC results, no
+`site.dat` and no measure are needed; `RESULTS_PATH`, `ITERATION`, `SITES_RUN`, the bands,
+the ensemble settings and the colour scale are not used for this map. `WORK_DIR` must
+exist: it is the base of the relative paths and of `OUTPUT_DIR`. If other blocks are on
+as well, their maps are made as usual, from the runs, and this map keeps its own extent
+(the sites); the profile tables are those of the maps of the results.
+
+On the command line, `--sites-from PATH ...` sets `SITES_FROM` and, unless `--activate`
+is given, makes the sites map only (the other blocks are off); `--sites-from` without a
+path means `SITES_FROM = None`. It is refused together with `--stat`, `--measures` and
+`--dim-source`, and with `--runs` and `-i` when paths are given (they do not apply to
+files); `--activate sites nrms --sites-from edi` has no such limits. If `SITES_FROM` is
+set but `ACTIVATE_SITES` is `False`, nothing is drawn for it, and a note says so.
+
+`SITES_FROM` is a path or a list of paths (relative to `WORK_DIR`), each one of:
+
+| Entry | Sites |
+|---|---|
+| a directory | its `*.edi` files (any case of the suffix; sub-directories are not searched) |
+| an EDI file | `*.edi` |
+| a collection | `*_collection.npz` of `mt_data_processor.py` (`data_proc.save_list_of_dicts_npz`, key `records`: one dict per site) |
+| a station file | `.npz` of `data_proc.save_npz` (one site) |
+| a glob pattern | the `.edi` and `.npz` files it matches; `**` = all sub-directories, e.g. `"edi/**/*.edi"` |
+
+Where the positions come from:
+
+- **EDI file**: the header only (`DATAID`, `LAT`, `LONG`, `ELEV`; decimal degrees or
+  `deg:min:sec`), read as `data_proc.load_edi` reads it; the data are not read, so a
+  file with no or unusable data still gives a site. The name is `DATAID`, else the file name.
+- **Collection / station file**: `station`, `lat`, `lon`, `elev` of every record (the
+  keys `lat_deg`, `lon_deg`, `elev_m` are used where `lat`, `lon`, `elev` are missing); a
+  record without `station` is named `<file>_<number>`. The file holds pickled objects:
+  read only files that you trust.
+
+Sites without a position are left out with a warning that names them: no or no finite
+`LAT` / `LONG`, `|lat| > 90`, `|lon| > 360`, or exactly `lat = lon = 0` (the usual stand-in
+for "not known"; it would stretch the map over half the globe). A repeat of the same
+name and position (the same site in two sources) is counted once. Longitudes above
+180 are used as `lon - 360`. Files that cannot be read are skipped with a warning; with
+no site left the return code is 1.
+
+The UTM coordinates that `"utm"` entries of `PROFILES` and `LINES` refer to are those of the
+zone and hemisphere of the middle of the sites. `"model"` coordinates do not exist here
+(no FEMTIC model): such a profile is skipped with a warning (`OVERLAY_STRICT` makes
+it an error); `"lonlat"` and `"utm"` work as in the other maps. The legend
+(`LEGEND_LOC`) appears if a profile or line has a label; its first entry is the
+number of sites. `TITLE = "auto"` gives "10 sites (edi)" (the name of the directory or file,
+or "3 sources"; for the runs see above); a text can use `{n}` and `{source}`, other fields
+(`{iter}`, `{nrms}`, ...) are left as written. `None` or `""`: no title.
+
+```
+python femtic_plot_sitemap.py -w /data/krafla --activate sites                 # SITES_RUN of the script
+python femtic_plot_sitemap.py -w /data/survey --sites-from edi
+python femtic_plot_sitemap.py -w /data/survey --sites-from edi_2024 edi_2025 --dem copernicus90
+python femtic_plot_sitemap.py -w /data/survey --sites-from "edi/**/*.edi" --profile "A-A'" 6.20 46.00 6.23 46.02
+```
+
+```python
+import femtic_plot_sitemap as sm
+cfg = sm.settings("/data/survey", ACTIVATE_SITES=True, ACTIVATE_NRMS=False,
+                  SITES_FROM="all_collection.npz", SITES_COLOR="tab:blue",
+                  SITE_LABELS=False, DEM_SOURCE="none")
+sm.run(cfg)            # 0 = ok, 1 = no site / no DEM with DEM_STRICT, 2 = wrong usage
+```
+
+Files (in `OUTPUT_DIR`): `<OUTPUT_BASENAME>_sites.<fmt>` (the map), `<OUTPUT_BASENAME>_sites.csv`
+(`site`, `lat`, `lon`, `elev_m`, `easting_m`, `northing_m`, `source`; the UTM values are
+those of the zone above) and, with profiles, `_profiles.csv` and `_profile_sites.csv`
+(without nRMS columns, if the sites map is the only one made). Sites outside the map (`MAP_EXTENT_MODE` `"box"` or `"center"`)
+are listed in the table and counted in a warning.
+
+---
+
+## Site labels
+
+With `SITE_LABELS = True` the site names are written next to the icons. Two settings write
+only a part of them, for names with a suffix or a prefix that is the same everywhere
+(`ann_rto_017a`, `ann_rto_017b`, ...). They change the labels on the maps only; the tables
+(`_nrms.csv`, `_sites.csv`, ...) keep the full names, which are the identifiers.
+
+| Setting | Meaning | Example (`"ann01_xyz"`) |
+|---|---|---|
+| `SITE_LABEL_SUB` | `None`, or `(pattern, replacement)` of `re.sub`, applied first | `(r"_[a-z]+$", "")` gives `ann01`; `(r"^ann", "")` gives `01_xyz` |
+| `SITE_LABEL_SLICE` | `None`, or `(start, stop)` as in Python (`None` = open end), applied after `SITE_LABEL_SUB` | `(0, -3)` gives `ann01_`; `(3, None)` gives `01_xyz`; `(3, -4)` gives `01` |
+
+Size, weight and colour of the labels are `LABEL_FONTSIZE`, `LABEL_FONTWEIGHT` and
+`LABEL_COLOR` (see "Fonts"; command line `--label-fontsize PT`, `--label-color COLOR`).
+
+A name of which nothing is left keeps its full name. If different names get the same label,
+a warning (once) says so, since the labels are then ambiguous. Command line:
+`--label-slice START STOP` (`none` = open end, e.g. `--label-slice 0 -3`) and
+`--label-sub PATTERN REPL`. All of these apply to every map, sites map included.
+
+### Labels of one plot only
+
+`LABEL_BY_BLOCK` gives each activated plot its own labels. It is a dict with the block as the
+key (`"sites"`, `"nrms"`, `"distortion"`, `"waldim"`, `"pt"`: the `ACTIVATE_*` blocks; `"sites"`
+is the sites map, `"nrms"` the maps of the fit measures, `"pt"` the phase tensor maps) and a dict
+of settings as the value. The settings a block may change are `SITE_LABELS`, `SITE_LABEL_SUB`,
+`SITE_LABEL_SLICE`, `LABEL_FONTSIZE`, `LABEL_FONTWEIGHT` and `LABEL_COLOR`:
+
+```python
+LABEL_BY_BLOCK = {
+    "sites": dict(LABEL_FONTSIZE=8, LABEL_COLOR="navy", SITE_LABEL_SLICE=(3, None)),
+    "nrms":  dict(SITE_LABEL_SLICE=(0, -3)),
+    "pt":    dict(SITE_LABELS=False),          # the ellipses without names
+}
+```
+
+What a block does not name is taken from the setting of the same name, a block without an entry
+uses the settings as they are, and `{}` (the default) means the same labels everywhere. An
+unknown block, an unknown setting or a wrong value stops the run with a message (return code 2).
+What `LABEL_BY_BLOCK` names for a plot wins over everything else: over the global setting and
+over the command line options `--label-slice`, `--label-sub`, `--label-fontsize` and
+`--label-color`, which replace the global setting only (and so hold for the plots that
+`LABEL_BY_BLOCK` does not name them for). The warning about a label colour equal to the halo
+colour names the plot if it comes from `LABEL_BY_BLOCK`.
 
 ---
 
@@ -477,6 +683,17 @@ list the defaults; the CONFIG block of your copy may hold other run values
 (for example `SITE_LABELS`, `DPI`, `OUTPUT_FORMATS`, the colour map and limits).
 Sizes of figures are in **cm**, sizes of text, lines and symbols in pt.
 
+The CONFIG block of the file as delivered on 2026-12-19 carries these run values (taken from
+your own file `ba381395-femtic_plot_sitemap.py`; the tables below keep the defaults of the code):
+`ACTIVATE_SITES`, `ACTIVATE_DISTORTION`, `ACTIVATE_WALDIM`, `ACTIVATE_PT` = `True`;
+`COMPONENTS = ["Z", "T"]`; `SITE_SIZE = 50.0`; `SITE_LABELS = False` with
+`SITE_LABEL_SLICE = (0, -3)` and
+`LABEL_BY_BLOCK = {"sites": dict(SITE_LABELS=True, LABEL_FONTSIZE=8, LABEL_COLOR="navy")}` (only
+the sites map has names); `LABEL_FONTSIZE = 4.0`; `PANEL_COLS = 3`; `TITLE = ""` (no figure
+title); `SHOW = True` (windows need a GUI backend, see `SHOW` below); `OUTPUT_FORMATS = ["pdf"]`. A block whose data the run does not have
+(for example the distortion strength without a `/distortion` group) gives a warning and no map; the
+other blocks are made.
+
 **Input**
 
 | Setting | Default | Meaning |
@@ -491,6 +708,24 @@ Sizes of figures are in **cm**, sizes of text, lines and symbols in pt.
 | `SITE_MATCH_TOL` | `0.015` | [km] largest distance of a match by position (0.015 = 15 m); 1 or more is refused |
 | `SITE_ID_OFFSET` | `0` | `site_id = sitenum + SITE_ID_OFFSET` for `"id"` |
 | `DATATYPES` | `None` | see Selections |
+
+**What is made** (see "What is made"; first in the CONFIG)
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `ACTIVATE_SITES` | `False` | the map of the positions of the sites |
+| `ACTIVATE_NRMS` | `True` | the fit measures of `SITE_MEASURES` (`nrms` if it lists none) |
+| `ACTIVATE_DISTORTION` | `False` | the distortion strength |
+| `ACTIVATE_WALDIM` | `False` | the dimensionality measures of `SITE_MEASURES` (`dim` if it lists none) |
+| `ACTIVATE_PT` | `False` | the phase tensor ellipses |
+
+**Sites** (see "Sites")
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `SITES_FROM` | `None` | `None`: the sites of the FEMTIC runs (`SITES_RUN`); a path or a list: EDI directories / files, `.npz` collections, glob patterns |
+| `SITES_RUN` | `"first"` | with `SITES_FROM = None`: `"first"`, `"best"`, `"all"`, a member name or a member number from 0 |
+| `SITES_COLOR` | `"tab:red"` | fill colour of the icons (`SITE_MARKER`, `SITE_SIZE`, `SITE_EDGECOLOR`, `SITE_LW` as for the other maps) |
 
 **nRMS selections**: `BANDS`, `BAND_AXIS`, `BAND_PER_DECADE`, `BAND_MIN_N`,
 `COMPONENTS`, `COMPONENT_GROUPS` (see Selections).
@@ -530,7 +765,10 @@ Sizes of figures are in **cm**, sizes of text, lines and symbols in pt.
 | `SITE_MARKER`, `SITE_SIZE` | `"^"`, `80` | |
 | `SITE_EDGECOLOR`, `SITE_LW` | `"black"`, `0.8` | |
 | `SITE_NODATA_EDGECOLOR` | `"0.35"` | open icons: sites without data in the selection |
-| `SITE_LABELS` | `False` | site names (font: `LABEL_FONTSIZE`, see "Fonts") |
+| `SITE_LABELS` | `True` | site names (size, weight, colour: `LABEL_FONTSIZE`, `LABEL_FONTWEIGHT`, `LABEL_COLOR`, see "Fonts") |
+| `SITE_LABEL_SUB` | `None` | `(pattern, replacement)` of `re.sub` applied to the names on the maps (see "Site labels") |
+| `SITE_LABEL_SLICE` | `None` | `(start, stop)` as in Python, applied to the names on the maps after `SITE_LABEL_SUB` |
+| `LABEL_BY_BLOCK` | `{}` | own label settings for single plots: `{"sites": dict(LABEL_COLOR="navy"), "nrms": dict(SITE_LABEL_SLICE=(0, -3))}` (see "Labels of one plot only") |
 | `CMAP_NRMS` | `"RdBu_r"` | diverging, centred on `NRMS_REFERENCE` |
 | `NRMS_REFERENCE` | `1.0` | the centre colour (and a dashed line on the colour bar); `None` = linear scale |
 | `CMAP_SPREAD` | `"YlOrRd"` | colour map of `ENS_STAT = "std"` (sequential, from 0) |
@@ -544,12 +782,17 @@ components) stretch it, set `NRMS_VMAX` (for the Krafla data 3.0 shows the struc
 | Setting | Default | Meaning |
 |---|---|---|
 | `PAGE_BY` | `"band"` | `"band"` (panels = components), `"component"` (panels = bands) or `"all"` |
-| `PANEL_COLS`, `PANEL_SIZE` | `2`, `(12.2, 11.2)` | panels per row; width, height of one panel in **cm** (until 2026-11-26: inch, `(4.8, 4.4)`); both below 6 cm: a note |
+| `PANEL_COLS`, `PANEL_SIZE` | `2`, `(12.2, 11.2)` | panels per row; width, height of one panel in **cm** (until 2026-11-26: inch, `(4.8, 4.4)`); both below 6 cm: a note. With `PANEL_FIT` this is the size the fit starts from |
+| `PANEL_FIT` | `True` | cut every figure to its maps: the figure is as large as the maps (of their aspect ratio), the titles, the axis labels and the colour bar need. `False`: the figure is `PANEL_SIZE` x panels, as before (see "Layout of the pages") |
+| `PANEL_SHARE_AXES` | `True` | several panels: tick labels and axis titles only on the left column and the bottom row. `False`: on every panel, as before |
 | `TITLE` | `"auto"` | `"auto"`, `None` / `""` (none) or text with `{iter}`, `{nrms}`, `{M}`, `{stat}` |
+| `PANEL_TITLE` | `"auto"` | the title of each panel: `"auto"` (two lines, as before), `None` / `""` (none) or a text with `{band}`, `{comp}`, `{head}`, `{sub}`, `{nrms}`, `{n}`, `{M}`, `{stat}`, `{measure}`, `{value}` (see "Panel titles"; command line `--panel-title`) |
 | `CBAR_LOCATION`, `CBAR_SHRINK` | `None` (right), `0.8` | colour bar at `"right"` (default), `"left"`, `"top"`, `"bottom"`; its length as a fraction (0 .. 1] of the panels along it |
 | `CBAR_LENGTH`, `CBAR_WIDTH` | `None`, `None` | size of the colour bar in **cm**. `CBAR_LENGTH` = the whole length with the extension triangles (`extend`; the coloured part is shorter by 5 % per triangle); wins over `CBAR_SHRINK`; `None` = `CBAR_SHRINK` x the panels. `CBAR_WIDTH` = the thickness; `None` = 1/20 of the length (matplotlib's). Either alone is fine. A length that the panels cannot hold is reduced to the length of the panels, with a message. See "Size of the colour bar" |
-| `DPI`, `SHOW` | `200`, `False` | |
+| `DPI` | `200` | |
+| `SHOW` | `False` | `True`: the figures are also shown in windows after they are saved. If matplotlib's backend cannot open windows (Agg: no GUI toolkit found, or `MPLBACKEND` / matplotlibrc sets it), the script tries `QtAgg`, `TkAgg`, `GTK4Agg`, `GTK3Agg`, `WXAgg`, `MacOSX` before the first figure; if none loads, a note says so and the figures are only saved (no matplotlib warning) |
 | `OUTPUT_DIR`, `OUTPUT_BASENAME`, `OUTPUT_FORMATS` | `"sitemap"`, `"femtic_sitemap"`, `["png"]` | |
+| `NRMS_FILE_TAG` | `"misfit"` | name of the nRMS maps in the file name: `<OUTPUT_BASENAME>_misfit_b00_all_bands.png`. `""` / `None`: no tag (`femtic_sitemap_b00_all_bands.png`, the names before 2026-12-19). Letters, digits and `_ . -`; not the name of another fit measure (`r_mae`, ...). The tables keep `_nrms.csv` and `_n.csv` |
 
 **Dimensionality** (only for the measures of "Dimensionality")
 
@@ -589,8 +832,8 @@ components) stretch it, set `NRMS_VMAX` (for the Krafla data 3.0 shows the struc
 | `TICK_FONTSIZE` | `8.0` | tick labels of the maps; base of the sizes that are `None` |
 | `AXIS_LABEL_FONTSIZE` | `None` | axis titles; `None` = `TICK_FONTSIZE` |
 | `TITLE_FONTSIZE`, `TITLE_FONTWEIGHT` | `None`, `"normal"` | figure title; `None` = `TICK_FONTSIZE + 3`. A title wider than the figure is broken into lines |
-| `PANEL_TITLE_FONTSIZE` | `None` | panel titles; `None` = `TICK_FONTSIZE + 1` |
-| `LABEL_FONTSIZE`, `LABEL_FONTWEIGHT` | `6.0`, `"normal"` | site names |
+| `PANEL_TITLE_FONTSIZE` | `None` | panel titles (the text: `PANEL_TITLE`); `None` = `TICK_FONTSIZE + 1` |
+| `LABEL_FONTSIZE`, `LABEL_FONTWEIGHT`, `LABEL_COLOR` | `6.0`, `"normal"`, `None` | site names: size [pt], weight, colour (any matplotlib colour, e.g. `"white"` on a dark relief; `None` = matplotlib's text colour, black). With `MAP_HALO` the names have an outline of `MAP_HALO_COLOR`; a warning says so if it is the colour of the names |
 | `LEGEND_FONTSIZE` | `None` | legend; `None` = `TICK_FONTSIZE - 1` |
 | `CBAR_LABEL_FONTSIZE`, `CBAR_TICK_FONTSIZE` | `None`, `None` | colour bar title and numbers; `None` = matplotlib's |
 | `SCALEBAR_FONTSIZE` | `None` | scale bar; `None` = `TICK_FONTSIZE - 1` |
@@ -598,6 +841,102 @@ components) stretch it, set `NRMS_VMAX` (for the Krafla data 3.0 shows the struc
 | `MAP_HALO` | `False` | outline around the site names, the scale bar and the DEM credit (until 2026-11-27 always drawn) |
 | `MAP_HALO_COLOR`, `MAP_HALO_WIDTH` | `"white"`, `1.5` | its colour and width [pt] (scale bar: 1 pt more) |
 | `PROFILE_FONTSIZE`, `PROFILE_TICK_FONTSIZE` | `9.0`, `None` | texts of the profiles, see "Profiles and lines" |
+
+---
+
+## Layout of the pages
+
+A map keeps its aspect ratio, so it fills the cell of a panel in one direction only; the rest
+of the cell used to stay blank, and the repeated tick labels and axis titles, the two-line
+panel titles and the colour bar added to the space between the maps. Two settings, both `True`
+by default, take it out:
+
+- `PANEL_SHARE_AXES`: with several panels the latitude labels are written on the left column
+  and the longitude labels on the bottom row only (a panel without a panel below it keeps its
+  longitude labels).
+- `PANEL_FIT`: the figure is sized to its maps. `PANEL_SIZE` is the size it starts from; the
+  maps then get the largest boxes of their aspect ratio that the panels hold, the blank strips
+  between them are taken out (the compressed form of matplotlib's constrained layout, from
+  matplotlib 3.6; with an older one the layout stays as it was), and the figure is the boxes
+  plus what the texts, the gaps and the colour bar need. A tall map gives a narrow figure, a wide
+  map a low one.
+
+The titles matter in one case: a panel title that is wider than its map (a tall or narrow map
+with the long second title line) would run into the title of the next panel. The gap between
+such panels is made as wide as the titles need (at least 0.1 inch between them), so for
+narrow maps the title width, not the layout, sets the gap. The text of the panel titles is
+`PANEL_TITLE`: with `"{head}"` (first line only) or `""` the gap of such maps shrinks (see
+"Panel titles"). Texts that would reach out of the figure (the title, the title of the colour
+bar) make the figure larger; margins that are larger than needed are cut off again.
+
+The layout is also settled before a figure is saved (and while the colour bar is fitted to
+`CBAR_LENGTH`). With fixed-aspect maps and a colour bar one layout pass is not final, and a
+figure saved after one pass could have its lowest text (the longitude title) cut off at the
+edge; this was so in the versions before 2026-12-19.
+
+`PANEL_FIT = False` and `PANEL_SHARE_AXES = False` give the earlier geometry (figure =
+`PANEL_SIZE` x panels, every panel labelled), apart from the settled layout. The figure sizes
+are then not those of the earlier versions for maps that are not of the shape of `PANEL_SIZE`;
+the file names, the tables and the messages do not change.
+
+---
+
+## Panel titles
+
+`PANEL_TITLE` is the text above each panel (size: `PANEL_TITLE_FONTSIZE`; the title of the whole
+figure is `TITLE`). The default `"auto"` is what the script always wrote, two lines:
+
+```
+all bands | Z
+global nRMS = 1.18 (median, M = 3), n = 1440
+```
+
+The first line is `<band> | <component>` (the label of the band for the dimensionality, the
+phase tensor and the distortion maps); the second line is the global value of the measure
+shown and the number of data (ensemble: its statistic and `M`, the number of members). `None`
+or `""` writes no panel titles. Any other text is a template for `str.format`, as for `TITLE`:
+
+| Field | Content |
+|---|---|
+| `{head}` | the first line of `"auto"` |
+| `{sub}` | the second line of `"auto"` |
+| `{band}`, `{comp}` | the band and the component of the panel (`{comp}` is empty for the maps that have none) |
+| `{nrms}` | the global nRMS of the panel (`nan` for a map of another block) |
+| `{n}` | the number of data of the panel |
+| `{M}`, `{stat}` | members of an ensemble (1 for one run) and its statistic in words (`median`, `percentile 90`; empty for one run) |
+| `{measure}` | the name of the measure shown: `nRMS`, `rMAE`, `phase tensor phi_min [deg]`, ... |
+| `{value}` | its global value (`nan` for a map of classes) |
+
+A new line is written `\n` (in a string of the CONFIG, or on the command line); format codes
+work (`{nrms:.2f}`), a brace is written `{{` or `}}`. An unknown field or a wrong format code
+stops the script before anything is drawn (return code 2) with the list of the fields.
+
+```python
+PANEL_TITLE = "auto"                          # as before
+PANEL_TITLE = "{head}"                        # first line only
+PANEL_TITLE = "{band} | {comp}, nRMS {nrms:.2f}"
+PANEL_TITLE = "{head}\n{measure}: {value:.2f}"
+PANEL_TITLE = ""                              # no panel titles
+```
+
+Command line: `--panel-title '{head}'`, `--panel-title ''`, `--panel-title '{band}\n{n}'`
+(`\n` is turned into a new line).
+
+**Narrow maps.** The second line is the long one: for a tall or narrow map it is wider than the
+map and sets the gap between the panels. In the synthetic test ensemble with two panels
+(figure height 4.9 in) the gap between the maps is
+
+| Map box | `"auto"` | `"{head}"` | `""` |
+|---|---|---|---|
+| 0.08 x 0.14 degrees (tall) | 1.24 in | 0.28 in | 0.28 in |
+| 0.05 x 0.14 degrees (narrow) | 1.80 in | 0.13 in | 0.13 in |
+| default extent | 0.15 in | 0.15 in | 0.15 in |
+
+The height of the figure stays that of `PANEL_SIZE`, so the space that is saved is shared by a
+narrower figure and larger maps: the tall box gives a figure 5.94 in wide with `"auto"` and
+5.65 in with `"{head}"` (maps 1.50 and 1.56 in wide); with the default extent (a map that is not
+narrow) the maps grow into the free height and the figure becomes wider (9.64 in with `"auto"`,
+9.97 in with `"{head}"`, 10.43 in without titles).
 
 ---
 
@@ -973,7 +1312,7 @@ In `OUTPUT_DIR` (default `WORK_DIR/sitemap`):
 
 | File | Content |
 |---|---|
-| `<OUTPUT_BASENAME>_<tag>.<fmt>` | figure of a page: `_b00_all_bands`, `_b01_0.001_-_0.01_s`, ... for `PAGE_BY = "band"` |
+| `<OUTPUT_BASENAME>_<NRMS_FILE_TAG>_<page>.<fmt>` | figure of a page of the nRMS maps. The page is the band for `PAGE_BY = "band"`: `b00_all_bands`, `b01_0.001_-_0.01_s`, ... (`b` + the number of the band in `BANDS`, 0 = the first, then its label); the component for `"component"`: `c00_all`, `c01_T`; `all` for `"all"`; `b00_c00` for `"none"`. Without a tag (`NRMS_FILE_TAG = ""`) the name is `<OUTPUT_BASENAME>_<page>.<fmt>` |
 | `<OUTPUT_BASENAME>_nrms.csv` | nRMS per site (rows: name, lat, lon, site ids; columns: `band \| components`); for an ensemble the statistic `ENS_STAT` over the members |
 | `<OUTPUT_BASENAME>_n.csv` | number of values per site and selection (ensemble: median of the members) |
 | `<OUTPUT_BASENAME>_summary.txt` | per selection: n, global nRMS, number of sites, min / median / max of the site values, values of rows without a site; ensemble: also the number of members `M` and the smallest and largest global nRMS of a member (`m_min`, `m_max`), and a header with the members found / used / above the limit / not readable and the iterations |
@@ -982,11 +1321,19 @@ In `OUTPUT_DIR` (default `WORK_DIR/sitemap`):
 | `<OUTPUT_BASENAME>_profiles.csv` | (profiles) one row per profile: `profile`, `vertices`, `length_km`, `width_km`, `n_sites` (in the swath), `lon_start`, `lat_start`, `lon_end`, `lat_end`, `source` (how the profile was given) |
 | `<OUTPUT_BASENAME>_profile_sites.csv` | (profiles with a swath) the sites in the swath, sorted by `along_km` for every profile: `profile`, `site`, `lat`, `lon`, `along_km`, `offset_km`, then the nRMS for every selection |
 
+With `ACTIVATE_SITES` (see "Sites"):
+
+| File | Content |
+|---|---|
+| `<OUTPUT_BASENAME>_sites.<fmt>` | the map of the sites |
+| `<OUTPUT_BASENAME>_sites.csv` | one row per site: `site`, `lat`, `lon`, `elev_m`, `easting_m`, `northing_m`, `source` |
+| `<OUTPUT_BASENAME>_profiles.csv`, `_profile_sites.csv` | (profiles) as above, without the nRMS columns if the sites map is the only one made; otherwise those of the maps of the results |
+
 Further files with other `SITE_MEASURES` (`<m>` = the measure):
 
 | File | Content |
 |---|---|
-| `<OUTPUT_BASENAME>_<m>_<tag>.<fmt>` | maps of the fit measure `<m>` (the nRMS maps have no `<m>` in the name) |
+| `<OUTPUT_BASENAME>_<m>_<tag>.<fmt>` | maps of the fit measure `<m>` (the nRMS maps are named by `NRMS_FILE_TAG`, `misfit` by default) |
 | `<OUTPUT_BASENAME>_<m>.csv`, `_<m>_ens_stats.csv` | as `_nrms.csv` and `_ens_stats.csv` |
 | `<OUTPUT_BASENAME>_distortion.<fmt>`, `_distortion.csv` | distortion map; table with `site`, `lat`, `lon`, `site_ids`, `distortion` and, single run, `cp_xx`, `cp_xy`, `cp_yx`, `cp_yy`, `fixed`; ensemble, `M`, `mean`, `median`, `std`, `min`, `max`, `n_fixed` |
 
@@ -1033,6 +1380,12 @@ all bands       Zdiag        8608  1.167    100  0.825   1.159  1.565           
 
 ## Limitations
 
+- Sites from files: the positions are those of the files (EDI header, collection), not
+  checked against a FEMTIC model or `site.dat`; no `"model"` coordinates; the elevation is
+  only written to the table (the icons sit on the map, not on the DEM height).
+- Sites of the runs: the positions are those of `site.dat`; "has data" means that a site id
+  of the results file is assigned to the site (`DATATYPES` counts), not that the data are
+  good. `"best"` compares the nRMS of the members at `ITERATION`, as the member table does.
 - One iteration per member and run; use `-i` and `OUTPUT_DIR` for several.
 - The member nRMS is against the member's own data; there is no RMS1 of the
   ensemble mean, and no per-site test against the ensemble mean.
@@ -1072,6 +1425,9 @@ all bands       Zdiag        8608  1.167    100  0.825   1.159  1.565           
   needed if that is not north; tensors computed from impedances follow the time
   convention by the sign of the traces (`PT_FT_CONVENTION`), which fails for data
   whose tensors are mostly distorted beyond a positive trace.
+- Layout: `PANEL_FIT` was tested with synthetic maps and matplotlib 3.11.2 only. Panel titles
+  that are wider than a narrow map are not wrapped; they set the gap between the panels (see
+  "Layout of the pages"). The colour bar of a wide map is as short as the panels are high.
 - A horizontal colour bar below many rows of panels can have its title cut off at
   the lower edge (seen with 17 panels, also before this change); use the bar at
   the right or fewer panels per page.
