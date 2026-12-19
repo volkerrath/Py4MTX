@@ -16,14 +16,38 @@ Notice : AI-generated code; review and test it before production use.
 import os
 import re
 import sys
+import inspect
+from pathlib import Path
 
 import simplekml
 
 # =============================================================================
 #  User parameters
 # =============================================================================
-WORK_DIR = "/home/sbyrd/python_scripts/femticPy/projects/krafla2027/input_data/"
-EDI_DIR = WORK_DIR + "/edi_files/"
+
+PY4MTX_DATA = os.environ["PY4MTX_DATA"]
+PY4MTX_ROOT = os.environ["PY4MTX_ROOT"]
+
+for _base in [PY4MTX_ROOT + "/py4mt/modules/"]:
+    for _p in [Path(_base), *Path(_base).rglob("*")]:
+        if _p.is_dir() and str(_p) not in sys.path:
+            sys.path.insert(0, str(_p))
+
+import util as utl
+from version import versionstrg
+
+version, _ = versionstrg()
+titstrng = utl.print_title(
+    version=version, fname=inspect.getfile(inspect.currentframe()), out=False
+)
+print(titstrng + "\n\n")
+
+
+# WORK_DIR = "/home/sbyrd/python_scripts/femticPy/projects/krafla2027/input_data/"
+# EDI_DIR = WORK_DIR + "/edi_files/"
+WORK_DIR = "/media/vrath/LargeBack/Ensembles/krafla2027/" 
+EDI_DIR = WORK_DIR + "edi_files_orig_interp/"
+
 SEARCH_SUBDIRS = False
 
 KML_DIR = EDI_DIR
