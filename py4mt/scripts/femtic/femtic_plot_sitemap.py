@@ -680,12 +680,13 @@ ENS_STAT: str = "median"              # per site over the members: "mean", "medi
 MEMBER_NRMS_MAX: Optional[float] = None   # members with a larger nRMS of the iteration are left out
 
 # --- nRMS selections ---
-BANDS: Union[str, Sequence[Any]] = "all"   # "all", "decades", or ["all", (lo, hi), ...]
+BANDS: Union[str, Sequence[Any]] = ["all"]   # "all", "decades", or ["all", (lo, hi), ...]
 BAND_AXIS: str = "period"             # "period" [s] or "frequency" [Hz]
 BAND_PER_DECADE: int = 1              # for "decades"
 BAND_MIN_N: int = 20                  # bands with fewer data rows are dropped
 # COMPONENTS: Sequence[str] = ["all", "Zoff", "Zdiag", "T"]
-COMPONENTS: Sequence[str] = ["Z", "T"]
+# COMPONENTS: Sequence[str] = ["all"] # ["Z", "T"] 
+COMPONENTS: Sequence[str] = ["Z",]
 COMPONENT_GROUPS: Dict[str, Sequence[str]] = {
     "Z": ("Zxx", "Zxy", "Zyx", "Zyy"),
     "Zoff": ("Zxy", "Zyx"),
@@ -1141,7 +1142,7 @@ TITLE: Optional[str] = ""             # "auto", None / "" (none) or text with {i
 # shown; {nrms} is the global nRMS), \n for a new line and format codes such as {nrms:.2f}:
 #   PANEL_TITLE = "{head}"                    only the first line (the long second line is dropped)
 #   PANEL_TITLE = "{band} | {comp}, {nrms:.2f}"
-PANEL_TITLE: Optional[str] = "auto"
+PANEL_TITLE: Optional[str] = ""
 CBAR_LOCATION: Optional[str] = None   # None / "right", "left", "top", "bottom"
 CBAR_SHRINK: float = 0.7              # length of the colour bar: fraction (0 .. 1] of the panels along it
 CBAR_LENGTH: Optional[float] = None   # [cm] length of the colour bar; None = CBAR_SHRINK x the panels

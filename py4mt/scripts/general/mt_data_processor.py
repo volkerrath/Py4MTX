@@ -12,7 +12,7 @@ A collection NPZ file with all stations is saved at the end.
 @author:    Volker Rath (DIAS)
 @project:   py4mt — Python for Magnetotellurics
 @created:   2026-02-13 with the help of ChatGPT (GPT-5 Thinking)
-@modified:  2026-12-19
+@modified:  2026-12-21
 AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
 Changelog: mt_data_processor_changelog.md
 """
@@ -79,6 +79,49 @@ def _panel_kwargs(pltargs: dict, ylims: dict, period, panel: str) -> dict:
 
 # =============================================================================
 #  Configuration
+
+# --- Sequence of the processing stages -----------------------------------------
+# None : the fixed order of the switches below, as before:
+#        INTERPOLATE, derived quantities (PHAS_TENS, INVARS), ESTIMATE_ERRORS,
+#        SET_ERRORS, ROTATE.
+# list : the stages run in this order, and INTERPOLATE / SET_ERRORS / ROTATE are
+#        not used (a stage is run if it is in the list).  An entry is "name" or
+#        ("name", {parameters}); the parameters replace the defaults of the stage
+#        (interp_pars, smooth_pars, decim_pars, err_pars, ANGLE; all defined further
+#        down), key by key: a key that is not given keeps its default.  The keys are
+#        the keywords of the function behind the stage, in lower case.  A stage may
+#        appear more than once, each time with its own parameters.
+#   "interpolate"  survey-wide grid, as INTERPOLATE (interp_pars); giving freq_per_dec,
+#                  n_freq or newfreqs in the parameters replaces ALL grid keys of the
+#                  defaults
+#   "smooth"       smooth_pars
+#   "decimate"     decim_pars
+#   "rotate"       ANGLE [degrees]; the key in the parameters is "angle" (lower case),
+#                  e.g. ("rotate", {"angle": 30.0}).  Rotates Z, T, P and their errors;
+#                  put it before "set_errors", so that the errors are set on the
+#                  rotated Z (the error arrays are rotated like tensors).
+#   "derived"      PT and invariants (PHAS_TENS, INVARS); put it after interpolate,
+#                  smooth and decimate (the quantities belong to the data it sees).  If it
+#                  is not in the list it is run at the end.  Put it before "set_errors"
+#                  if PT_abs is to be applied (it needs the phase tensor).
+#   "set_errors"   err_pars
+# Always at the end: apparent resistivity / phase (RHOPHAS) and the D+ test (DPLUS).
+# Examples:
+#   smooth on the measured frequencies, then resample to the grid of interp_pars:
+#       WORKFLOW = [("smooth", {"method": "gcv"}), "interpolate", "derived", "set_errors"]
+#   filter on a dense equally spaced grid, then decimate to 4 per decade:
+#       WORKFLOW = [("interpolate", {"freq_per_dec": 20, "n_freq": None, "extrap_decades": 0.0}),
+#                   ("smooth", {"method": "savgol", "window_decades": 0.7}),
+#                   ("decimate", {"step": 5}),
+#                   "derived", "set_errors"]
+#   rotate by 30 degrees on the measured frequencies, then the grid, then the errors:
+#       WORKFLOW = [("rotate", {"angle": 30.0}), "interpolate", "derived", "set_errors"]
+# WORKFLOW = None
+WORKFLOW = [("smooth", {"method": "gcv",}), 
+            "interpolate", 
+            "derived"]
+
+
 # WORK_DIR = PY4MTX_ROOT + "py4mt/data/edi/"
 # WORK_DIR = "/home/vrath/Py4MTX/py4mt/data/rto/ubinas/edi/"
 # WORK_DIR = "/home/vrath/MT_Data/waldim/edi_synth_iso/"
@@ -245,40 +288,6 @@ decim_pars = {
     "freqs": None,
     "rtol":  1.0e-3,
 }
-
-# --- Sequence of the processing stages -----------------------------------------
-# None : the fixed order of the switches above, as before:
-#        INTERPOLATE, derived quantities (PHAS_TENS, INVARS), ESTIMATE_ERRORS,
-#        SET_ERRORS, ROTATE.
-# list : the stages run in this order, and INTERPOLATE / SET_ERRORS / ROTATE are
-#        not used (a stage is run if it is in the list).  An entry is "name" or
-#        ("name", {parameters}); the parameters replace the defaults of the stage
-#        (interp_pars, smooth_pars, decim_pars, err_pars, ANGLE), and a stage may
-#        appear more than once, each time with its own parameters.
-#   "interpolate"  survey-wide grid, as INTERPOLATE (interp_pars); giving freq_per_dec,
-#                  n_freq or newfreqs in the parameters replaces ALL grid keys of the
-#                  defaults
-#   "smooth"       smooth_pars
-#   "decimate"     decim_pars
-#   "rotate"       ANGLE
-#   "derived"      PT and invariants (PHAS_TENS, INVARS); put it after interpolate,
-#                  smooth and decimate (the quantities belong to the data it sees).  If it
-#                  is not in the list it is run at the end.  Put it before "set_errors"
-#                  if PT_abs is to be applied (it needs the phase tensor).
-#   "set_errors"   err_pars
-# Always at the end: apparent resistivity / phase (RHOPHAS) and the D+ test (DPLUS).
-# Examples:
-#   smooth on the measured frequencies, then resample to the grid of interp_pars:
-#       WORKFLOW = [("smooth", {"method": "gcv"}), "interpolate", "derived", "set_errors"]
-#   filter on a dense equally spaced grid, then decimate to 4 per decade:
-#       WORKFLOW = [("interpolate", {"freq_per_dec": 20, "n_freq": None, "extrap_decades": 0.0}),
-#                   ("smooth", {"method": "savgol", "window_decades": 0.7}),
-#                   ("decimate", {"step": 5}),
-#                   "derived", "set_errors"]
-# WORKFLOW = None
-WORKFLOW = [("smooth", {"method": "gcv",}), 
-            "interpolate", 
-            "derived"]
 
 
 ESTIMATE_ERRORS = False

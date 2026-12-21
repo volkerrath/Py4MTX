@@ -176,14 +176,17 @@ interp_pars = {
 set are identical to those of the version of 2026-12-13, for several switch settings).  With a **list** the stages run in
 that order, each one over all stations before the next one starts (so a survey-wide grid is known to a later
 `decimate`); `INTERPOLATE`, `SET_ERRORS` and `ROTATE` are then not used (a note says so).  An entry is `"name"` or
-`("name", {parameters})`; the parameters replace the defaults of the stage, and a stage may appear several times.
+`("name", {parameters})`; the parameters replace the defaults of the stage **key by key** (a key that is not given keeps its
+default; the keys are the lower-case keywords of the function behind the stage), and a stage may appear several times.
+In the script the `WORKFLOW` block is the first item of the configuration section (since 2026-12-21); the defaults it refers to
+(`interp_pars`, `smooth_pars`, `decim_pars`, `err_pars`, `ANGLE`) are defined further down.
 
 | stage | defaults from | does |
 |---|---|---|
 | `"interpolate"` | `interp_pars` | survey grid, `interp_method` `gcvspline` / `pchip` / `gcv_full`; `freq_per_dec`, `n_freq` or `newfreqs` in the parameters replaces all grid keys of the defaults |
 | `"smooth"` | `smooth_pars` | `smooth_data`: `method` `"gcv"` or `"savgol"`, `gcv_alpha`, `z_normalise`, `window_decades`, `polyorder` |
 | `"decimate"` | `decim_pars` | `decimate_data`: `step` (every n-th frequency of the grid) or `freqs` |
-| `"rotate"` | `ANGLE` | `rotate_data` |
+| `"rotate"` | `ANGLE` | `rotate_data`: key `angle` [degrees] (default `ANGLE`), e.g. `("rotate", {"angle": 30.0})` |
 | `"derived"` | `PHAS_TENS`, `INVARS` | phase tensor, invariants (`Zdet`, `Zssq`, `Zavg`) |
 | `"set_errors"` | `err_pars` | `set_errors` |
 
@@ -221,12 +224,22 @@ Rules, checked before any station is processed (an error stops with a message):
 - The errors are not changed by `smooth` or `decimate`; `extrapolated` flags set by an earlier `interpolate` are kept by a later one.
 - The smoothing report lists, per station, the largest change of Z in units of the standard deviation and of T in absolute value.
 
-### Rotation (when `ROTATE = True`)
+### Rotation (`ROTATE = True`, or the stage `"rotate"` of `WORKFLOW`)
 
 ```python
 ANGLE = 0.0
 DEC_DEG = True
 ```
+
+`ROTATE` belongs to the fixed order (`WORKFLOW = None`), where the rotation is the last stage.  With a `WORKFLOW` list `ROTATE`
+is not used (a note says so if it is `True`): the stage `"rotate"` runs where it stands in the list, and `ANGLE` is only the
+default of its angle.  `("rotate", {"angle": 30.0})` replaces it for that stage; the key is lower case as in `rotate_data`
+(`"ANGLE"` as a key stops the script with a `TypeError`).  A `WORKFLOW` without a `"rotate"` entry does not rotate, whatever
+`ANGLE` is.
+
+`rotate_data` rotates `Z`, `T`, `P` and their error arrays; the invariants `Zdet`, `Zssq`, `Zavg` are rotation invariants and are
+not touched.  The error arrays are rotated like tensors (`R E R^T`), which can give negative entries, so put `"rotate"` before
+`"set_errors"` in a list, so that the errors are set on the rotated `Z` (the fixed order rotates last, after the errors).
 
 ## Output formats
 

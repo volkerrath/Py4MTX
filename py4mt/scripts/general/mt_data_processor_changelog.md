@@ -4,6 +4,17 @@ Change history of `mt_data_processor.py` and its readme `mt_data_processor_readm
 Older entries were moved here unchanged from the module docstring and the readme on 2026-12-19;
 both now keep only algorithm, usage and provenance.
 
+## 2026-12-21  Claude Sonnet 5.5 (Anthropic)
+
+The `WORKFLOW` block (header comment and list) moved from behind the `decim_pars` block to the top of the configuration,
+directly below the "Configuration" header, so that the processing sequence is the first thing to set.  The code lines are
+unchanged: the list is a literal, and its first use (`_stage_sequence`) comes after the whole configuration has been read.
+Comment changes inside the block: the defaults it refers to are "defined further down"; the stage parameters replace the
+defaults key by key; the key of the stage `"rotate"` is `"angle"` (lower case, as in `rotate_data`), with the advice to put it
+before `"set_errors"` (`rotate_data` rotates the error arrays like tensors); one rotate example; "switches above" now reads
+"switches below".  Readme: sections "Processing sequence" and "Rotation" extended accordingly.
+AI-generated; review before use.
+
 ## 2026-12-19  Claude Sonnet 5.5 (Anthropic)
 
 Change history split out of the readme and the module docstring into this file. They now keep only algorithm,
