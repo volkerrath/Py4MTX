@@ -10,6 +10,8 @@ NPZ, HDF, MAT and, optionally, one FEMTIC observe.dat for all stations).
 Only the stages in WORKFLOW are run; with WORKFLOW = None the data are read and
 written as they are.
 A collection NPZ file with all stations is saved at the end.
+The data are processed in the convention exp(-iwt); the files and plots are written in
+OUTPUT_CONVENTION (default exp(+iwt): phases of xy in the first, of yx in the third quadrant).
 
 @author:    Volker Rath (DIAS)
 @project:   py4mt — Python for Magnetotellurics
@@ -45,7 +47,7 @@ from data_proc import (
     smooth_data, decimate_data, check_smooth_method,
     compute_pt, compute_zdet, compute_zssq, compute_zavg, compute_rhophas, compute_rhoplus,
     check_interp_method,
-    correct_ft_convention,
+    correct_ft_convention, convert_ft_convention,
 )
 
 from version import versionstrg
@@ -77,6 +79,24 @@ def _panel_kwargs(pltargs: dict, ylims: dict, period, panel: str) -> dict:
     ylim = pltargs.get("ylim")
     return {**pltargs, "xlim": xlim,
             "ylim": ylims.get(panel) if ylim is None else ylim}
+
+
+_PLOT_PANELS = ("rho", "phase", "tipper", "pt")
+
+
+def _marker_symbol(markers, panel):
+    """Marker symbol of a plot panel from PLOT_MARKERS (None = none given)."""
+    sym = markers.get(panel) if isinstance(markers, dict) else markers
+    return None if sym is None or sym is False or sym == "" else sym
+
+
+def _marker_kwargs(markers, marker_kw: dict, panel: str) -> dict:
+    """Marker keywords of one plot panel: PLOT_MARKER_KW and, if a symbol is given, ``marker``."""
+    out = dict(marker_kw or {})
+    sym = _marker_symbol(markers, panel)
+    if sym is not None:
+        out["marker"] = sym
+    return out
 
 
 # =============================================================================
@@ -130,10 +150,13 @@ def _panel_kwargs(pltargs: dict, ylims: dict, period, panel: str) -> dict:
 #       WORKFLOW = ["interpolate", "derived", "set_errors", "rhophas"]
 #   nothing done, the data are read and written as they are:
 # WORKFLOW = None
-WORKFLOW = [("smooth", {"method": "gcv",}),
-            "interpolate",
-            "derived"]
+# WORKFLOW = [("smooth", {"method": "gcv",}),
+#             "interpolate",
+#             "derived"]
 
+WORKFLOW = [("rotate", {"angle": 11.5,}),
+            "set_errors",
+            "derived"]
 
 # WORK_DIR = PY4MTX_ROOT + "py4mt/data/edi/"
 # WORK_DIR = "/home/vrath/Py4MTX/py4mt/data/rto/ubinas/edi/"
@@ -142,7 +165,7 @@ WORKFLOW = [("smooth", {"method": "gcv",}),
 # WORK_DIR = "/home/vrath/MT_Data/TEST/edis_exp_interp/"
 # WORK_DIR = "/home/vrath/ACTIVE/mt_processor/2022_25/"
 # WORK_DIR = "/home/vrath/ACTIVE/mt_processor/edi_files/"
-WORK_DIR = "/media/vrath/LargeBack/Ensembles/krafla2026/edi_files_test/"
+WORK_DIR = "/media/vrath/LargeBack/Ensembles/krafla2027/edi/test/"
 if not os.path.isdir(WORK_DIR):
    sys.exit(" File: %s does not exist! EXit." % WORK_DIR)
 
@@ -199,6 +222,20 @@ if FT_CORRECTION:
         "to_convention":   "e-iwt",
     }
 
+# FT convention of everything that is WRITTEN: the EDI, NPZ, HDF, MAT and NCD files, the collection
+# NPZ and the plots.  The stages run on the data as they are in the loop (exp(-iwt), see above).
+#   "e+iwt"  Z, T and the invariants are conjugated, the phase tensor P and the phase phi change
+#            sign: the phase of xy is in the first and that of yx in the third quadrant for
+#            ordinary data (xy +45, yx -135 deg for a 1-D earth), as in a standard EDI file.
+#            An EDI written like this says so in its >INFO line (exp(+iwt)).
+#   "e-iwt"  as in the loop: xy in the fourth, yx in the second quadrant (-45 / +135 deg).
+#   None     whatever the loop has (ftc_pars["to_convention"]); no conversion.
+# The rotation does not change the quadrants (rotate_data keeps the convention); this setting does.
+# observe.dat is NOT affected: it is written from the data of the loop, which must be e-iwt.
+OUTPUT_CONVENTION = "e+iwt"
+if OUTPUT_CONVENTION is not None and str(OUTPUT_CONVENTION).strip().lower() not in ("e+iwt", "e-iwt"):
+    sys.exit(" OUTPUT_CONVENTION must be 'e+iwt', 'e-iwt' or None, got %r! Exit." % (OUTPUT_CONVENTION,))
+
 
 # Quantities of the stage "derived" (see WORKFLOW); the stages "rhophas" and "dplus"
 # have no settings
@@ -219,15 +256,14 @@ DEC_DEG = True
 # add_noise: if True, perturb data by N(0, σ) — only valid with mode='fix'
 ADD_NOISE = False
 err_pars = {
-    "Z_rel":      [0.1, 0.1, 0.1, 0.1],
+    "Z_rel":      [0.25, 0.1, 0.1, 0.25],
     "Z_rel_mode": "ij",          # "ij" or "ij*ii"
-    "T_abs":      [0.03, 0.03],
+    "T_abs":      [0.02, 0.02],
     "PT_abs":     [0.1, 0.1, 0.1, 0.1],
     "mode":       "fix",         # "floor"
     "add_noise":  ADD_NOISE,
     "random_state": rng,         # module-level Generator; set seed for reproducibility
 }
-
 
 # Settings of the stage "interpolate" (see WORKFLOW)
 # ONE preset frequency grid for the whole survey (inversions are parallelised
@@ -481,6 +517,29 @@ if PLOT:
         "tipper": (-1., 1.),
         "pt":     (-1., 1.),        # phase tensor
     }
+    # Markers on the data points.  PLOT_MARKERS: one Matplotlib marker symbol for all
+    # panels ("o", ".", "s", "^", "x", ...), or a dict per panel type
+    # {"rho": ..., "phase": ..., "tipper": ..., "pt": ...}.  None (or a missing key) = no
+    # markers on that panel, the curves are lines only; for "tipper" and "pt" it keeps
+    # the symbols those panels have of their own (one for each component).  A single
+    # symbol for all panels replaces those symbols too.  The D+ panel (stage "dplus") follows
+    # "rho".  PLOT_MARKER_KW: further Line2D keywords of the markers, for all panels,
+    # e.g. {"markersize": 5, "markeredgewidth": 0.5, "markerfacecolor": "none"}.
+    PLOT_MARKERS = {"rho": "o", "phase": "o", "tipper": None, "pt": None}
+    PLOT_MARKER_KW = {"markersize": 3}
+    if isinstance(PLOT_MARKERS, dict) and set(PLOT_MARKERS) - set(_PLOT_PANELS):
+        sys.exit(" PLOT_MARKERS: unknown panel %s (use %s)! Exit."
+                 % (sorted(set(PLOT_MARKERS) - set(_PLOT_PANELS)), ", ".join(_PLOT_PANELS)))
+    from matplotlib.markers import MarkerStyle as _MarkerStyle
+    for _pn in _PLOT_PANELS:
+        _sym = _marker_symbol(PLOT_MARKERS, _pn)
+        if _sym is not None:
+            try:
+                _MarkerStyle(_sym)
+            except (ValueError, TypeError):
+                sys.exit(" PLOT_MARKERS: %r (panel %s) is not a Matplotlib marker! Exit." % (_sym, _pn))
+    if PLOT_MARKER_KW is None:
+        PLOT_MARKER_KW = {}
     # Phase panels: where a phase curve leaves the +-180 deg window and
     # re-enters on the other side, the solid line is interrupted and the jump
     # is drawn in PHASE_WRAP_STYLE instead (only for these two; they are
@@ -891,7 +950,8 @@ if unsmoothed:
 # =============================================================================
 #  Stage 3: output (files, plots)
 # =============================================================================
-all_data = []
+all_data = []     # the data of the loop (exp(-iwt)): coverage table, observe.dat
+all_out = []      # the same in OUTPUT_CONVENTION: collection NPZ
 all_stems = []
 for edi, data_dict in work:
     print("\n\nProcessing edi file: ", edi)
@@ -910,6 +970,12 @@ for edi, data_dict in work:
     if STAT_UPPER:
         statname =  statname.upper()
         data_dict["station"] = statname
+
+    # from here on data_dict is the copy that is written and plotted (OUTPUT_CONVENTION);
+    # the dictionary of the loop stays in all_data
+    if OUTPUT_CONVENTION is not None:
+        data_dict = convert_ft_convention(data_dict, OUTPUT_CONVENTION)
+    all_out.append(data_dict)
 
     if "edi" in OUT_FILES.lower():
         save_edi(
@@ -962,11 +1028,13 @@ for edi, data_dict in work:
             data_dict, include_tipper=False, include_pt=False
         )
 
-        # limits come from PLTARGS / PLOT_YLIM (PLTARGS itself is not changed)
+        # limits come from PLTARGS / PLOT_YLIM (PLTARGS itself is not changed), markers from
+        # PLOT_MARKERS / PLOT_MARKER_KW
         _per = 1.0 / np.asarray(data_dict["freq"], dtype=float)
 
         def _kw(panel):
-            return _panel_kwargs(PLTARGS, PLOT_YLIM, _per, panel)
+            return {**_panel_kwargs(PLTARGS, PLOT_YLIM, _per, panel),
+                    **_marker_kwargs(PLOT_MARKERS, PLOT_MARKER_KW, panel)}
 
         add_rho(df_rp,   comps="xy,yx", ax=axs[0, 0], **_kw("rho"))
         add_phase(df_rp, comps="xy,yx", ax=axs[0, 1], **_kw("phase"),
@@ -1000,7 +1068,7 @@ for edi, data_dict in work:
         plt.show()
 
 save_list_of_dicts_npz(
-    records=all_data,
+    records=all_out,
     path=DATA_DIR_OUT + COLL_NAME + NAME_STR + "_collection.npz",
 )
 

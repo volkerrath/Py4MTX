@@ -4,6 +4,36 @@ Change history of `mt_data_processor.py` and its readme `mt_data_processor_readm
 Older entries were moved here unchanged from the module docstring and the readme on 2026-12-19;
 both now keep only algorithm, usage and provenance.
 
+## 2026-12-21 (d)  Claude Sonnet 5.5 (Anthropic)
+
+Request: "after rotation, phases end up in the wrong quadrant", then "for the plots, mark the points with markers (configurable)".
+
+- **Finding.**  The rotation is not the cause.  On `ANNE.edi` (Phoenix-style, xy in Q1, yx in Q3) the script gave xy in Q4 and yx in Q2 at every
+  angle, 0 degrees included (angles 0, 11, 30, 45, 90 run through the script; Z of the output = conjugate of the input).  The script
+  converts the data to e-iwt on reading (`MANUFACTURER = "auto"`, ANNE detected as e+iwt), runs all stages in e-iwt, and wrote
+  the files and plots in e-iwt, so every phase came out mirrored.  `rotate_data` keeps the convention and the quadrants (the check
+  that rotation and conversion commute is in the tests).  The same holds for the phase tensor: `P = inv(Re Z) Im Z` is negative in
+  e-iwt; the docstring of `correct_ft_convention` said it was convention-invariant, which is wrong.
+- **New setting `OUTPUT_CONVENTION`** (default `"e+iwt"`; `"e-iwt"`; `None` = as in the loop, the output of before): the files (EDI, NPZ,
+  HDF, MAT, NCD), the collection NPZ and the plots are written in it, by `data_proc.convert_ft_convention`.  `Z`, `T`, `Zdet`, `Zavg`
+  are conjugated, `P` and `phi` change sign; `rho`, `Zssq`, errors are unchanged.  The EDI states the convention in `>INFO`.  The
+  stages still run in e-iwt, and `observe.dat` is still written from the loop data (e-iwt): unchanged, checked
+  (identical observe rows for `"e+iwt"` and `None`, Zxy in Q4).  **The default changes the files written**: NPZ/EDI `Z` and
+  `P` have the other sign than before, and phases of `Zdet` in the collection NPZ are in the first quadrant (what the
+  `YLIM_PHASE = (0, 90)` of `mt_get_averages.py` expects).  Set `OUTPUT_CONVENTION = None` for the old output (identical to the
+  previous script: EDI blocks Z, RHO, PHASE, PT, and NPZ Z, phi, rho compared).  With the default and `WORKFLOW = None`, an
+  e+iwt input comes back with the `Z` it had (checked on ANNE).  Needs the `data_proc.py` of this date.
+- **Plot markers** `PLOT_MARKERS` (a symbol for all panels, or a dict `"rho"`, `"phase"`, `"tipper"`, `"pt"`; default `"o"` on rho and phase,
+  none given for tipper and pt, which keep their own symbols) and `PLOT_MARKER_KW` (default `{"markersize": 3}`).  A wrong panel name
+  or symbol stops the script.  The plots were looked at for the default, one symbol for all panels, and none.
+- Tested (`test_output_convention.py`, new; `test_anne.py` and `test_workflow_e2e.py` rerun with `OUTPUT_CONVENTION = None`, all passed): conversion of
+  every key, round trip, input unchanged, consistency with `compute_pt`, `compute_zdet`, `compute_zavg`, `compute_rhophas` of the converted `Z`;
+  the script on ANNE.edi at 0, 11, 30, 90 degrees (EDI Z and PHASE blocks, npz, collection, `P`, `Zdet`); marker settings and their errors.
+  NOT tested: other instruments than the ANNE file (an e-iwt input with the default conjugates it), HDF/MAT/NCD writers (the converted
+  dictionary goes to them like the old one; h5py was not available), the real observe.dat chain with `site.dat` (the loop data
+  and the observe rows were compared instead), plots of data with a tipper.
+AI-generated; review before use.
+
 ## 2026-12-21 (c)  Claude Sonnet 5.5 (Anthropic)
 
 - `"rhophas"` removed from the `WORKFLOW` list of the script (it had been added in (b) to keep the former output): the list is

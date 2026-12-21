@@ -155,6 +155,21 @@ frequencies — check `fraction`; inconclusive results fall back to
 (layered Earth, rotated 0–137°, noise up to 20 %): never wrong, inconclusive
 only above ~40 % noise.
 
+### FT convention of a station dictionary: `correct_ft_convention`, `stored_ft_convention`, `convert_ft_convention`
+
+`correct_ft_convention(data_dict, *, from_convention, to_convention)` converts **in place** between e-iwt and e+iwt.  Since
+2026-12-21 it converts everything that depends on the convention, if present: `Z`, `T`, `Zdet`, `Zavg` and the `*_orig` copies of `Z`,
+`T` are conjugated; the phase tensor `P` (`P_orig`) and the phase `phi` change sign (`P = inv(Re Z) Im Z`, so it is minus itself in
+the other convention; for ordinary data it is positive in e+iwt and negative in e-iwt).  `rho`, `Zssq` and the error arrays are the
+same in both conventions.  Before, only `Z` and `T` were converted and the phase tensor was said to be convention-invariant, which it is not.
+
+`stored_ft_convention(data_dict)` gives `"e-iwt"` or `"e+iwt"` from the label `data_dict["ft_convention"]`; the label
+`"e+iwt_corrected"` that `load_edi` leaves after the Phoenix fix means that the arrays are e-iwt; a missing or unknown label counts as e-iwt.
+
+`convert_ft_convention(data_dict, to_convention)` returns a **converted copy** (the input is not changed; the copy carries the new
+label, so `save_edi` writes it into `>INFO`).  It is meant for the output files: `mt_data_processor.py` processes in e-iwt and writes in
+`OUTPUT_CONVENTION`.
+
 ### `save_edi(edi, path, ..., write_convention=True)`
 
 Writes a classical table-style EDI from an in-memory dict.
@@ -226,7 +241,8 @@ rho, phi, rho_err, phi_err = data_proc.compute_rhophas(
 ### `compute_pt(Z, Z_err=None, *, err_kind="var", err_method=..., nsim=200, ...)`
 
 Computes the phase tensor `P = inv(Re(Z)) @ Im(Z)` per period, with optional
-error propagation (analytic delta-method, bootstrap, or both).
+error propagation (analytic delta-method, bootstrap, or both).  `P` depends on the FT convention (it uses `Im Z`): it is positive for
+ordinary data in e+iwt and negative in e-iwt, the convention `mt_data_processor.py` works in; `convert_ft_convention` changes it.
 
 ### `compute_zdet(Z, ...)` and `compute_zssq(Z, ...)`
 

@@ -4,6 +4,19 @@ Change history of `data_proc.py` and its readme `data_proc_readme.md`.
 Older entries were moved here unchanged from the module docstring and the readme on 2026-12-19;
 both now keep only algorithm, usage and provenance.
 
+## 2026-12-21 (later)  Claude Sonnet 5.5 (Anthropic)
+
+FT convention of the derived quantities.  `correct_ft_convention` converted only `Z` and `T`, and its docstring said the phase tensor was
+convention-invariant.  It is not: `P = inv(Re Z) Im Z` changes sign when Z is conjugated (e-iwt data give a negative phase tensor
+for ordinary data), and `phi`, `Zdet`, `Zavg` and the `*_orig` copies change as well.  Now, if present: `Z`, `T`, `Zdet`, `Zavg`,
+`Z_orig`, `T_orig` are conjugated, `P`, `P_orig`, `phi` change sign (object arrays holding None are skipped); `rho`, `Zssq`, errors are
+untouched.  No change for the call in `mt_data_processor.py` right after loading (the derived keys are not there yet) or for dicts that
+only have Z and T.  New: `stored_ft_convention(data_dict)` (convention of the arrays from the label; `"e+iwt_corrected"` = e-iwt) and
+`convert_ft_convention(data_dict, to_convention)` (converted shallow copy, input unchanged, label set), used by `mt_data_processor.py` for
+its `OUTPUT_CONVENTION`.  Tested on a synthetic dict with all keys: consistent with `compute_pt`, `compute_zdet`, `compute_zavg`,
+`compute_rhophas` of the converted Z, round trip, commutes with `rotate_data`.  Readme: new section on the three functions, note at `compute_pt`.
+AI-generated; review before use.
+
 ## 2026-12-21  Claude Sonnet 5.5 (Anthropic)
 
 `rotate_data`: error arrays corrected.  `Z_err`, `P_err` were rotated like tensors (`R E R^T`) and `T_err` as `E R^T`.  That is

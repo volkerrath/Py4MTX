@@ -15,15 +15,15 @@ tiles of your own, a DEM file or no DEM are the alternatives; a georeferenced Ge
 map, an air photo) can be the basemap instead of the relief (see "Image as basemap"). Profile lines (cross-section
 lines, with swath, distance ticks and the sites in the swath) and other polylines
 or polygons (faults, coast lines, caldera rims, ...) can be drawn on the maps.
-A switch list at the start of the CONFIG (`ACTIVATE_SITES`, `ACTIVATE_NRMS`, ...) says which
-of these blocks are made (see "What is made"). One of them is a map of just the positions
+The list `WORKFLOW` at the start of the CONFIG says which of these blocks are made, and only
+those are made (see "What is made"). One of them is a map of just the positions
 of the sites, taken from the FEMTIC runs (any member, e.g. the best one) or, without FEMTIC
 results, from an EDI directory or a collection of `mt_data_processor.py` (see "Sites").
 
 Same layout as the other FEMTIC scripts: a CONFIG block of UPPERCASE settings
 at the top of the script, `WORK_DIR` as the base of all relative paths,
 `-w` / `-i` / `--dem` / `--basemap-image` / `--runs` / `--stat` / `--measures` / `--dim-source` /
-`--sites-from` / `--activate` / `--label-slice` / `--label-sub` / `--label-case` / `--label-fontsize` / `--label-color` / `--panel-title` / `--profile` / `--line` / `--no-overlays` on the command line, `settings()` /
+`--sites-from` / `--activate` (`--workflow`) / `--label-slice` / `--label-sub` / `--label-case` / `--label-fontsize` / `--label-color` / `--panel-title` / `--profile` / `--line` / `--no-overlays` on the command line, `settings()` /
 `run()` for use from other code. For a plot of the one nRMS per site (all bands, all components) see
 also `femtic_plot_nrms.py`; this script adds the bands x components selections,
 the tables and the DEM sources.
@@ -96,46 +96,53 @@ Needs in `modules/`: `femtic_misfit.py` (with the modules it imports),
 
 ## What is made
 
-The first block of the CONFIG is a list of switches. A block is made if its switch is
-`True`; several can be on at once. On the command line `--activate NAME [NAME ...]` sets
-all of them: the blocks named are on, the others off.
+The first setting of the CONFIG is `WORKFLOW`, the list of the blocks that are made. **Only the blocks
+in the list are made** (since 2026-12-21, as in `mt_data_processor.py`; the switches `ACTIVATE_SITES`,
+`ACTIVATE_NRMS`, ... are gone, and `settings()` refuses them as unknown names). On the command line
+`--workflow NAME [NAME ...]`, or `--activate`, which is the same option, replaces it: the blocks named are made, no
+other.
 
-| Switch (default) | `--activate` | Block | Entries of `SITE_MEASURES` |
-|---|---|---|---|
-| `ACTIVATE_SITES` (`False`) | `sites` | map of the positions of the sites (see "Sites") | none needed |
-| `ACTIVATE_NRMS` (`True`) | `nrms` | the fit measures per site (nRMS, rMAE, ..., see "Fit measures") | `nrms`, `r_mae`, ... |
-| `ACTIVATE_DISTORTION` (`False`) | `distortion` | the strength of the galvanic distortion | `distortion` |
-| `ACTIVATE_WALDIM` (`False`) | `waldim` | the dimensionality of the impedances (see "Dimensionality") | `dim`, `ptdim`, `ptskew`, `ellipt`, `swift`, `bahr` |
-| `ACTIVATE_PT` (`False`) | `pt` | the phase tensor ellipses | `pt` |
+| Block (`WORKFLOW`, `--workflow`) | What it makes | Entries of `SITE_MEASURES` |
+|---|---|---|
+| `"sites"` | map of the positions of the sites (see "Sites") | none needed |
+| `"nrms"` | the fit measures per site (nRMS, rMAE, ..., see "Fit measures") | `nrms`, `r_mae`, ... |
+| `"distortion"` | the strength of the galvanic distortion | `distortion` |
+| `"waldim"` | the dimensionality of the impedances (see "Dimensionality") | `dim`, `ptdim`, `ptskew`, `ellipt`, `swift`, `bahr` |
+| `"pt"` | the phase tensor ellipses | `pt` |
 
-`SITE_MEASURES` lists the detailed measures of the other four blocks. How the two fit
-together:
+The list in the script as delivered is `["sites", "nrms", "distortion", "waldim"]`, which is what the
+switches of that file made (all but `ACTIVATE_PT`).
 
-- A block that is on and has no entry in `SITE_MEASURES` gets its default measure
-  (`nrms`, `distortion`, `dim`, `pt`).
-- An entry of a block that is switched off is not made; a note names it
-  (`NOTE: dim of SITE_MEASURES is not made: ACTIVATE_WALDIM is False.`). So
-  `SITE_MEASURES = ["nrms", "dim"]` needs `ACTIVATE_WALDIM = True`. Before the switches
-  existed, every entry was made; with the defaults and `SITE_MEASURES = "nrms"` nothing
-  changes.
-- With only `ACTIVATE_SITES` on, `SITE_MEASURES` is not used.
-- With none on, the script stops with return code 2.
+- **The order of the list is not used.** The blocks are made in the order of the table, whatever the order of the
+  list is: the blocks do not depend on each other. A name that is no block, a block listed twice, and a value that
+  is neither `None` nor a list stop the script with a message (return code 2).
+- **`WORKFLOW = None`** (or `[]`, or `--workflow none`) makes nothing. The script reads the run (the first
+  member at `ITERATION`, `site.dat`, the assignment of the sites; the usual messages say what was found) and stops
+  with return code 0: no figure, no table, no DEM. It is a check of the input. A `RESULTS_PATH` without results still
+  gives return code 1, as for the maps. Before 2026-12-21 a run with no block switched on stopped with return code 2.
+- `SITE_MEASURES` lists the detailed measures of the blocks other than `"sites"`. A block in `WORKFLOW` without an
+  entry in `SITE_MEASURES` gets its default measure (`nrms`, `distortion`, `dim`, `pt`).
+- An entry of a block that is not in `WORKFLOW` is not made; a note names it
+  (`NOTE: dim of SITE_MEASURES is not made: 'waldim' is not in WORKFLOW.`). So
+  `SITE_MEASURES = ["nrms", "dim"]` needs `"waldim"` in `WORKFLOW`.
+- With only `"sites"` in `WORKFLOW`, `SITE_MEASURES` is not used.
 
-On the command line, `--measures NAME ...` without `--activate` (and without
-`--sites-from`) switches on exactly the blocks of the measures named, so
-`--measures pt` makes the phase tensors only. With `--activate`, the `--measures` that
+On the command line, `--measures NAME ...` without `--workflow` / `--activate` (and without
+`--sites-from`) makes exactly the blocks of the measures named (it sets `WORKFLOW`), so
+`--measures pt` makes the phase tensors only. With `--workflow`, the `--measures` that
 are given are the entries of `SITE_MEASURES`, and an entry of a block that is not
-named in `--activate` is dropped as above. `--sites-from`: see "Sites".
+named in `--workflow` is dropped as above. `--sites-from`: see "Sites".
 
 ```
-python femtic_plot_sitemap.py --activate sites                # the sites map only
-python femtic_plot_sitemap.py --activate sites nrms           # sites map and nRMS maps
-python femtic_plot_sitemap.py --activate nrms waldim --measures nrms dim ptskew
+python femtic_plot_sitemap.py --workflow sites                # the sites map only (same: --activate sites)
+python femtic_plot_sitemap.py --workflow sites nrms           # sites map and nRMS maps
+python femtic_plot_sitemap.py --workflow nrms waldim --measures nrms dim ptskew
+python femtic_plot_sitemap.py --workflow none                 # nothing is made; the run and site.dat are read
 ```
 
 ```python
 import femtic_plot_sitemap as sm
-cfg = sm.settings("/data/krafla", ACTIVATE_SITES=True, ACTIVATE_NRMS=False, SITES_RUN="best")
+cfg = sm.settings("/data/krafla", WORKFLOW=["sites"], SITES_RUN="best")
 sm.run(cfg)
 ```
 
@@ -201,7 +208,7 @@ defaults are enough: the positions are matched (100 of 100 sites, largest distan
 
 ## Sites
 
-With `ACTIVATE_SITES` (`--activate sites`, or `--sites-from`) the script draws the
+With the block `"sites"` of `WORKFLOW` (`--workflow sites`, or `--sites-from`) the script draws the
 positions of sites on the DEM: filled icons of one colour (`SITES_COLOR`), with the site
 names (`SITE_LABELS`) and the `PROFILES` / `LINES`. No measure is computed. The extent
 (`MAP_EXTENT_MODE`, ...), the DEM, the overlays, fonts, `PANEL_SIZE` and `DISPLAY_COORDS`
@@ -223,23 +230,23 @@ the settings of the maps of the results (`RUN_PATHS` / `RESULTS_PATH`, `TEMPLATE
 For one member the title says "10 sites (ann02, iteration 3)", for several "10 sites
 (3 members)"; the `source` column of `_sites.csv` holds the results file. With a single
 run `"first"`, `"best"` and `"all"` are the same.
-With other blocks on (`--activate sites nrms`) the sites map is made in the same run as
+With other blocks in `WORKFLOW` (`--workflow sites nrms`) the sites map is made in the same run as
 their maps, with the same members, extent and DEM, and `SITES_RUN` chooses its sites in the
 same way; the maps of the results are not changed by it.
 
 **`SITES_FROM` = a path or a list: EDI files or a collection.** No FEMTIC results, no
 `site.dat` and no measure are needed; `RESULTS_PATH`, `ITERATION`, `SITES_RUN`, the bands,
 the ensemble settings and the colour scale are not used for this map. `WORK_DIR` must
-exist: it is the base of the relative paths and of `OUTPUT_DIR`. If other blocks are on
+exist: it is the base of the relative paths and of `OUTPUT_DIR`. If other blocks are in `WORKFLOW`
 as well, their maps are made as usual, from the runs, and this map keeps its own extent
 (the sites); the profile tables are those of the maps of the results.
 
-On the command line, `--sites-from PATH ...` sets `SITES_FROM` and, unless `--activate`
-is given, makes the sites map only (the other blocks are off); `--sites-from` without a
+On the command line, `--sites-from PATH ...` sets `SITES_FROM` and, unless `--workflow` / `--activate`
+is given, makes the sites map only (`WORKFLOW = ["sites"]`); `--sites-from` without a
 path means `SITES_FROM = None`. It is refused together with `--stat`, `--measures` and
 `--dim-source`, and with `--runs` and `-i` when paths are given (they do not apply to
-files); `--activate sites nrms --sites-from edi` has no such limits. If `SITES_FROM` is
-set but `ACTIVATE_SITES` is `False`, nothing is drawn for it, and a note says so.
+files); `--workflow sites nrms --sites-from edi` has no such limits. If `SITES_FROM` is
+set but `"sites"` is not in `WORKFLOW`, nothing is drawn for it, and a note says so.
 
 `SITES_FROM` is a path or a list of paths (relative to `WORK_DIR`), each one of:
 
@@ -286,7 +293,7 @@ python femtic_plot_sitemap.py -w /data/survey --sites-from "edi/**/*.edi" --prof
 
 ```python
 import femtic_plot_sitemap as sm
-cfg = sm.settings("/data/survey", ACTIVATE_SITES=True, ACTIVATE_NRMS=False,
+cfg = sm.settings("/data/survey", WORKFLOW=["sites"],
                   SITES_FROM="all_collection.npz", SITES_COLOR="tab:blue",
                   SITE_LABELS=False, DEM_SOURCE="none")
 sm.run(cfg)            # 0 = ok, 1 = no site / no DEM with DEM_STRICT, 2 = wrong usage
@@ -329,7 +336,7 @@ label with `"upper"` / `"lower"`, and the warning about labels that are no longe
 ### Labels of one plot only
 
 `LABEL_BY_BLOCK` gives each activated plot its own labels. It is a dict with the block as the
-key (`"sites"`, `"nrms"`, `"distortion"`, `"waldim"`, `"pt"`: the `ACTIVATE_*` blocks; `"sites"`
+key (`"sites"`, `"nrms"`, `"distortion"`, `"waldim"`, `"pt"`: the blocks of `WORKFLOW`; `"sites"`
 is the sites map, `"nrms"` the maps of the fit measures, `"pt"` the phase tensor maps) and a dict
 of settings as the value. The settings a block may change are `SITE_LABELS`, `SITE_LABEL_SUB`,
 `SITE_LABEL_SLICE`, `SITE_LABEL_CASE`, `LABEL_FONTSIZE`, `LABEL_FONTWEIGHT` and `LABEL_COLOR`:
@@ -721,7 +728,7 @@ Sizes of figures are in **cm**, sizes of text, lines and symbols in pt.
 
 The CONFIG block of the file as delivered on 2026-12-19 carries these run values (taken from
 your own file `ba381395-femtic_plot_sitemap.py`; the tables below keep the defaults of the code):
-`ACTIVATE_SITES`, `ACTIVATE_DISTORTION`, `ACTIVATE_WALDIM`, `ACTIVATE_PT` = `True`;
+`ACTIVATE_SITES`, `ACTIVATE_DISTORTION`, `ACTIVATE_WALDIM`, `ACTIVATE_PT` = `True` (the switches of that file; since 2026-12-21 the list `WORKFLOW`);
 `COMPONENTS = ["Z", "T"]`; `SITE_SIZE = 50.0`; `SITE_LABELS = False` with
 `SITE_LABEL_SLICE = (0, -3)` and
 `LABEL_BY_BLOCK = {"sites": dict(SITE_LABELS=True, LABEL_FONTSIZE=8, LABEL_COLOR="navy")}` (only
@@ -749,11 +756,7 @@ other blocks are made.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `ACTIVATE_SITES` | `False` | the map of the positions of the sites |
-| `ACTIVATE_NRMS` | `True` | the fit measures of `SITE_MEASURES` (`nrms` if it lists none) |
-| `ACTIVATE_DISTORTION` | `False` | the distortion strength |
-| `ACTIVATE_WALDIM` | `False` | the dimensionality measures of `SITE_MEASURES` (`dim` if it lists none) |
-| `ACTIVATE_PT` | `False` | the phase tensor ellipses |
+| `WORKFLOW` | `["sites", "nrms", "distortion", "waldim"]` | the blocks that are made, no other; `None` or `[]` = nothing is made, the run and `site.dat` are read. `"sites"`: the map of the positions of the sites; `"nrms"`: the fit measures of `SITE_MEASURES` (`nrms` if it lists none); `"distortion"`: the distortion strength; `"waldim"`: the dimensionality measures of `SITE_MEASURES` (`dim` if it lists none); `"pt"`: the phase tensor ellipses |
 
 **Sites** (see "Sites")
 
@@ -1312,7 +1315,7 @@ and KML are not read (`ogr2ogr -f GeoJSON`).
 
 **Model coordinates.** `"model"` (x, y of the FEMTIC model, as `site_x`, `site_y` of the
 results file) needs the sites assigned by position, as for profiles; in the map of the sites
-(`ACTIVATE_SITES`) the frame and the shift come from the first run used. With the site ids
+(block `"sites"`) the frame and the shift come from the first run used. With the site ids
 assigned by number (`SITE_MATCH = "id"`) the group is left out with a warning.
 
 **Check.** `<OUTPUT_BASENAME>_markers.csv` lists every point as it is on the map: `group`,
@@ -1422,7 +1425,7 @@ A panel number that a figure does not have is not an error (the entry is drawn o
 that exist; a figure of one panel has only panel 1 = first = last); `0`, words other than
 `"all"`, `"first"`, `"last"`, and empty lists are refused (return code 2). **The legend is in the
 first panel and lists what is drawn there**: markers with `panels="last"` are not in it.
-The map of the sites (`ACTIVATE_SITES`) is one panel: `"first"` is that one and `"all"` the same.
+The map of the sites (block `"sites"`) is one panel: `"first"` is that one and `"all"` the same.
 
 ---
 
@@ -1628,7 +1631,7 @@ In `OUTPUT_DIR` (default `WORK_DIR/sitemap`):
 | `<OUTPUT_BASENAME>_profiles.csv` | (profiles) one row per profile: `profile`, `vertices`, `length_km`, `width_km`, `n_sites` (in the swath), `lon_start`, `lat_start`, `lon_end`, `lat_end`, `source` (how the profile was given) |
 | `<OUTPUT_BASENAME>_profile_sites.csv` | (profiles with a swath) the sites in the swath, sorted by `along_km` for every profile: `profile`, `site`, `lat`, `lon`, `along_km`, `offset_km`, then the nRMS for every selection |
 
-With `ACTIVATE_SITES` (see "Sites"):
+With the block `"sites"` (see "Sites"):
 
 | File | Content |
 |---|---|

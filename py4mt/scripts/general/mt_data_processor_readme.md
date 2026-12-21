@@ -125,8 +125,32 @@ the EDI is used when the data are inconclusive, and the data win when the two
 disagree.  A table (station, detected convention, share of the votes, number of
 votes, source) is printed; check the lines marked as fallback.  After loading,
 all data are e-iwt: keep `ftc_pars["from_convention"] = "e-iwt"`, otherwise
-the data are flipped twice.  Files written by this script carry the line
-`Fourier convention of Z and T: exp(-iwt)` in `>INFO`.
+the data are flipped twice.  The stages run on these e-iwt data; the convention of what is **written** is a separate
+setting, `OUTPUT_CONVENTION` (next section).
+
+### Output convention (`OUTPUT_CONVENTION`)
+
+The phase of `Z = |Z| exp(i phi)` depends on the convention: for an ordinary Earth `xy` is in the first quadrant and `yx` in the
+third (1-D: +45 / -135 deg) in e+iwt, and `xy` in the fourth, `yx` in the second (-45 / +135 deg) in e-iwt.  Because the stages run
+in e-iwt, everything written came out in e-iwt, so an EDI that was Q1 / Q3 at the input was Q4 / Q2 at the output.  This has
+nothing to do with the rotation: `rotate_data` keeps the convention and the quadrants (0, 11, 30, 45, 90 degrees were tested on
+`ANNE.edi`; the phases are the same at 0 degrees).  `OUTPUT_CONVENTION` sets the convention of the output files and plots:
+
+| Value | Output |
+|-------|--------|
+| `"e+iwt"` (default) | `Z`, `T` and the invariants conjugated, phase tensor `P` and phase `phi` with the sign changed: xy in the first, yx in the third quadrant, as in a standard EDI.  `>INFO` of the EDI says `exp(+iwt)` |
+| `"e-iwt"` | as in the loop (xy in Q4, yx in Q2); `>INFO` says `exp(-iwt)` |
+| `None` | whatever the loop has (`ftc_pars["to_convention"]`); no conversion.  The output of before 2026-12-21 |
+
+- It applies to the EDI, NPZ, HDF, MAT and NCD files, the collection NPZ and the plots, not to `observe.dat`: that is written from
+  the data of the loop, which must be e-iwt (the warning for e+iwt data stays).
+- What is converted (`data_proc.convert_ft_convention`): `Z`, `T`, `Zdet`, `Zavg` (and the `*_orig` copies) are conjugated; the
+  phase tensor `P` (`P_orig`) and `phi` change sign (the phase tensor is `inv(Re Z) Im Z`, so it is minus itself in the other
+  convention: it is positive for ordinary data in e+iwt, negative in e-iwt).  `rho`, `Zssq` and all error arrays are the same in both.
+- With the default, `WORKFLOW = None` gives back the `Z` of an e+iwt (Phoenix-style) input file, as read.  For an input that
+  is e-iwt (Metronix) the default conjugates it; set `OUTPUT_CONVENTION = None` to write it as it is.
+- Readers of the collection NPZ that take phases from `Zdet` or `Zavg` (`mt_get_averages.py`, `YLIM_PHASE = (0, 90)`) now find them
+  in the first quadrant.  This needs the `data_proc.py` of 2026-12-21 or later (`convert_ft_convention`).
 
 ### Interpolation (stage `"interpolate"`)
 
@@ -275,6 +299,8 @@ All save functions are called with the `**data_dict` splatting convention
 
 After all stations are processed, a single collection NPZ is written via
 `save_list_of_dicts_npz()`.
+
+All of these, and the plots, are written in the convention `OUTPUT_CONVENTION` (see "Output convention").
 
 ### FEMTIC `observe.dat` (token `observe` in `OUT_FILES`)
 
@@ -427,6 +453,16 @@ two `add_phase` calls only, not through `PLTARGS`):
 | `PHASE_WRAP_STYLE` | `{"linestyle": ":"}` | dict of Line2D keywords of the connection, e.g. `{"linestyle": (0, (1, 3)), "alpha": 0.5, "color": "0.4"}`; `False` = no connection |
 
 See `data_viz_readme.md` for the details.
+
+Markers on the data points (inside the `if PLOT:` block; since 2026-12-21):
+
+| Constant | Default | Description |
+|----------|---------|-------------|
+| `PLOT_MARKERS` | `{"rho": "o", "phase": "o", "tipper": None, "pt": None}` | a Matplotlib marker symbol (`"o"`, `"."`, `"s"`, `"^"`, `"x"`, ...) for all panels, or a dict per panel type (`"rho"`, `"phase"`, `"tipper"`, `"pt"`).  `None` or a missing key: no markers on that panel (lines only); for `"tipper"` and `"pt"` it keeps their own symbols, one per component.  One symbol for all panels replaces those too.  The D+ panel follows `"rho"` |
+| `PLOT_MARKER_KW` | `{"markersize": 3}` | further Line2D keywords of the markers, for all panels, e.g. `{"markersize": 5, "markeredgewidth": 0.5, "markerfacecolor": "none"}` |
+
+An unknown panel name or a symbol Matplotlib does not know stops the script before anything is read.  The phases in the plots are
+in `OUTPUT_CONVENTION`.
 
 Figure title: `FIGURE_TITLE` (default `"auto"` = `<station><NAME_STR with " | " for "_">` as before; `None`, `False`, `""` = none; text with `{station}`, `{name_str}`, `{key}` (= the station); dict `{"<station>": spec, "default": spec}`). It is read inside the `if PLOT:` block and resolved by `util.resolve_title` (needs the `util.py` of the same date).
 

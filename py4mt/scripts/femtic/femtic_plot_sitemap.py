@@ -15,12 +15,14 @@ ensemble the colour of a fit or distortion measure is a statistic of the member
 values at the site. Profile lines and other polylines (faults, coast lines, ...)
 can be drawn on the maps.
 
-Blocks: the ACTIVATE_* switches at the start of the user configuration (and
---activate) say what is made: ACTIVATE_SITES (a map of the site positions),
-ACTIVATE_NRMS (nRMS and the other fit measures), ACTIVATE_DISTORTION,
-ACTIVATE_WALDIM (dimensionality) and ACTIVATE_PT (phase tensors). SITE_MEASURES
-lists the detailed measures; a block that is on without a measure of its own
-gets its default one, a measure of a block that is off is not made.
+Blocks: WORKFLOW, the first setting of the user configuration (and --workflow /
+--activate), says what is made, and only that is made: "sites" (a map of the site
+positions), "nrms" (nRMS and the other fit measures), "distortion", "waldim"
+(dimensionality) and "pt" (phase tensors). WORKFLOW = None (or []) makes nothing: the
+run and site.dat are read and reported, nothing is written. SITE_MEASURES lists the
+detailed measures; a block in WORKFLOW without a measure of its own gets its default
+one, a measure of a block that is not in WORKFLOW is not made. The switches ACTIVATE_*
+of the versions before 2026-12-21 are gone.
 
 Site labels: SITE_LABEL_SUB (a regular expression) and SITE_LABEL_SLICE (a Python slice) write
 only a part of the site names next to the icons, e.g. without the last three characters
@@ -37,7 +39,7 @@ PANEL_COLS is the largest number of columns: a page with fewer panels has fewer 
 with PANEL_COLS_ADAPT (default) a page of more panels has as few columns as the same number
 of rows needs (4 panels with PANEL_COLS = 3 are 2 x 2, not 3 + 1).
 
-Sites map (ACTIVATE_SITES): the positions of the sites on the DEM, as icons of
+Sites map (block "sites" of WORKFLOW): the positions of the sites on the DEM, as icons of
 one colour, with the profiles and lines. The sites are those of the FEMTIC runs
 (SITES_FROM = None: the site.dat entries that have data in the run chosen with
 SITES_RUN: "first", "best", "all", a member name or number), or of EDI files or
@@ -389,7 +391,9 @@ Usage
     python femtic_plot_sitemap.py --measures nrms r_mae distortion  # replaces SITE_MEASURES
     python femtic_plot_sitemap.py --measures pt    # phase tensor ellipses for the bands
     python femtic_plot_sitemap.py --activate sites          # sites of the runs (SITES_RUN), nothing else
-    python femtic_plot_sitemap.py --activate sites nrms     # sites map and the nRMS maps
+    python femtic_plot_sitemap.py --activate sites nrms     # sites map and the nRMS maps (replaces WORKFLOW)
+    python femtic_plot_sitemap.py --workflow nrms pt        # the same option under the name of the setting
+    python femtic_plot_sitemap.py --workflow none           # nothing is made: the run and site.dat are read
     python femtic_plot_sitemap.py --sites-from              # same as --activate sites
     python femtic_plot_sitemap.py --label-slice 0 -3        # labels without the last three characters
     python femtic_plot_sitemap.py --label-sub "_[0-9]+$" "" # labels without a trailing _12
@@ -541,6 +545,19 @@ Notice      : This code is AI-generated. Review and test it before any
               4, 5 and 6 panels (columns adapted or not) and drawn on a
               synthetic page and on the geological map; the real run with
               FEMTIC results was NOT run.
+              WORKFLOW (2026-12-21, last) replaces the ACTIVATE_* switches: the
+              blocks, measures and dropped measures of all 32 switch settings
+              (x 7 SITE_MEASURES) agree with those of the equivalent list, the
+              command line (--activate / --workflow / --sites-from / --measures,
+              13 argument lists) gives the same blocks as before, and the sites
+              map from EDI files is identical to that of the version before
+              (tables byte for byte, PNG pixel for pixel). WORKFLOW = None / []
+              was run through _run() with a stand-in for the HDF5 reader and
+              site.dat: the run is read, the script returns 0, nothing is
+              written; a list goes on to the measures. NOT run: real FEMTIC
+              results (h5py was not available), the maps of the results after
+              the change (nRMS, distortion, dimensionality, phase tensors) and
+              a DEM; the code of those parts is unchanged.
 
 Reference
 ---------
@@ -614,23 +631,32 @@ print(titstrng + "\n\n")
 # ---------------------------------------------------------------------------
 # User configuration
 # ---------------------------------------------------------------------------
-# --- what to make: switch the blocks on / off ---
-# A block is made if its switch is True; several can be on at once (command line:
-# --activate NAME ...). The settings of a block that is off are not used.
-#   ACTIVATE_SITES       map of the positions of the sites, icons of one colour (block "sites" below:
-#                        SITES_FROM, SITES_RUN, SITES_COLOR); no measure is needed
-#   ACTIVATE_NRMS        fit measures per site: nRMS, r_mae, ... (the fit measures of SITE_MEASURES;
-#                        "nrms" if it lists none)
-#   ACTIVATE_DISTORTION  strength of the galvanic distortion (SITE_MEASURES "distortion")
-#   ACTIVATE_WALDIM      dimensionality of the impedances: dim, ptdim, ptskew, ellipt, swift, bahr
-#                        (the entries of SITE_MEASURES; "dim" if it lists none)
-#   ACTIVATE_PT          phase tensor ellipses (SITE_MEASURES "pt")
-# An entry of SITE_MEASURES whose block is off is not made (a note says so).
-ACTIVATE_SITES: bool = True
-ACTIVATE_NRMS: bool = True
-ACTIVATE_DISTORTION: bool = True
-ACTIVATE_WALDIM: bool = True
-ACTIVATE_PT: bool = False
+# --- what to make: WORKFLOW ---
+# WORKFLOW alone decides what is made: a block is made if its name is in the list, and not
+# otherwise (there are no switches for the blocks; the ACTIVATE_* settings of the versions
+# before 2026-12-21 are gone). The settings of a block that is not in the list are not used.
+# None : nothing is made. The run (RESULTS_PATH / RUN_PATHS, ITERATION) and site.dat are read
+#        and the sites assigned, as for the maps, and the messages say what would be used;
+#        then the script stops. Nothing is written (no figure, no table). [] means the same.
+# list : the blocks of the list are made. They are made in the fixed order sites, nrms,
+#        distortion, waldim, pt, whatever the order of the list is (the blocks do not depend
+#        on each other); a block must not be listed twice. Command line: --workflow NAME ...
+#        (or --activate NAME ...; "none" for None).
+#   "sites"       map of the positions of the sites, icons of one colour (settings SITES_FROM,
+#                 SITES_RUN, SITES_COLOR below); no measure is needed
+#   "nrms"        fit measures per site: nRMS, r_mae, ... (the fit measures of SITE_MEASURES;
+#                 "nrms" if it lists none)
+#   "distortion"  strength of the galvanic distortion (SITE_MEASURES "distortion")
+#   "waldim"      dimensionality of the impedances: dim, ptdim, ptskew, ellipt, swift, bahr
+#                 (the entries of SITE_MEASURES; "dim" if it lists none)
+#   "pt"          phase tensor ellipses (SITE_MEASURES "pt")
+# An entry of SITE_MEASURES whose block is not in WORKFLOW is not made (a note says so).
+# Examples:
+#       WORKFLOW = ["sites"]                    only the map of the sites
+#       WORKFLOW = ["nrms", "pt"]               the fit maps and the phase tensor ellipses
+#       WORKFLOW = None                         nothing is made; the run and site.dat are read
+# The list below is what the former switches made: ACTIVATE_PT was False, the others True.
+WORKFLOW: Optional[Sequence[str]] = ["sites", "nrms", "distortion", "waldim"]
 
 # --- working directory and input ---
 # Every relative path below is taken from WORK_DIR (an absolute path, or one
@@ -650,7 +676,7 @@ SITE_MATCH_TOL: float = 0.015         # [km] largest distance for a match by pos
 SITE_ID_OFFSET: int = 0               # site_id in the results file = sitenum + SITE_ID_OFFSET
 DATATYPES: Optional[Sequence[str]] = None   # None = all, or e.g. ["MT", "VTF"]
 
-# --- sites (ACTIVATE_SITES): where the positions come from ---
+# --- sites (block "sites" of WORKFLOW): where the positions come from ---
 # SITES_FROM None: the sites of the FEMTIC runs, i.e. the site.dat entries that have data in
 # the run chosen by SITES_RUN, at ITERATION (RUN_PATHS / RESULTS_PATH, TEMPLATES_DIR, SITE_DAT,
 # SITE_MATCH ... as for the maps of the results; DATATYPES counts). Only the positions are
@@ -857,7 +883,7 @@ SITE_LABEL_SUB: Optional[Sequence[str]] = None
 SITE_LABEL_SLICE: Optional[Sequence[Optional[int]]] = None
 SITE_LABEL_CASE: Optional[str] ="upper"  # None
 # The labels of one plot only. LABEL_BY_BLOCK = {block: {setting: value}}: the block is one of the
-# ACTIVATE_* blocks "sites", "nrms", "distortion", "waldim", "pt" (the maps of a measure of the
+# blocks of WORKFLOW "sites", "nrms", "distortion", "waldim", "pt" (the maps of a measure of the
 # block; "sites" is the map of the sites); the settings that a block may change are SITE_LABELS,
 # SITE_LABEL_SUB, SITE_LABEL_SLICE, SITE_LABEL_CASE, LABEL_FONTSIZE, LABEL_FONTWEIGHT and LABEL_COLOR. What a block
 # does not name is taken from the settings of the same name. Empty = every plot has the same labels.
@@ -1377,7 +1403,7 @@ def check_settings(cfg: Dict[str, Any]) -> None:
     if cfg["MEMBER_NRMS_MAX"] is not None and not float(cfg["MEMBER_NRMS_MAX"]) > 0:
         raise ValueError("MEMBER_NRMS_MAX must be > 0 (or None)")
     one_of("LEGEND_LOC", _LEGEND_LOCS)
-    check_activate_settings(cfg)
+    check_workflow(cfg)
     check_measure_settings(cfg)
     check_dim_settings(cfg)
     check_pt_settings(cfg)
@@ -1427,12 +1453,9 @@ def parse_measures(spec: Any) -> Tuple[str, ...]:
 
 
 # ---------------------------------------------------------------------------
-# The blocks (ACTIVATE_*)
+# The blocks (WORKFLOW)
 # ---------------------------------------------------------------------------
 _BLOCKS = ("sites", "nrms", "distortion", "waldim", "pt")
-_ACTIVATE_KEYS = {"sites": "ACTIVATE_SITES", "nrms": "ACTIVATE_NRMS",
-                  "distortion": "ACTIVATE_DISTORTION", "waldim": "ACTIVATE_WALDIM",
-                  "pt": "ACTIVATE_PT"}
 _BLOCK_DEFAULT = {"nrms": "nrms", "distortion": _DISTORTION, "waldim": "dim", "pt": _PT}
 
 
@@ -1447,16 +1470,37 @@ def measure_block(measure: str) -> str:
     return "nrms"
 
 
+def workflow_blocks(workflow: Any) -> Tuple[str, ...]:
+    """
+    The blocks of a WORKFLOW setting, in the fixed order of _BLOCKS (the order of the list is not
+    used). None and [] give (). ValueError for a value that is neither None nor a list / tuple, for a
+    name that is no block and for a block that is listed twice.
+    """
+    if workflow is None:
+        return ()
+    if isinstance(workflow, (str, bytes)) or not isinstance(workflow, (list, tuple)):
+        raise ValueError(f"WORKFLOW = {workflow!r}: must be None or a list of blocks ("
+                         + ", ".join(_BLOCKS) + ")")
+    listed: List[str] = []
+    for item in workflow:
+        if not isinstance(item, str) or item not in _BLOCKS:
+            raise ValueError(f"WORKFLOW: unknown block {item!r}; use one of: " + ", ".join(_BLOCKS))
+        if item in listed:
+            raise ValueError(f"WORKFLOW: the block {item!r} is listed twice")
+        listed.append(item)
+    return tuple(b for b in _BLOCKS if b in listed)
+
+
 def activated(cfg: Dict[str, Any]) -> Tuple[str, ...]:
-    """The blocks that are switched on (ACTIVATE_*), in the order of _BLOCKS."""
-    return tuple(b for b in _BLOCKS if cfg[_ACTIVATE_KEYS[b]])
+    """The blocks of WORKFLOW (made), in the order of _BLOCKS; () for None and []."""
+    return workflow_blocks(cfg["WORKFLOW"])
 
 
 def active_measures(cfg: Dict[str, Any]) -> Tuple[str, ...]:
     """
     The measures that are made: the entries of SITE_MEASURES (parse_measures) whose block is
     switched on, then the default measure ("nrms", "distortion", "dim", "pt") of every
-    measure block that is on and has no entry. Empty if only ACTIVATE_SITES is on.
+    measure block that is in WORKFLOW and has no entry. Empty if only "sites" (or nothing) is in it.
     """
     on = activated(cfg)
     out = [m for m in parse_measures(cfg["SITE_MEASURES"]) if measure_block(m) in on]
@@ -1467,20 +1511,14 @@ def active_measures(cfg: Dict[str, Any]) -> Tuple[str, ...]:
 
 
 def dropped_measures(cfg: Dict[str, Any]) -> Tuple[str, ...]:
-    """The entries of SITE_MEASURES that are not made, because the switch of their block is off."""
+    """The entries of SITE_MEASURES that are not made, because their block is not in WORKFLOW."""
     on = activated(cfg)
     return tuple(m for m in parse_measures(cfg["SITE_MEASURES"]) if measure_block(m) not in on)
 
 
-def check_activate_settings(cfg: Dict[str, Any]) -> None:
-    """ValueError for an ACTIVATE_* that is not True / False, or if no block is switched on."""
-    for block in _BLOCKS:
-        key = _ACTIVATE_KEYS[block]
-        if not isinstance(cfg[key], (bool, np.bool_)):
-            raise ValueError(f"{key} = {cfg[key]!r}: must be True or False")
-    if not activated(cfg):
-        raise ValueError("nothing is switched on: set at least one of "
-                         + ", ".join(_ACTIVATE_KEYS[b] for b in _BLOCKS) + " to True")
+def check_workflow(cfg: Dict[str, Any]) -> None:
+    """ValueError for a WORKFLOW that is not None or a list of different block names (an empty list is allowed)."""
+    workflow_blocks(cfg["WORKFLOW"])
 
 
 def fit_names(measures: Sequence[str]) -> Tuple[str, ...]:
@@ -5655,7 +5693,7 @@ def label_texts(names: Sequence[Any], cfg: Dict[str, Any]) -> List[str]:
 
 
 # ---------------------------------------------------------------------------
-# Sites map (ACTIVATE_SITES)
+# Sites map (block "sites" of WORKFLOW)
 # ---------------------------------------------------------------------------
 def check_sites_settings(cfg: Dict[str, Any]) -> None:
     """ValueError for SITES_FROM, SITES_RUN or SITES_COLOR that cannot work (before a file is read)."""
@@ -6212,7 +6250,7 @@ def close_figures(figs: Sequence[Any], shown: bool) -> None:
 
 def run_sites(cfg: Dict[str, Any], *, profile_tables: bool = True) -> int:
     """
-    The map of the positions of the sites (block ACTIVATE_SITES; settings already checked):
+    The map of the positions of the sites (block "sites" of WORKFLOW; settings already checked):
     one figure, <OUTPUT_BASENAME>_sites.<fmt>, with the table <OUTPUT_BASENAME>_sites.csv, and
     the tables of the profiles (_profiles.csv, _profile_sites.csv without the nRMS columns;
     not with profile_tables False, for a run that makes the tables of the maps of the results
@@ -6378,13 +6416,16 @@ def _run(cfg: Dict[str, Any]) -> int:
         prepare_display(cfg["SHOW_BACKEND"])    # a backend that shows figures, before the first figure
     _say(f"WORK_DIR = {wd}")
     blocks = activated(cfg)
-    measures = active_measures(cfg)          # () if only ACTIVATE_SITES is on
+    measures = active_measures(cfg)          # () if only "sites" (or nothing) is in WORKFLOW
+    if not blocks:
+        _say(f"WORKFLOW = {cfg['WORKFLOW']!r}: no block is made; the run and site.dat are "
+             "read, nothing is written.")
     if measures:
         for m in dropped_measures(cfg):
-            _say(f"NOTE: {m} of SITE_MEASURES is not made: {_ACTIVATE_KEYS[measure_block(m)]} "
-                 "is False.")
+            _say(f"NOTE: {m} of SITE_MEASURES is not made: '{measure_block(m)}' is not in "
+                 "WORKFLOW.")
     if cfg["SITES_FROM"] and "sites" not in blocks:
-        _say("NOTE: SITES_FROM is set, but ACTIVATE_SITES is False: no sites map is made.")
+        _say("NOTE: SITES_FROM is set, but 'sites' is not in WORKFLOW: no sites map is made.")
     from matplotlib.colors import same_color
     for block in blocks:
         bc = block_cfg(cfg, block)
@@ -6473,6 +6514,10 @@ def _run(cfg: Dict[str, Any]) -> int:
     if st["n_ids"] and st["n_hit"] < 0.5 * st["n_ids"]:
         _say("WARNING: fewer than half of the site ids assigned -- is this the site.dat of the "
              "data set?")
+
+    if not blocks:                           # WORKFLOW = None / []: the run was read, nothing is made
+        _say("nothing is made (WORKFLOW).")
+        return 0
 
     # --- nRMS (and the other measures) of every member ---
     fits = fit_names(measures)
@@ -6896,7 +6941,7 @@ def _run(cfg: Dict[str, Any]) -> int:
                  "median distance to the nearest site; PT_SIZE_KM = None).")
 
     with plt.rc_context(font_rc(cfg)):             # also for the text made when saving / showing
-        if sites_of_runs:                          # ACTIVATE_SITES: the sites of the run SITES_RUN
+        if sites_of_runs:                          # block "sites": the sites of the run SITES_RUN
             pool = (members if sites_mode != "member" else
                     [m for m in members if m["k"] == sites_k])
             if not pool:
@@ -7036,7 +7081,7 @@ def _run(cfg: Dict[str, Any]) -> int:
 def main(argv: Sequence[str]) -> int:
     """
     Command line: -w, -i, --dem, --runs, --stat, --measures, --dim-source, --sites-from,
-    --activate, --label-slice, --label-sub, --label-fontsize, --label-color, --profile,
+    --activate (--workflow), --label-slice, --label-sub, --label-fontsize, --label-color, --profile,
     --line, --marker, --no-overlays.
     """
     ap = argparse.ArgumentParser(
@@ -7074,9 +7119,11 @@ def main(argv: Sequence[str]) -> int:
                          "collections (of mt_data_processor.py), or glob patterns (replaces "
                          "SITES_FROM); without a path: the sites of the runs (SITES_RUN, "
                          "-i). Unless --activate is given, this is the only map made")
-    ap.add_argument("--activate", nargs="+", default=None, metavar="BLOCK", choices=_BLOCKS,
-                    help="the blocks that are made, the others are off (replaces the ACTIVATE_* "
-                         "settings): " + ", ".join(_BLOCKS))
+    ap.add_argument("--activate", "--workflow", nargs="+", default=None, metavar="BLOCK",
+                    choices=_BLOCKS + ("none",),
+                    help="the blocks that are made, no other (replaces WORKFLOW): "
+                         + ", ".join(_BLOCKS) + "; none = nothing is made, the run and site.dat "
+                         "are read")
     ap.add_argument("--label-slice", nargs=2, default=None, metavar=("START", "STOP"),
                     help="the part of the site names written on the maps, as a Python slice: "
                          "0 -3 = without the last three characters, 2 none = without the first "
@@ -7154,8 +7201,12 @@ def main(argv: Sequence[str]) -> int:
         src = args.dim_source
         over["DIM_SOURCE"] = src[0] if len(src) == 1 else src
     if args.activate is not None:
-        for block in _BLOCKS:
-            over[_ACTIVATE_KEYS[block]] = block in args.activate
+        if "none" in args.activate:
+            if len(args.activate) > 1:
+                ap.error("--activate / --workflow: none cannot be combined with block names")
+            over["WORKFLOW"] = None
+        else:
+            over["WORKFLOW"] = [b for b in _BLOCKS if b in args.activate]
     if args.sites_from is not None:
         over["SITES_FROM"] = args.sites_from or None          # no path: the sites of the runs
         if args.activate is None:                             # the only map made: the sites
@@ -7168,8 +7219,7 @@ def main(argv: Sequence[str]) -> int:
                 ap.error("--sites-from alone plots the sites only; it cannot be combined with "
                          + ", ".join(clash) + " (add --activate sites nrms ... to make "
                          "other maps as well)")
-            for block in _BLOCKS:
-                over[_ACTIVATE_KEYS[block]] = block == "sites"
+            over["WORKFLOW"] = ["sites"]
     if args.label_slice is not None:
         ends = []
         for v in args.label_slice:
@@ -7204,8 +7254,7 @@ def main(argv: Sequence[str]) -> int:
             ap.error(str(exc))
         if args.activate is None and args.sites_from is None:  # exactly these measures
             blocks_of = {measure_block(m) for m in over["SITE_MEASURES"]}
-            for block in _BLOCKS:
-                over[_ACTIVATE_KEYS[block]] = block in blocks_of
+            over["WORKFLOW"] = [b for b in _BLOCKS if b in blocks_of]
     return run(settings(args.work_dir, **over))
 
 

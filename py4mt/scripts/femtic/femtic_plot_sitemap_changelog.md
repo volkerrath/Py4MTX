@@ -4,6 +4,33 @@ Change history of `femtic_plot_sitemap.py` and its readme `femtic_plot_sitemap_r
 Older entries were moved here unchanged from the module docstring and the readme on 2026-12-19;
 both now keep only algorithm, usage and provenance.
 
+## 2026-12-21 (last)  Claude Sonnet 5.5 (Anthropic) -- WORKFLOW: only the blocks in the list are made
+
+Request: "can you also apply the same logic (WORKFLOW) to the femtic_plot_sitemap?" (logic of `mt_data_processor.py`: only the
+steps in `WORKFLOW` are run; `WORKFLOW = None` means nothing is done).  Behaviour change, not a compatible one: the five switches are gone.
+
+- New first setting `WORKFLOW`: `None`, `[]`, or a list of the blocks `"sites"`, `"nrms"`, `"distortion"`, `"waldim"`, `"pt"`.  A block is made
+  if it is in the list.  Removed: `ACTIVATE_SITES`, `ACTIVATE_NRMS`, `ACTIVATE_DISTORTION`, `ACTIVATE_WALDIM`, `ACTIVATE_PT`
+  (`settings(ACTIVATE_NRMS=...)` is a KeyError now).  The list in the script is `["sites", "nrms", "distortion", "waldim"]`, what the
+  switches of the file made (ACTIVATE_PT was `False`).
+- The order of the list is not used: the blocks are made in the fixed order of the code (sites, nrms, distortion, waldim, pt), as before; they do not
+  depend on each other.  A block listed twice, a name that is no block, and a value that is neither `None` nor a list stop the script before any
+  file is read (return code 2, `workflow_blocks`, `check_workflow`).
+- `WORKFLOW = None` (or `[]`, `--workflow none`): nothing is made.  The script reads the run (first member, `site.dat`, assignment of the
+  sites), prints the usual messages, and returns 0; nothing is written, no DEM is read.  Before, a run with no block on stopped with return code 2
+  ("nothing is switched on").  Reading the run is the one thing that is not "nothing": a `RESULTS_PATH` without results gives return code 1.
+- Command line: `--workflow` is a second name of `--activate` (same option; `none` = `WORKFLOW = None`).  `--sites-from` alone sets
+  `WORKFLOW = ["sites"]`, `--measures` alone the blocks of its measures, as before; the 13 argument lists tested give the blocks of the version before.
+- Messages: `NOTE: nrms of SITE_MEASURES is not made: 'nrms' is not in WORKFLOW.` and `NOTE: SITES_FROM is set, but 'sites' is not in WORKFLOW: no sites
+  map is made.` (before: "ACTIVATE_NRMS is False", "ACTIVATE_SITES is False").
+- Readme: "What is made", the settings table, the sites chapter and the output table.  Docstring and comments of the script.
+- Tested (`test_sitemap_workflow.py`, with stand-ins for h5py and pyproj): blocks, measures and dropped measures of all 32 switch settings x 7
+  `SITE_MEASURES` equal those of the equivalent list; no setting other than the five switches was removed or has another default; the command line
+  as above; `_run()` with a stand-in for the HDF5 reader: `None` / `[]` read the run, write nothing and return 0, `["nrms"]` and `["distortion"]` go on to the
+  measures, wrong values return 2; the sites map from EDI files (no DEM) is the same as that of the version before (tables byte for byte, PNG pixel for pixel).
+  NOT run: real FEMTIC results, the maps of the results after the change, a DEM; the code of those parts is unchanged.
+AI-generated; review before use.
+
 ## 2026-12-21 (later still)  Claude Sonnet 5.5 (Anthropic) -- PANEL_COLS_ADAPT: fewer columns for pages with few panels
 
 Request: "if there are only less than the entered number of columns, the panels get wrong ... can you adapt the number of columns

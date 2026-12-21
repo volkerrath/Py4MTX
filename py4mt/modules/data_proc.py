@@ -1051,6 +1051,28 @@ def load_edi(
 _VALID_FT_CONVENTIONS = frozenset({"e-iwt", "e+iwt"})
 
 
+# Entries of a station dictionary that depend on the FT convention.  Z = X + iY:
+# the complex conjugate (e-iwt <-> e+iwt) turns Y into -Y, so
+#   complex quantities   -> conjugate            (Z, T, Zdet, Zavg, and their *_orig copies)
+#   phase tensor X^-1 Y  -> minus the tensor     (P, P_orig)
+#   phase arg(Z)         -> minus the phase      (phi, from compute_rhophas)
+# Magnitudes (rho, |Z|, Zssq), the error arrays and the angles of the rotation are the same
+# in both conventions.
+_FT_CONJ_KEYS = ("Z", "T", "Z_orig", "T_orig", "Zdet", "Zavg")
+_FT_NEG_KEYS = ("P", "P_orig", "phi")
+
+# label in data_dict["ft_convention"] -> convention of the stored arrays; load_edi leaves
+# "e+iwt_corrected" after it has conjugated Phoenix data: the arrays are exp(-iwt)
+_FT_LABEL_TO_CONVENTION = {"e-iwt": "e-iwt", "e+iwt_corrected": "e-iwt", "e+iwt": "e+iwt"}
+
+
+def _is_numeric_array(v: Any) -> bool:
+    """True for a numeric array-like (not None, not an object array holding None)."""
+    if v is None:
+        return False
+    return np.asarray(v).dtype != object
+
+
 def correct_ft_convention(
     data_dict: Dict[str, Any],
     *,
@@ -1064,8 +1086,17 @@ def correct_ft_convention(
     The two are related by complex conjugation of all transfer functions.
     This function converts between them by negating Im(Z) and Im(T).
 
-    Operates **in-place**; returns ``None``.  Error arrays and the phase
-    tensor are unaffected (magnitudes and PT entries are convention-invariant).
+    Operates **in-place**; returns ``None``.  Besides ``Z`` and ``T`` the
+    quantities that were computed from them follow, if present: the complex
+    invariants ``Zdet`` and ``Zavg`` and the ``*_orig`` copies of ``Z`` and
+    ``T`` are conjugated, and the phase tensor ``P`` (``P_orig``) and the
+    phase ``phi`` change sign (the phase tensor is ``X^-1 Y`` with
+    ``Z = X + iY``, so it is minus itself in the other convention; for
+    ordinary data ``P`` and ``phi`` are positive in e+iwt, in the first
+    quadrant for xy, and negative in e-iwt).  Magnitudes (``rho``, ``Zssq``)
+    and the error arrays are the same in both conventions and are not
+    touched.  (Before 2026-12-21 only ``Z`` and ``T`` were converted, and the
+    phase tensor was said to be convention-invariant, which it is not.)
 
     Parameters
     ----------
@@ -1075,6 +1106,8 @@ def correct_ft_convention(
         FT convention currently stored in *data_dict*.
         The legacy label ``"e+iwt_corrected"`` (written by :func:`load_edi`
         after its own Phoenix fix) is normalised to ``"e+iwt"`` automatically.
+        Note that this label, when it is *stored* in ``data_dict``, means that
+        the arrays are already e-iwt; see :func:`stored_ft_convention`.
     to_convention : {"e-iwt", "e+iwt"}
         Target FT convention.  For virtually all downstream uses this is
         ``"e-iwt"`` (the geophysical standard).
@@ -1113,13 +1146,75 @@ def correct_ft_convention(
     if "Z" not in data_dict:
         raise KeyError("data_dict does not contain key 'Z'.")
 
-    data_dict["Z"] = np.conj(data_dict["Z"])
+    for _k in _FT_CONJ_KEYS:
+        if _is_numeric_array(data_dict.get(_k)):
+            data_dict[_k] = np.conj(data_dict[_k])
 
-    T = data_dict.get("T")
-    if T is not None:
-        data_dict["T"] = np.conj(T)
+    for _k in _FT_NEG_KEYS:
+        if _is_numeric_array(data_dict.get(_k)):
+            data_dict[_k] = -np.asarray(data_dict[_k])
 
     data_dict["ft_convention"] = to_convention
+
+
+def stored_ft_convention(data_dict: Mapping[str, Any]) -> str:
+    """FT convention of the arrays stored in a station dictionary.
+
+    Read from ``data_dict["ft_convention"]``: ``"e-iwt"`` and the label
+    ``"e+iwt_corrected"`` that :func:`load_edi` leaves after it has conjugated
+    Phoenix data mean that the arrays are exp(-iwt); ``"e+iwt"`` means
+    exp(+iwt).  A missing or unknown label counts as ``"e-iwt"``.
+
+    Returns
+    -------
+    str
+        ``"e-iwt"`` or ``"e+iwt"``.
+    """
+    label = str(data_dict.get("ft_convention") or "").strip().lower()
+    return _FT_LABEL_TO_CONVENTION.get(label, "e-iwt")
+
+
+def convert_ft_convention(
+    data_dict: Mapping[str, Any],
+    to_convention: str,
+) -> Dict[str, Any]:
+    """Copy of a station dictionary in the FT convention *to_convention*.
+
+    For the output files: the processing can run in one convention (the
+    script works in e-iwt) and the data can be written in the other one.  The
+    convention of *data_dict* is taken from its label
+    (:func:`stored_ft_convention`); the conversion is that of
+    :func:`correct_ft_convention` (``Z``, ``T``, ``Zdet``, ``Zavg`` conjugated,
+    ``P`` and ``phi`` with the sign changed), and ``ft_convention`` of the
+    copy is *to_convention*, so that :func:`save_edi` states it in the file.
+
+    *data_dict* is not changed (the arrays that change are new arrays, the
+    others are shared with the copy).
+
+    Parameters
+    ----------
+    data_dict : dict
+        Station dictionary, e.g. from :func:`load_edi`.
+    to_convention : {"e-iwt", "e+iwt"}
+        Convention of the returned copy.
+
+    Returns
+    -------
+    dict
+        Converted shallow copy.  If the stored convention is already
+        *to_convention*, an unconverted copy with the label set to it.
+    """
+    to_c = str(to_convention).strip().lower()
+    if to_c not in _VALID_FT_CONVENTIONS:
+        raise ValueError(
+            f"Unknown 'to_convention' value {to_c!r}; "
+            f"expected one of {sorted(_VALID_FT_CONVENTIONS)}."
+        )
+    out = dict(data_dict)
+    correct_ft_convention(out, from_convention=stored_ft_convention(data_dict),
+                          to_convention=to_c)
+    out["ft_convention"] = to_c
+    return out
 
 
 # ---------------------------------------------------------------------------
