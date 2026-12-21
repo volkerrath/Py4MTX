@@ -3,10 +3,12 @@
 """
 Batch-process MT station EDI files.
 
-Reads EDI files, computes derived quantities, optionally interpolates /
-smooths / decimates / sets errors / rotates (in the order of WORKFLOW, or in
-the fixed order of the switches), then exports in multiple formats (EDI, NPZ, HDF, MAT,
-and, optionally, one FEMTIC observe.dat for all stations).
+Reads EDI files, runs the processing stages listed in WORKFLOW, in that order
+(interpolate / smooth / decimate / rotate / set errors / derived quantities /
+apparent resistivity and phase / D+ test), then exports in multiple formats (EDI,
+NPZ, HDF, MAT and, optionally, one FEMTIC observe.dat for all stations).
+Only the stages in WORKFLOW are run; with WORKFLOW = None the data are read and
+written as they are.
 A collection NPZ file with all stations is saved at the end.
 
 @author:    Volker Rath (DIAS)
@@ -80,32 +82,40 @@ def _panel_kwargs(pltargs: dict, ylims: dict, period, panel: str) -> dict:
 # =============================================================================
 #  Configuration
 
-# --- Sequence of the processing stages -----------------------------------------
-# None : the fixed order of the switches below, as before:
-#        INTERPOLATE, derived quantities (PHAS_TENS, INVARS), ESTIMATE_ERRORS,
-#        SET_ERRORS, ROTATE.
-# list : the stages run in this order, and INTERPOLATE / SET_ERRORS / ROTATE are
-#        not used (a stage is run if it is in the list).  An entry is "name" or
+# --- Processing stages: WORKFLOW -----------------------------------------------
+# WORKFLOW alone decides what is done to the data: a stage runs if it is in the
+# list, in the order of the list, and not otherwise (there are no switches for them).
+# None : nothing is done; the data are read and written (OUT_FILES, PLOT, OBSERVE)
+#        as they are.  An empty list [] means the same.
+# list : the stages run in this order.  An entry is "name" or
 #        ("name", {parameters}); the parameters replace the defaults of the stage
 #        (interp_pars, smooth_pars, decim_pars, err_pars, ANGLE; all defined further
 #        down), key by key: a key that is not given keeps its default.  The keys are
 #        the keywords of the function behind the stage, in lower case.  A stage may
 #        appear more than once, each time with its own parameters.
-#   "interpolate"  survey-wide grid, as INTERPOLATE (interp_pars); giving freq_per_dec,
+#   "interpolate"  survey-wide grid (interp_pars); giving freq_per_dec,
 #                  n_freq or newfreqs in the parameters replaces ALL grid keys of the
 #                  defaults
 #   "smooth"       smooth_pars
 #   "decimate"     decim_pars
 #   "rotate"       ANGLE [degrees]; the key in the parameters is "angle" (lower case),
-#                  e.g. ("rotate", {"angle": 30.0}).  Rotates Z, T, P and their errors;
-#                  put it before "set_errors", so that the errors are set on the
-#                  rotated Z (the error arrays are rotated like tensors).
+#                  e.g. ("rotate", {"angle": 30.0}).  Rotates Z, T, P and propagates their
+#                  errors (first order, components taken as uncorrelated).  Before
+#                  "set_errors" the errors are set on the rotated Z; after it, the errors
+#                  set on the unrotated Z are propagated.  Use ONE "rotate" stage with the
+#                  total angle (two steps do not give the errors of one).
 #   "derived"      PT and invariants (PHAS_TENS, INVARS); put it after interpolate,
-#                  smooth and decimate (the quantities belong to the data it sees).  If it
-#                  is not in the list it is run at the end.  Put it before "set_errors"
-#                  if PT_abs is to be applied (it needs the phase tensor).
+#                  smooth and decimate (the quantities belong to the data it sees).  Put
+#                  it before "set_errors" if PT_abs is to be applied (it needs the phase
+#                  tensor).  Without it there are no P, Zdet, Zssq, Zavg in the output
+#                  (the collection NPZ read by mt_get_averages.py needs them).
 #   "set_errors"   err_pars
-# Always at the end: apparent resistivity / phase (RHOPHAS) and the D+ test (DPLUS).
+#   "rhophas"      apparent resistivity and phase with errors (rho, phi, rho_err, phi_err)
+#                  of the Z it sees; put it after all stages that change Z, and after
+#                  "set_errors" to have the new errors in it
+#   "dplus"        D+/rho+ test (Parker 1980; "dplus" in Cordell's mtcode) of Zxy and Zyx,
+#                  and of Zdet if "derived" ran before it; adds the D+ panel to the plots;
+#                  same position rule as "rhophas"
 # Examples:
 #   smooth on the measured frequencies, then resample to the grid of interp_pars:
 #       WORKFLOW = [("smooth", {"method": "gcv"}), "interpolate", "derived", "set_errors"]
@@ -116,9 +126,12 @@ def _panel_kwargs(pltargs: dict, ylims: dict, period, panel: str) -> dict:
 #                   "derived", "set_errors"]
 #   rotate by 30 degrees on the measured frequencies, then the grid, then the errors:
 #       WORKFLOW = [("rotate", {"angle": 30.0}), "interpolate", "derived", "set_errors"]
+#   what the former WORKFLOW = None did (interpolate, derived, errors; rho/phase at the end):
+#       WORKFLOW = ["interpolate", "derived", "set_errors", "rhophas"]
+#   nothing done, the data are read and written as they are:
 # WORKFLOW = None
-WORKFLOW = [("smooth", {"method": "gcv",}), 
-            "interpolate", 
+WORKFLOW = [("smooth", {"method": "gcv",}),
+            "interpolate",
             "derived"]
 
 
@@ -187,17 +200,16 @@ if FT_CORRECTION:
     }
 
 
+# Quantities of the stage "derived" (see WORKFLOW); the stages "rhophas" and "dplus"
+# have no settings
 PHAS_TENS = True
-RHOPHAS = True
 INVARS = True
-DPLUS = False   # D+/rho+ test (Parker 1980; also known as dplus in Cordell mtcode)
 
-ROTATE = False
-ANGLE = 0.0      # degrees; used by ROTATE and by the stage "rotate"
+ANGLE = 0.0      # degrees; default of the angle of the stage "rotate"
 
 DEC_DEG = True
 
-SET_ERRORS = True
+# Settings of the stage "set_errors" (see WORKFLOW)
 # Passed as **err_pars to set_errors(data_dict, mode=..., **err_pars)
 # Z_rel    : [xx, xy, yx, yy] relative levels
 # Z_rel_mode: "ij"  → σ_ij = Z_rel_ij * |Z_ij(ω)|
@@ -217,7 +229,7 @@ err_pars = {
 }
 
 
-INTERPOLATE = True
+# Settings of the stage "interpolate" (see WORKFLOW)
 # ONE preset frequency grid for the whole survey (inversions are parallelised
 # per frequency).  Two ways to define it - set ONE of them, the other None:
 #   freq_per_dec = x   x points per decade on absolute decades,
@@ -453,7 +465,7 @@ if PLOT:
     # {"<station>": spec, "default": spec}
     FIGURE_TITLE = "auto"
     # Figure size [cm]: (width, height) for three rows of panels, and the
-    # height added for each further row (the D+ panel, DPLUS = True)
+    # height added for each further row (the D+ panel, stage "dplus")
     FIG_SIZE = (20.32, 35.56)
     FIG_ROW_HEIGHT = 10.16
     PLTARGS = {
@@ -541,21 +553,14 @@ if MANUFACTURER.lower() == "auto":
 # =============================================================================
 #  Stage 2: processing sequence
 # =============================================================================
-_STAGES = ("interpolate", "smooth", "decimate", "rotate", "derived", "set_errors")
+_STAGES = ("interpolate", "smooth", "decimate", "rotate", "derived", "set_errors",
+           "rhophas", "dplus")
 
 
 def _stage_sequence():
-    """[(name, parameters)] in the order the stages run."""
+    """[(name, parameters)] in the order the stages run; [] = no processing."""
     if WORKFLOW is None:
-        seq = [("interpolate", {})] if INTERPOLATE else []
-        seq.append(("derived", {}))
-        if ESTIMATE_ERRORS:
-            seq.append(("estimate_errors", {}))
-        if SET_ERRORS:
-            seq.append(("set_errors", {}))
-        if ROTATE:
-            seq.append(("rotate", {}))
-        return seq
+        return []
     if not isinstance(WORKFLOW, (list, tuple)):
         sys.exit(" WORKFLOW must be None or a list of stages! Exit.")
     seq = []
@@ -570,31 +575,22 @@ def _stage_sequence():
         if name not in _STAGES:
             sys.exit(" WORKFLOW: unknown stage %r; use one of: %s! Exit." % (name, ", ".join(_STAGES)))
         seq.append((name, dict(par)))
-    if not seq:
-        sys.exit(" WORKFLOW is empty! Exit.")
     return seq
 
 
 def _check_sequence(seq):
     """Stop on an order that cannot work, warn about one that does something unexpected."""
     names = [n for n, _ in seq]
-    if WORKFLOW is not None:
-        for _sw, _st in (("INTERPOLATE", "interpolate"), ("SET_ERRORS", "set_errors"),
-                         ("ROTATE", "rotate")):
-            if globals()[_sw] and _st not in names:
-                print(" NOTE: %s = True is not used: WORKFLOW decides, and it has no stage '%s'."
-                      % (_sw, _st))
-    if "derived" in names:
-        _last = max(i for i, n in enumerate(names) if n == "derived")
-        _later = [n for n in names[_last + 1:] if n in ("interpolate", "smooth", "decimate")]
-        if _later:
-            sys.exit(" WORKFLOW: stage 'derived' (PT, invariants) is followed by '%s'; they would "
-                     "no longer match the data. Put 'derived' after interpolate / smooth / "
-                     "decimate! Exit." % _later[0])
-    else:
-        seq.append(("derived", {}))
-        names.append("derived")
-        print(" NOTE: stage 'derived' (PT, invariants) is not in WORKFLOW; it runs at the end.")
+    # What a stage computes belongs to the data it sees: nothing may change them after it.
+    for _q, _bad in (("derived", ("interpolate", "smooth", "decimate")),
+                     ("rhophas", ("interpolate", "smooth", "decimate", "rotate")),
+                     ("dplus",   ("interpolate", "smooth", "decimate", "rotate"))):
+        if _q in names:
+            _last = max(i for i, n in enumerate(names) if n == _q)
+            _later = [n for n in names[_last + 1:] if n in _bad]
+            if _later:
+                sys.exit(" WORKFLOW: stage '%s' is followed by '%s'; its result would no longer "
+                         "match the data. Put '%s' after '%s'! Exit." % (_q, _later[0], _q, _later[0]))
     for i, (n, par) in enumerate(seq):
         # Wrong method names stop here, not after the first stages have run.
         try:
@@ -615,6 +611,11 @@ def _check_sequence(seq):
                 print(" WARNING: 'set_errors' comes before 'derived': the phase tensor does not "
                       "exist yet, so PT_abs is not applied (its errors come from compute_pt). "
                       "Put 'derived' first to apply PT_abs.")
+        if n in ("rhophas", "dplus") and "set_errors" in names[i + 1:]:
+            print(" WARNING: '%s' comes before 'set_errors': it uses the errors of before. Put "
+                  "'%s' after 'set_errors' to use the new errors." % (n, n))
+        if n == "dplus" and "derived" not in names[:i]:
+            print(" NOTE: 'dplus' without an earlier 'derived': Zxy and Zyx are tested, Zdet is not.")
 
 
 def _carry_extrapolated(old, new, rtol=1.0e-3):
@@ -658,6 +659,59 @@ def _derive(data_dict):
     return data_dict
 
 
+def _rhophas(data_dict):
+    """Apparent resistivity and phase, with errors, of the current Z (stage "rhophas")."""
+    if data_dict.get("freq") is None or data_dict.get("Z") is None:
+        return data_dict
+    _ek = str(data_dict.get("err_kind", "var")).strip().lower()
+    _ek = "std" if _ek.startswith("std") else "var"
+    rho, phi, rho_err, phi_err = compute_rhophas(
+        freq=np.asarray(data_dict["freq"]),
+        Z=np.asarray(data_dict["Z"]),
+        Z_err=(
+            np.asarray(data_dict["Z_err"])
+            if data_dict.get("Z_err") is not None
+            else None
+        ),
+        err_kind=_ek,
+        err_method="analytic",
+    )
+    data_dict["rho"] = rho
+    data_dict["phi"] = phi
+    if rho_err is not None:
+        data_dict["rho_err"] = rho_err
+    if phi_err is not None:
+        data_dict["phi_err"] = phi_err
+    return data_dict
+
+
+def _dplus(data_dict, name=""):
+    """D+/rho+ test on Zxy, Zyx and, if available, Zdet of the current arrays (stage "dplus")."""
+    _freq = np.asarray(data_dict["freq"])
+    _Z = np.asarray(data_dict["Z"])
+    _Zerr = data_dict.get("Z_err")
+    # compute_rhoplus wants standard deviations, not variances
+    if _Zerr is not None and str(data_dict.get("err_kind", "var")
+                                 ).strip().lower().startswith("var"):
+        _Zerr = np.sqrt(_Zerr)
+    _res = {}
+    for _comp, _zi, _zj in [("xy", 0, 1), ("yx", 1, 0)]:
+        _ze = _Zerr[:, _zi, _zj] if _Zerr is not None else None
+        _rho_plus, _rho_a, _ok = compute_rhoplus(_freq, _Z[:, _zi, _zj], _ze)
+        _res[_comp] = {"rho_plus": _rho_plus, "rho_a": _rho_a, "pass": _ok}
+        print(" %-24s D+ %s: %d/%d violations"
+              % (name[:24], _comp.upper(), int((~_ok).sum()), len(_ok)))
+    if data_dict.get("Zdet") is not None:
+        # Zdet_err comes from compute_zdet (stage "derived"): a variance
+        _ze = data_dict.get("Zdet_err")
+        _ze = None if _ze is None else np.sqrt(_ze)
+        _rho_plus, _rho_a, _ok = compute_rhoplus(_freq, data_dict["Zdet"], _ze)
+        _res["det"] = {"rho_plus": _rho_plus, "rho_a": _rho_a, "pass": _ok}
+        print(" %-24s D+ DET: %d/%d violations" % (name[:24], int((~_ok).sum()), len(_ok)))
+    data_dict["dplus"] = _res
+    return data_dict
+
+
 def _smooth_report(old, new):
     """Largest change of Z (in standard deviations) and of T by the smoothing."""
     _txt = []
@@ -677,12 +731,15 @@ def _smooth_report(old, new):
 
 SEQ = _stage_sequence()
 _check_sequence(SEQ)
+RUN_DPLUS = any(_n == "dplus" for _n, _ in SEQ)      # D+ panel in the plots
 print("\n" + "=" * 78)
-print(" Processing sequence (%s):"
-      % ("WORKFLOW" if WORKFLOW is not None else "fixed order of the switches"))
-for _k, (_n, _p) in enumerate(SEQ, 1):
-    print("   %d  %-12s %s" % (_k, _n, ", ".join("%s=%s" % kv for kv in _p.items())))
-print("   then: apparent resistivity / phase%s" % (", D+ test" if DPLUS else ""))
+if SEQ:
+    print(" Processing sequence (WORKFLOW):")
+    for _k, (_n, _p) in enumerate(SEQ, 1):
+        print("   %d  %-12s %s" % (_k, _n, ", ".join("%s=%s" % kv for kv in _p.items())))
+else:
+    print(" Processing sequence: none (WORKFLOW = %r): the data are read and written as they are."
+          % (WORKFLOW,))
 print("=" * 78)
 
 work = list(loaded)          # [(path, station dict)] after the stages so far
@@ -717,9 +774,9 @@ for _k, (_name, _par) in enumerate(SEQ, 1):
         if _ip.get("newfreqs") is None:
             _ip.pop("newfreqs", None)
             if _fpd is None and _nfreq is None:
-                sys.exit(" INTERPOLATE needs freq_per_dec, n_freq or newfreqs in interp_pars! Exit.")
+                sys.exit(" Stage 'interpolate' needs freq_per_dec, n_freq or newfreqs in interp_pars! Exit.")
             if _fpd is not None and _nfreq is not None:
-                sys.exit(" INTERPOLATE: give freq_per_dec OR n_freq in interp_pars, not both "
+                sys.exit(" Stage 'interpolate': give freq_per_dec OR n_freq in interp_pars, not both "
                          "(set the other to None)! Exit.")
             print("\n One preset frequency grid for all %d stations:" % len(work))
             _ip["newfreqs"] = common_freq_grid(
@@ -817,6 +874,13 @@ for _k, (_name, _par) in enumerate(SEQ, 1):
         print(" errors set (mode %s)%s" % (_ep.get("mode", "fix"),
                                           ", noise added" if _ep.get("add_noise") else ""))
 
+    elif _name == "rhophas":
+        work = [(_e, _rhophas(_d)) for _e, _d in work]
+        print(" apparent resistivity and phase computed for %d stations" % len(work))
+
+    elif _name == "dplus":
+        work = [(_e, _dplus(_d, Path(_e).stem)) for _e, _d in work]
+
     if not work:
         sys.exit(" No station left after stage '%s'! Exit." % _name)
 
@@ -825,7 +889,7 @@ if unsmoothed:
           % (len(unsmoothed), ", ".join(unsmoothed[:10])))
 
 # =============================================================================
-#  Stage 3: output (apparent resistivity / phase, D+, files, plots)
+#  Stage 3: output (files, plots)
 # =============================================================================
 all_data = []
 all_stems = []
@@ -833,59 +897,6 @@ for edi, data_dict in work:
     print("\n\nProcessing edi file: ", edi)
 
     station = data_dict["station"]
-
-    # --- Refresh apparent resistivity/phase after any Z modification ---
-    if RHOPHAS:
-        if data_dict.get("freq") is not None and data_dict.get("Z") is not None:
-            _ek = str(data_dict.get("err_kind", "var")).strip().lower()
-            _ek = "std" if _ek.startswith("std") else "var"
-            rho, phi, rho_err, phi_err = compute_rhophas(
-                freq=np.asarray(data_dict["freq"]),
-                Z=np.asarray(data_dict["Z"]),
-                Z_err=(
-                    np.asarray(data_dict["Z_err"])
-                    if data_dict.get("Z_err") is not None
-                    else None
-                ),
-                err_kind=_ek,
-                err_method="analytic",
-            )
-            data_dict["rho"] = rho
-            data_dict["phi"] = phi
-            if rho_err is not None:
-                data_dict["rho_err"] = rho_err
-            if phi_err is not None:
-                data_dict["phi_err"] = phi_err
-
-    if DPLUS:
-        # D+/rho+ test on Zxy, Zyx, and Zdet (if available); uses the current
-        # arrays of data_dict (after interpolation / set_errors / rotation)
-        _freq = np.asarray(data_dict["freq"])
-        _Z = np.asarray(data_dict["Z"])
-        _Zerr = data_dict.get("Z_err")
-        # compute_rhoplus wants standard deviations, not variances
-        if _Zerr is not None and str(data_dict.get("err_kind", "var")
-                                     ).strip().lower().startswith("var"):
-            _Zerr = np.sqrt(_Zerr)
-        _dplus_results = {}
-        for _comp, _zi, _zj in [("xy", 0, 1), ("yx", 1, 0)]:
-            _ze = _Zerr[:, _zi, _zj] if _Zerr is not None else None
-            _rho_plus, _rho_a, _ok = compute_rhoplus(_freq, _Z[:, _zi, _zj], _ze)
-            _dplus_results[_comp] = {
-                "rho_plus": _rho_plus, "rho_a": _rho_a, "pass": _ok
-            }
-            _nviol = int((~_ok).sum())
-            print(f"  D+ {_comp.upper()}: {_nviol}/{len(_ok)} violations")
-        if data_dict.get("Zdet") is not None:
-            # Zdet_err comes from compute_zdet above: a variance
-            _ze = data_dict.get("Zdet_err")
-            _ze = None if _ze is None else np.sqrt(_ze)
-            _rho_plus, _rho_a, _ok = compute_rhoplus(_freq, data_dict["Zdet"], _ze)
-            _dplus_results["det"] = {
-                "rho_plus": _rho_plus, "rho_a": _rho_a, "pass": _ok
-            }
-            print(f"  D+ DET: {int((~_ok).sum())}/{len(_ok)} violations")
-        data_dict["dplus"] = _dplus_results
 
 
     all_data.append(data_dict)
@@ -936,7 +947,7 @@ for edi, data_dict in work:
         print("Wrote file: ", DATA_DIR_OUT + statname + NAME_STR + ".npz")
 
     if PLOT:
-        nrows = 3 + (1 if DPLUS else 0)
+        nrows = 3 + (1 if RUN_DPLUS else 0)
         fig, axs = plt.subplots(nrows, 2, figsize=_figsize(
             (FIG_SIZE[0], FIG_SIZE[1] + FIG_ROW_HEIGHT * (nrows - 3))),
             sharex=True)
@@ -964,7 +975,7 @@ for edi, data_dict in work:
         add_phase(df_rp, comps="xx,yy", ax=axs[1, 1], **_kw("phase"),
                   wrap_mode=PHASE_WRAP_MODE, wrap_style=PHASE_WRAP_STYLE)
 
-        if DPLUS and data_dict.get("dplus"):
+        if RUN_DPLUS and data_dict.get("dplus"):
             add_rhoplus(data_dict, comps="xy,yx", ax=axs[2, 0], **_kw("rho"))
             axs[2, 1].set_visible(False)   # no second D+ panel
             _tipper_row = 3
@@ -1094,11 +1105,22 @@ if OBSERVE:
         Ze = d.get("Z_err")
         if Ze is None:
             print(" WARNING: %s has no Z errors; observe.dat gets zero errors (not used by FEMTIC)." % d["station"])
-        elif str(OBS_INVALID).lower() == "drop":
-            _nz = int(np.sum(np.isfinite(Ze) & (np.asarray(Ze) <= 0.0)))
-            if _nz:
-                print(" NOTE: %s: %d Z error value(s) are 0 (e.g. a component that is invalid at all "
-                      "frequencies); written as 0, FEMTIC does not use these data." % (d["station"], _nz))
+        else:
+            _Ze = np.asarray(Ze)
+            _nn = int(np.sum(np.isfinite(_Ze) & (_Ze < 0.0)))
+            if _nn:
+                # a variance (or standard deviation) below zero is not a valid error: the writer
+                # clamps it to 0, and a component with an error <= 0 is not used by FEMTIC
+                print(" WARNING: %s: %d of %d Z error value(s) are NEGATIVE; the writer sets them to 0, "
+                      "so these components get SE = 0 ('drop') or %g ('mark') in observe.dat and are "
+                      "not used.  Negative variances come from an earlier step, e.g. rotate_data of "
+                      "data_proc.py before 2026-12-21 (errors rotated like a tensor); check the stages "
+                      "before the output." % (d["station"], _nn, _Ze.size, OBS_INVALID_SE))
+            if str(OBS_INVALID).lower() == "drop":
+                _nz = int(np.sum(np.isfinite(_Ze) & (_Ze == 0.0)))
+                if _nz:
+                    print(" NOTE: %s: %d Z error value(s) are 0 (e.g. a component that is invalid at all "
+                          "frequencies); written as 0, FEMTIC does not use these data." % (d["station"], _nz))
 
     _nxo = sum(int(np.sum(d.get("extrapolated", 0))) for d in obs_list)
     if _nxo:

@@ -4,6 +4,20 @@ Change history of `data_proc.py` and its readme `data_proc_readme.md`.
 Older entries were moved here unchanged from the module docstring and the readme on 2026-12-19;
 both now keep only algorithm, usage and provenance.
 
+## 2026-12-21  Claude Sonnet 5.5 (Anthropic)
+
+`rotate_data`: error arrays corrected.  `Z_err`, `P_err` were rotated like tensors (`R E R^T`) and `T_err` as `E R^T`.  That is
+not error propagation: the signs of R enter, so the result is wrong at every angle and can be negative (at 90 degrees the xy
+error became minus the yx error; in a random test with errors of size 1 the minimum was -1.0).  Now first-order propagation of
+independent components, `var'_ij = sum_kl (R_ik R_jl)^2 var_kl` (tipper `var'_j = sum_l R_jl^2 var_l`), by the new private helper
+`_rotate_err`, in the convention of `data_dict["err_kind"]` (`"var"` if missing, or `"std"`).  `Z`, `T`, `P`, `rot` are unchanged
+(identical to the previous version at 6 test angles).  Multiples of 90 degrees now permute the errors; the errors are never
+negative.  Checked against a Monte Carlo simulation (4e5 samples of independent components; `Z_err`, `T_err`, `P_err` agree
+within 0.3 %, the sampling noise), `err_kind` "var" and "std" consistent, input not modified.  Limitation, documented in the docstring and the readme: the
+components are taken as uncorrelated, so two rotations in a row do not give the errors of one rotation by the total angle
+(rotate once).  Docstring of `rotate_data` written; readme section "Rotation" added.  Data rotated with an earlier version have
+wrong errors (Z, T, P are right).  AI-generated; review before use.
+
 ## 2026-12-19  Claude Sonnet 5.5 (Anthropic)
 
 Change history split out of the readme and the module docstring into this file. They now keep only algorithm,

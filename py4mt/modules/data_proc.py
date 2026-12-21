@@ -2629,14 +2629,94 @@ def set_errors(
     return edi_new
 
 
+def _rotate_err(err: np.ndarray, R: np.ndarray, *, err_kind: str,
+                tipper: bool = False) -> np.ndarray:
+    """Propagate independent component errors through a rotation (first order).
+
+    The rotation is linear in the components, ``Z'_ij = sum_kl R_ik R_jl Z_kl``
+    (the phase tensor transforms in the same way; the tipper as
+    ``T'_j = sum_l R_jl T_l``).  For components with independent errors the
+    variances therefore transform with the SQUARED weights,
+    ``var'_ij = sum_kl (R_ik R_jl)**2 var_kl``, which is ``Q V Q^T`` with
+    ``Q = R**2`` (element-wise).  Rotating the error array like a tensor
+    (``R E R^T``) is not correct: the signs of R enter, and the result can be
+    negative (at 90 degrees the xy error became ``-err_yx``).
+
+    Parameters
+    ----------
+    err : numpy.ndarray
+        Error array, ``(n, 2, 2)`` for Z and P, ``(n, 1, 2)`` for the tipper.
+    R : numpy.ndarray
+        Rotation matrix ``[[c, s], [-s, c]]`` of the data rotation.
+    err_kind : {"var", "std"}
+        Convention of ``err``; the result is returned in the same convention.
+    tipper : bool
+        True for a ``(n, 1, 2)`` tipper error array.
+
+    Returns
+    -------
+    numpy.ndarray
+        Rotated error array, same shape and convention as ``err``.
+    """
+    E = np.asarray(err, dtype=float)
+    Q = R ** 2
+    V = E if err_kind == "var" else E ** 2
+    if tipper:
+        Vr = np.einsum("jl,nal->naj", Q, V)
+    else:
+        Vr = np.einsum("ik,jl,nkl->nij", Q, Q, V)
+    return Vr if err_kind == "var" else np.sqrt(Vr)
+
+
 def rotate_data(edi_dict: Dict[str, Any], angle: float = 0.0, degrees: bool = True) -> Dict[str, Any]:
-    """Rotate transfer functions by a fixed horizontal rotation angle."""
+    """Rotate transfer functions by a fixed horizontal rotation angle.
+
+    Parameters
+    ----------
+    edi_dict : dict
+        Site dictionary as returned by :func:`load_edi` (not modified).
+    angle : float
+        Rotation angle; the x axis turns towards the y axis by ``angle``.
+    degrees : bool
+        ``angle`` is in degrees (default) or in radians.
+
+    Returns
+    -------
+    dict
+        Copy of ``edi_dict`` with rotated ``Z``, ``T``, ``P``, their error
+        arrays, and ``rot`` increased by ``angle`` [deg].
+
+    Notes
+    -----
+    With ``R = [[c, s], [-s, c]]``, ``c = cos(angle)``, ``s = sin(angle)``:
+    ``Z' = R Z R^T``, ``P' = R P R^T``, ``T' = T R^T``.
+
+    The error arrays (``Z_err``, ``T_err``, ``P_err``) are propagated to first
+    order, ``var'_ij = sum_kl (R_ik R_jl)**2 var_kl`` (tipper:
+    ``var'_j = sum_l R_jl**2 var_l``), and stay in the convention of
+    ``edi_dict["err_kind"]`` (``"var"`` if missing).  The components are taken
+    as uncorrelated, because the covariances between them are not stored, so
+    the rotated errors are an approximation; they are never negative.  An
+    angle that is a multiple of 90 degrees only permutes them.  (Before
+    2026-12-21 the error arrays were rotated like tensors, ``R E R^T``, which
+    gave wrong and even negative errors.)
+
+    Rotate ONCE, by the total angle: two rotations in a row give the same Z, T
+    and P as one, but not the same errors, because the components of the first
+    result are correlated and that is not tracked.
+
+    The rotation invariants ``Zdet``, ``Zssq``, ``Zavg`` and their errors are
+    not touched; run the "derived" stage after the rotation if quantities that
+    depend on the components are wanted.
+    """
     edi_new = dict(edi_dict)
 
     ang = np.radians(angle) if degrees else float(angle)
     c = np.cos(ang)
     s = np.sin(ang)
     R = np.array([[c, s], [-s, c]], dtype=float)
+
+    _ek = "std" if str(edi_new.get("err_kind", "var")).strip().lower().startswith("std") else "var"
 
     if edi_new.get("Z") is not None:
         Z = np.asarray(edi_new["Z"], dtype=np.complex128)
@@ -2645,13 +2725,17 @@ def rotate_data(edi_dict: Dict[str, Any], angle: float = 0.0, degrees: bool = Tr
             Zr[k] = R @ Z[k] @ R.T
         edi_new["Z"] = Zr
 
-    for key in ["Z_err", "P", "P_err"]:
+    if edi_new.get("P") is not None:
+        A = np.asarray(edi_new["P"], dtype=float)
+        Ar = np.empty_like(A)
+        for k in range(A.shape[0]):
+            Ar[k] = R @ A[k] @ R.T
+        edi_new["P"] = Ar
+
+    # errors: propagated, not rotated like tensors (see _rotate_err)
+    for key in ["Z_err", "P_err"]:
         if edi_new.get(key) is not None:
-            A = np.asarray(edi_new[key], dtype=float)
-            Ar = np.empty_like(A)
-            for k in range(A.shape[0]):
-                Ar[k] = R @ A[k] @ R.T
-            edi_new[key] = Ar
+            edi_new[key] = _rotate_err(edi_new[key], R, err_kind=_ek)
 
     if edi_new.get("T") is not None:
         T = np.asarray(edi_new["T"], dtype=np.complex128)
@@ -2661,11 +2745,7 @@ def rotate_data(edi_dict: Dict[str, Any], angle: float = 0.0, degrees: bool = Tr
         edi_new["T"] = Tr
 
     if edi_new.get("T_err") is not None:
-        Te = np.asarray(edi_new["T_err"], dtype=float)
-        Ter = np.empty_like(Te)
-        for k in range(Te.shape[0]):
-            Ter[k] = Te[k] @ R.T
-        edi_new["T_err"] = Ter
+        edi_new["T_err"] = _rotate_err(edi_new["T_err"], R, err_kind=_ek, tipper=True)
 
     if edi_new.get("rot") is not None:
         rot = np.asarray(edi_new["rot"], dtype=float)

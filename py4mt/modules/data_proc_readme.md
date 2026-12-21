@@ -631,6 +631,34 @@ chosen blindly, and a noisy value is then kept as it is.
 
 ---
 
+## Rotation
+
+### `rotate_data(edi_dict, angle=0.0, degrees=True)`
+
+Rotates the data by a fixed horizontal angle (the x axis turns towards the y axis by `angle`).  With
+`R = [[c, s], [-s, c]]`, `c = cos(angle)`, `s = sin(angle)`: `Z' = R Z R^T`, `P' = R P R^T` (phase tensor), `T' = T R^T`;
+`rot` is increased by `angle`.  The input dict is not modified.
+
+**Errors** (`Z_err`, `T_err`, `P_err`) are propagated to first order, not rotated like tensors:
+
+```
+var'_ij = sum_kl (R_ik R_jl)^2 var_kl          (tipper: var'_j = sum_l R_jl^2 var_l)
+```
+
+i.e. `Q V Q^T` with `Q = R**2` element-wise, in the convention of `data_dict["err_kind"]` (`"var"` if missing, or `"std"`).
+The components are taken as uncorrelated (their covariances are not stored), so the result is an approximation: it is checked
+against a Monte Carlo simulation (4e5 samples of independent components: `Z_err`, `T_err`, `P_err` agree within 0.3 %, the
+sampling noise), it is never negative, and a multiple of 90 degrees only permutes the errors.
+
+- **Rotate once**, by the total angle.  Two rotations in a row give the same `Z`, `T`, `P` as one, but not the same errors
+  (the components of the first result are correlated, which is not tracked).
+- `Zdet`, `Zssq`, `Zavg` and their errors are rotation invariants and are not touched; a quantity that depends on the components
+  (e.g. rho/phi of `Zxy`) has to be computed after the rotation.
+- Until 2026-12-21 the error arrays were rotated like tensors (`R E R^T`), which gave wrong and even negative errors: data rotated
+  with an earlier version have wrong errors.
+
+---
+
 ## D⁺ / rho-plus test
 
 ### `compute_rhoplus(freq, Z_scalar, Z_scalar_err=None, *, n_lambda_per_freq=4, mu0=_MU0)`

@@ -4,15 +4,65 @@ Change history of `mt_data_processor.py` and its readme `mt_data_processor_readm
 Older entries were moved here unchanged from the module docstring and the readme on 2026-12-19;
 both now keep only algorithm, usage and provenance.
 
+## 2026-12-21 (c)  Claude Sonnet 5.5 (Anthropic)
+
+- `"rhophas"` removed from the `WORKFLOW` list of the script (it had been added in (b) to keep the former output): the list is
+  `[("smooth", {"method": "gcv"}), "interpolate", "derived"]` again, and no rho/phi stage runs unless it is listed.  Without the
+  stage the NPZ has no `rho`, `phi`, `rho_err`, `phi_err`, and the EDI has no `RHO*.VAR` / `PHASE*.VAR` blocks.  `save_edi`
+  still writes the RHO/PHASE value blocks from `Z` (data_proc.py, unchanged).
+- New WARNING before `observe.dat` is written: the number of negative values in `Z_err` (they are clamped to 0 by the writer,
+  `SE = 0`, and FEMTIC does not use these components).  The NOTE for exact zeros stays.  Reason: user file `ANNE.edi`, processed with
+  a rotation of 11 deg, gave `observe.dat` with zero SE in 16 of 116 (frequency, component) pairs.  Cause found by test: the
+  variances of the processed EDI follow the old `rotate_data` formula `R V R^T` (agreement 4e-7); with the `data_proc.py` of
+  2026-12-21 (b) they are never negative.  Re-running the script on `ANNE.edi` with the old `data_proc.py` reproduces the user's
+  EDI and `observe.dat` exactly (data and SE, after sorting by frequency); with the current one there is no zero SE.
+- Readme: section "Invalid data" of the observe export: zeros in the SE columns; stage table: what the delivered list is.
+AI-generated; review before use.
+
+## 2026-12-21 (b)  Claude Sonnet 5.5 (Anthropic)
+
+**Only the stages listed in `WORKFLOW` are run.**  `WORKFLOW = None` (and `[]`) now means that nothing is done to the data:
+they are read and written (`OUT_FILES`, `PLOT`, `observe`, collection NPZ) as they are; the script prints
+`Processing sequence: none`.  Behaviour change, not a compatible one: with the former default (`WORKFLOW = None`) the
+script interpolated, derived quantities, errors and rotation from the switches.
+
+- Fixed-order mode and its switches removed: `INTERPOLATE`, `SET_ERRORS`, `ROTATE` (a leftover line in a user copy is
+  ignored; the old "switch is not used" notes are gone).  Kept as settings of stages: `PHAS_TENS`, `INVARS` ("derived"),
+  `ANGLE` (default of the angle of "rotate"), `ADD_NOISE`, `err_pars`, `interp_pars`, `smooth_pars`, `decim_pars`.
+- New stages `"rhophas"` (apparent resistivity and phase, was always done at the end; switch `RHOPHAS`) and `"dplus"` (D+/rho+ test,
+  was `DPLUS`; also decides the D+ panel in the plots).  Their code is the former output-stage code, moved into the helpers
+  `_rhophas` and `_dplus`.  The former default is `["interpolate", "derived", "set_errors", "rhophas"]` (+ `"dplus"`).
+- `"derived"` is no longer appended automatically.  Without it the output has no `P`, `Zdet`, `Zssq`, `Zavg`, and
+  `mt_get_averages.py` skips such stations of the collection NPZ ("key absent").
+- Order checks before any station is processed: `derived` after `interpolate`/`smooth`/`decimate` (error), `rhophas`/`dplus` after
+  those and after `rotate` (error); warning if `rhophas`/`dplus` come before `set_errors`; note if `dplus` has no earlier
+  `derived`.  An empty list is allowed.
+- The workflow list of this copy got `"rhophas"` so that its output stays what it was (`RHOPHAS` was always on).
+- `ESTIMATE_ERRORS` (work in progress, stops the script if `True`) is unchanged and has no stage; its branch in the stage loop
+  is unreachable.
+- Not changed: `save_edi` writes the RHO/PHASE (and PT) blocks from `Z` whatever the stages are, and the plots compute rho/phase
+  from `Z`, so neither depends on `"rhophas"`.
+- Readme: sections "Settings and switches", "Processing sequence", "Rotation", the plot table and the stage headings updated.
+- Tested on 4 synthetic EDI files (different bands) with stubs for `h5py` and `pyproj` (HDF output and coordinate transforms
+  not exercised): `None` and `[]` leave `Z`, `Z_err`, `freq`, `T` as read and write no derived keys; the former default and the
+  workflow list of this copy give the same files as the script before the change (EDI byte for byte for the former default; NPZ keys
+  all equal except `P_err`, `Zdet_err`, `Zssq_err`, `Zavg_err`); each of `rotate`, `derived`, `rhophas`, `interpolate` alone does only
+  its own job; the order errors and warnings fire.  Those four error arrays are bootstrap estimates (`err_method="bootstrap"`,
+  `nsim=200`, unseeded generator in `compute_pt`, `compute_zdet`, `compute_zssq`, `compute_zavg`) and differ from run to run
+  also between two runs of the same script, so results are not bit-reproducible.
+AI-generated; review before use.
+
 ## 2026-12-21  Claude Sonnet 5.5 (Anthropic)
 
 The `WORKFLOW` block (header comment and list) moved from behind the `decim_pars` block to the top of the configuration,
 directly below the "Configuration" header, so that the processing sequence is the first thing to set.  The code lines are
 unchanged: the list is a literal, and its first use (`_stage_sequence`) comes after the whole configuration has been read.
 Comment changes inside the block: the defaults it refers to are "defined further down"; the stage parameters replace the
-defaults key by key; the key of the stage `"rotate"` is `"angle"` (lower case, as in `rotate_data`), with the advice to put it
-before `"set_errors"` (`rotate_data` rotates the error arrays like tensors); one rotate example; "switches above" now reads
-"switches below".  Readme: sections "Processing sequence" and "Rotation" extended accordingly.
+defaults key by key; the key of the stage `"rotate"` is `"angle"` (lower case, as in `rotate_data`), what the position of
+`"rotate"` before or after `"set_errors"` means for the errors, and the advice to rotate once with the total angle; one rotate
+example; "switches above" now reads "switches below".  Readme: sections "Processing sequence" and "Rotation" extended
+accordingly.  Needs the `data_proc.py` of the same date: `rotate_data` there no longer rotates the error arrays like tensors
+(wrong, even negative errors) but propagates them, see `data_proc_changelog.md`.
 AI-generated; review before use.
 
 ## 2026-12-19  Claude Sonnet 5.5 (Anthropic)

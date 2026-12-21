@@ -15,27 +15,29 @@ Change history: [mt_data_processor_changelog.md](mt_data_processor_changelog.md)
 
 ## Purpose
 
-Reads all `.edi` files from an input directory, computes derived quantities
-(phase tensor, impedance invariants, apparent resistivity/phase), optionally
-sets errors, estimates errors, interpolates, or rotates, then exports each
-station in one or more formats. A collection NPZ containing all stations is
-saved at the end.
+Reads all `.edi` files from an input directory, runs the processing stages
+listed in `WORKFLOW` (interpolate, smooth, decimate, rotate, derived quantities,
+set errors, apparent resistivity/phase, D+ test), then exports each station in
+one or more formats. A collection NPZ containing all stations is saved at the end.
+**Only the stages in `WORKFLOW` are run**; with `WORKFLOW = None` (or `[]`) nothing
+is done to the data, they are only read and written.
 
 ## Workflow
 
 1. **Read** all `.edi` files from `DATA_DIR_IN` via `data_proc.load_edi()`
    (with `MANUFACTURER = "auto"` the FT convention is detected per station and a
    summary table is printed), apply the FT correction.
-2. **Frequency grid** (`INTERPOLATE = True`): one preset grid for the survey,
+2. **Frequency grid** (stage `"interpolate"`): one preset grid for the survey,
    `data_proc.common_freq_grid()`; the report names the stations that get only
    part of it.
-3. **Per station** (with `WORKFLOW` set: **per stage**, see "Processing sequence" below):
-   interpolate onto the part of the grid that the station's
-   band covers (first, so that everything below lives on these frequencies),
-   phase tensor, invariants, errors (set / floor), rotation, rho/phi,
-   D+/rho+ test, then the exports and plots.  A station without any grid
-   frequency is skipped with a warning.
-4. **Coverage report** (when `INTERPOLATE`): stations per frequency, and
+3. **Stages** (`WORKFLOW`, **per stage over all stations**, see "Processing sequence"
+   below), in the order of the list and only those in the list: e.g. interpolate onto the
+   part of the grid that the station's band covers (first, so that everything below
+   lives on these frequencies), phase tensor and invariants (`"derived"`), errors
+   (`"set_errors"`), rotation, rho/phi (`"rhophas"`), D+/rho+ test (`"dplus"`).  A
+   station without any grid frequency is skipped with a warning.  With
+   `WORKFLOW = None` or `[]` this step does nothing.
+4. **Coverage report** (stage `"interpolate"`): stations per frequency, and
    `<COLL_NAME>_freq_coverage.csv` (0 = no data, 1 = data, 2 = extrapolated).
 5. **Export** each station in one or more formats (EDI, NPZ, HDF, MAT), and, with
    the token `observe`, one FEMTIC `observe.dat` for all stations.
@@ -58,21 +60,26 @@ saved at the end.
 | `FREQ_ORDER` | `"inc"` | Frequency order passed to `load_edi()`: `"inc"`, `"dec"`, or `"keep"`; the common grid follows it |
 | `MANUFACTURER` | `"metronix"` | `"metronix"`, `"phoenix"`, `"delta"`, or `"auto"` (detect e-iwt / e+iwt from the data; see below) |
 
-### Processing switches
+### Settings and switches
+
+What is done to the data is decided by `WORKFLOW` alone (see "Processing sequence"); since
+2026-12-21 there are no on/off switches for the stages (`INTERPOLATE`, `SET_ERRORS`, `ROTATE`,
+`RHOPHAS`, `DPLUS` are gone; a leftover line with one of them in a copy of the script does
+nothing).  The constants that remain are settings of a stage, or concern the output:
 
 | Constant | Default | Description |
 |----------|---------|-------------|
-| `PHAS_TENS` | `True` | Compute phase tensor via `compute_pt()` |
-| `INVARS` | `True` | Compute Zdet, Zssq, and Zavg invariants |
-| `DPLUS` | `True` | D+/rho+ test via `compute_rhoplus()` on Zxy, Zyx, Zdet; prints violation counts; stores results in `data_dict["dplus"]` |
-| `SET_ERRORS` | `False` | Override errors with fixed relative values |
-| `ESTIMATE_ERRORS` | `False` | Estimate errors from data (work in progress) |
-| `INTERPOLATE` | `False` | Interpolate to uniform frequency sampling |
-| `ROTATE` | `False` | Rotate impedance/tipper by a fixed angle |
+| `PHAS_TENS` | `True` | Stage `"derived"`: compute phase tensor via `compute_pt()` |
+| `INVARS` | `True` | Stage `"derived"`: compute Zdet, Zssq, and Zavg invariants |
+| `ANGLE` | `0.0` | Stage `"rotate"`: default of its angle [degrees]; `DEC_DEG` = `True` |
+| `ADD_NOISE`, `err_pars` | see below | Stage `"set_errors"` |
+| `interp_pars` | see below | Stage `"interpolate"` |
+| `smooth_pars`, `decim_pars` | see below | Stages `"smooth"`, `"decimate"` |
+| `ESTIMATE_ERRORS` | `False` | Estimate errors from data (work in progress; `True` stops the script, there is no stage for it) |
 | `PLOT` | `False` | Generate per-station diagnostic plots |
 | `STAT_FILE` | `True` | Use EDI filename (not station header) for output names |
 
-### Error configuration (when `SET_ERRORS = True` or `SET_ERROR_FLOORS = True`)
+### Error configuration (stage `"set_errors"`)
 
 ```python
 ADD_NOISE = False   # perturb data by N(0, σ); only valid with mode="fix"
@@ -81,14 +88,15 @@ err_pars = {
     "Z_rel_mode":   "ij",                    # "ij" or "ij*ii"
     "T_abs":        [0.03, 0.03],            # absolute tipper errors [Tx, Ty]
     "PT_abs":       [0.1, 0.1, 0.1, 0.1],   # absolute PT errors [xx, xy, yx, yy]
+    "mode":         "fix",                   # or "floor"
     "add_noise":    ADD_NOISE,
     "random_state": rng,                     # module-level Generator; seed for reproducibility
 }
 ```
 
-Passed as `set_errors(data_dict, mode="fix", **err_pars)` or `mode="floor"`.
-`SET_ERRORS` and `SET_ERROR_FLOORS` are independent and can both be active
-(floor applied after set).
+Passed as `set_errors(data_dict, **err_pars)`, with `mode="fix"` or `mode="floor"` taken from
+`err_pars` (or from the parameters of the stage: `("set_errors", {"mode": "floor"})`); the stage
+may appear twice in the list, e.g. a `"fix"` and then a `"floor"` pass.
 
 When `ADD_NOISE = True`, each data array is perturbed by independent Gaussian
 noise drawn from N(0, σ), where σ is the fixed error level computed for that
@@ -120,7 +128,7 @@ all data are e-iwt: keep `ftc_pars["from_convention"] = "e-iwt"`, otherwise
 the data are flipped twice.  Files written by this script carry the line
 `Fourier convention of Z and T: exp(-iwt)` in `>INFO`.
 
-### Interpolation (when `INTERPOLATE = True`)
+### Interpolation (stage `"interpolate"`)
 
 All inversions are parallelised per frequency, so the stations are put on **one
 preset grid**, and each station is written on the part of it that its own band
@@ -172,10 +180,13 @@ interp_pars = {
 
 ### Processing sequence (`WORKFLOW`), smoothing and decimation
 
-`WORKFLOW = None` (default) runs the stages in the fixed order of the switches, as before (checked: all output files of a test
-set are identical to those of the version of 2026-12-13, for several switch settings).  With a **list** the stages run in
+**Only the stages in `WORKFLOW` are run** (since 2026-12-21).  `WORKFLOW = None` (or `[]`) means that nothing is done: the data
+are read and written (`OUT_FILES`, `PLOT`, the `observe` export, the collection NPZ) as they are; the script says so
+(`Processing sequence: none`).  With a **list** the stages run in
 that order, each one over all stations before the next one starts (so a survey-wide grid is known to a later
-`decimate`); `INTERPOLATE`, `SET_ERRORS` and `ROTATE` are then not used (a note says so).  An entry is `"name"` or
+`decimate`).  The old fixed-order mode (switches `INTERPOLATE`, `SET_ERRORS`, `ROTATE`) and the stages that were always run at
+the end (rho/phi, D+ test) are gone; to get what the former `WORKFLOW = None` did, use
+`["interpolate", "derived", "set_errors", "rhophas"]` (with `"dplus"` added for the former `DPLUS = True`).  An entry is `"name"` or
 `("name", {parameters})`; the parameters replace the defaults of the stage **key by key** (a key that is not given keeps its
 default; the keys are the lower-case keywords of the function behind the stage), and a stage may appear several times.
 In the script the `WORKFLOW` block is the first item of the configuration section (since 2026-12-21); the defaults it refers to
@@ -187,10 +198,17 @@ In the script the `WORKFLOW` block is the first item of the configuration sectio
 | `"smooth"` | `smooth_pars` | `smooth_data`: `method` `"gcv"` or `"savgol"`, `gcv_alpha`, `z_normalise`, `window_decades`, `polyorder` |
 | `"decimate"` | `decim_pars` | `decimate_data`: `step` (every n-th frequency of the grid) or `freqs` |
 | `"rotate"` | `ANGLE` | `rotate_data`: key `angle` [degrees] (default `ANGLE`), e.g. `("rotate", {"angle": 30.0})` |
-| `"derived"` | `PHAS_TENS`, `INVARS` | phase tensor, invariants (`Zdet`, `Zssq`, `Zavg`) |
+| `"derived"` | `PHAS_TENS`, `INVARS` | phase tensor, invariants (`Zdet`, `Zssq`, `Zavg`); without this stage there are no `P`, `Zdet`, `Zssq`, `Zavg` in the output, and the collection NPZ cannot be used by `mt_get_averages.py` (it skips such stations) |
 | `"set_errors"` | `err_pars` | `set_errors` |
+| `"rhophas"` | - | apparent resistivity and phase with errors (`rho`, `phi`, `rho_err`, `phi_err`, `compute_rhophas`) of the `Z` it sees |
+| `"dplus"` | - | D+/rho+ test (`compute_rhoplus`) of Zxy, Zyx, and of Zdet if `"derived"` ran before; prints the violation counts, stores the result in `data_dict["dplus"]`, adds the D+ panel to the plots |
 
-Rho/phi and the D+ test are always computed at the end.
+Neither `"rhophas"` nor `"dplus"` is run unless it is in the list; the list in the script as delivered is
+`[("smooth", {"method": "gcv"}), "interpolate", "derived"]`.  Put `"rhophas"` and `"dplus"` after all stages that change `Z` (after `"set_errors"` if the new errors are to be in them).  The EDI
+files written by `save_edi` carry RHO/PHASE value blocks computed from `Z` in any case, whether `"rhophas"` is in the list or not
+(they are not an error-carrying product of the stage); the `RHO*.VAR` / `PHASE*.VAR` blocks are written only after the stage, and the
+phase-tensor blocks only after `"derived"`.  The stage decides whether `rho`/`phi` and their errors are stored in the NPZ/HDF/MAT
+files and the collection.  The plots compute rho/phase from `Z` themselves, so they do not need the stage.
 
 **Suggested sequence** (smoothing noisy data, then a coarse grid):
 
@@ -215,31 +233,36 @@ WORKFLOW = [("interpolate", {"freq_per_dec": 20, "n_freq": None, "extrap_decades
 
 Rules, checked before any station is processed (an error stops with a message):
 
-- `derived` must come after `interpolate`, `smooth` and `decimate` (it belongs to the data of that moment); it is run at the end if it
-  is not in the list.  Put it before `set_errors` if `PT_abs` is to be applied (a warning otherwise).
+- `derived`, `rhophas` and `dplus` must come after `interpolate`, `smooth` and `decimate`, and `rhophas` and `dplus` also after `rotate`
+  (they belong to the data of that moment; an error stops the script).  `derived` is **not** added automatically any more.  Put it
+  before `set_errors` if `PT_abs` is to be applied, and `rhophas` / `dplus` after `set_errors` (a warning otherwise); a `dplus`
+  without an earlier `derived` has no Zdet test (a note says so).
 - `decimate` without `freqs` needs an earlier `interpolate`.
-- Unknown stage names, `smooth` / `interp_method` names and an empty list stop the script.
+- Unknown stage names, `smooth` / `interp_method` names and a `WORKFLOW` that is neither `None` nor a list stop the script.  An
+  empty list is allowed (nothing is done).  An input directory without EDI files stops the script (message of `get_edi_list`).
 - A station that cannot be smoothed (fewer than 5 frequencies, or no equal spacing for `savgol`) is kept unsmoothed with a
   warning; if no station can be smoothed, the script stops.
 - The errors are not changed by `smooth` or `decimate`; `extrapolated` flags set by an earlier `interpolate` are kept by a later one.
 - The smoothing report lists, per station, the largest change of Z in units of the standard deviation and of T in absolute value.
 
-### Rotation (`ROTATE = True`, or the stage `"rotate"` of `WORKFLOW`)
+### Rotation (stage `"rotate"` of `WORKFLOW`)
 
 ```python
 ANGLE = 0.0
 DEC_DEG = True
 ```
 
-`ROTATE` belongs to the fixed order (`WORKFLOW = None`), where the rotation is the last stage.  With a `WORKFLOW` list `ROTATE`
-is not used (a note says so if it is `True`): the stage `"rotate"` runs where it stands in the list, and `ANGLE` is only the
-default of its angle.  `("rotate", {"angle": 30.0})` replaces it for that stage; the key is lower case as in `rotate_data`
+The stage `"rotate"` runs where it stands in the list, and `ANGLE` is only the default of its angle (there is no `ROTATE`
+switch any more).  `("rotate", {"angle": 30.0})` replaces it for that stage; the key is lower case as in `rotate_data`
 (`"ANGLE"` as a key stops the script with a `TypeError`).  A `WORKFLOW` without a `"rotate"` entry does not rotate, whatever
 `ANGLE` is.
 
-`rotate_data` rotates `Z`, `T`, `P` and their error arrays; the invariants `Zdet`, `Zssq`, `Zavg` are rotation invariants and are
-not touched.  The error arrays are rotated like tensors (`R E R^T`), which can give negative entries, so put `"rotate"` before
-`"set_errors"` in a list, so that the errors are set on the rotated `Z` (the fixed order rotates last, after the errors).
+`rotate_data` rotates `Z`, `T`, `P` and propagates their error arrays (first order, components taken as uncorrelated; see
+`data_proc_readme.md`, "Rotation"); the invariants `Zdet`, `Zssq`, `Zavg` are rotation invariants and are not touched.  Where
+`"rotate"` stands relative to `"set_errors"` matters for the errors: before it, the errors are set on the rotated `Z` (relative to
+the rotated components); after it, the errors set on the unrotated `Z` are propagated.  Use **one** `"rotate"`
+stage with the total angle: two rotations give the same data, but not the same errors.  This needs the `data_proc.py` of
+2026-12-21 or later; older versions rotated the error arrays like tensors, which gave wrong and even negative errors.
 
 ## Output formats
 
@@ -292,8 +315,18 @@ OBS_INVALID_SE = -1.0                   # error written for a marked component (
   frequencies) are marked in `"mark"` and written as 0 in `"drop"`; FEMTIC does not
   use them either way.  A frequency with nothing usable is always left out.  The script
   prints the counts per station.  Invalid values reach this stage only with
-  `DROP_INVALID = False`, which must not be combined with `INTERPOLATE`
+  `DROP_INVALID = False`, which must not be combined with the stage `"interpolate"`
   (the 1e32 markers would go into the spline; the script warns).
+- **Zeros in the SE columns.**  The writer takes the square root of a variance only after clamping it at 0, so a
+  **negative variance** (or standard deviation) in `Z_err` is written as `SE = 0` (`"mark"`: `OBS_INVALID_SE`).  FEMTIC does
+  not use a component whose SE is not `> 0`, so those data are lost.  A negative variance is not a property of the data: it
+  comes from a step before the output.  Known cause: `rotate_data` of `data_proc.py` before 2026-12-21 rotated the error arrays
+  like a tensor (`R V R^T`), which gives negative variances for a rotation of a few degrees (test on `ANNE.edi`, rotation 11 deg:
+  16 of 116 variances negative, all in Zyx and Zyy, written as 16 zero-SE pairs); with the current `data_proc.py` none are
+  negative.  Besides the zeros, a negative variance gives NaN (`1.0E32`) in `rho_err`, `phi_err` and the phase-tensor errors.
+  The script prints a **WARNING** with the number of negative values before the file is written (a `NOTE` for exact zeros, which
+  come from components that were invalid at all frequencies).  Check `Z_err` in the NPZ (`(Z_err < 0).sum()`), and rotate with
+  the current `data_proc.py`.
 
 ### Invalid data in the written EDIs
 
@@ -369,16 +402,16 @@ EDIT_HAS_ELEC = None
 
 ## Diagnostic plots (when `PLOT = True`)
 
-A 3×2 subplot figure is generated per station (4×2 when `DPLUS = True`) showing:
+A 3×2 subplot figure is generated per station (4×2 when the stage `"dplus"` is in `WORKFLOW`) showing:
 
 | Row | Left | Right |
 |-----|------|-------|
 | 1 | ρ_a (xy, yx) | Phase (xy, yx) |
 | 2 | ρ_a (xx, yy) | Phase (xx, yy) |
-| 3 *(DPLUS only)* | D+/rho+ test (xy, yx) | *(hidden)* |
+| 3 *(stage `"dplus"` only)* | D+/rho+ test (xy, yx) | *(hidden)* |
 | 3 (or 4) | Tipper | Phase tensor |
 
-`nrows` is computed as `3 + (1 if DPLUS else 0)` so the figure height scales
+`nrows` is computed as `3 + (1 if RUN_DPLUS else 0)` (`RUN_DPLUS` is true if `"dplus"` is in the list) so the figure height scales
 automatically.  Per-panel `ylim` overrides are passed as `**{**PLTARGS, "ylim": (...)}` —
 the shared `PLTARGS` dict is never mutated between calls.
 
