@@ -50,6 +50,9 @@ copy, the script can later be reduced to a thin wrapper around this module
 | `format_site_outliers(info, res)`, `format_site_csv(info, res)`, `outlier_summary(res)`, `plot_site_outliers(info, res, *, title, name_case, max_labels, parts)` | table, CSV, the lines that say how the limits were found, and the figure (`parts`: `"both"`, `"sites"`, `"hist"`) |
 | `plot_residual_histograms(..., bands=None)`, `plot_qq_bands(..., bands=None)` | `bands`: indices of the panels to draw (0 = all bands); `None` = all |
 | `named_site_info(ds, *, site_dat, search_dirs, id_offset, match, tol)` | `site_nrms(ds)` with the site names of `site.dat` (shared by `"curves"` and `"outliers"`) |
+| `assign_sites(ds, sites, *, match="auto", tol=15.0, offset=0)`, `spread_colocated(info, id_to_site, sites, tol)`, `find_site_dat(spec, search_dirs)` | for every row of `ds` the index of the site of `site.dat` (`sites` = dicts as of `femtic.read_site_dat`), -1 = none; by position (`match_sites_by_coords`; two stations at one place get two entries), or by id (sitenum + offset); first `site.dat` of a list of directories (2026-12-19, from `femtic_plot_sitemap.py`) |
+| `row_residuals(ds)`, `nrms_pooled(r_re, r_im, mask)`, `nrms_per_site(r_re, r_im, mask, site_index, n_sites)` | error-normalized residuals of the real and imaginary parts of every row, and the nRMS of selected rows (together, or per site index) |
+| `select_bands(freq, *, per_decade, axis, min_n, label=None)`, `NO_STATION_POSITION` | `label` = function `(k, per_decade, axis) -> text` for the band labels; the data types whose x / y is no station position |
 
 Only the five functions that used the settings (`_curves_cfg`, `run_curves`,
 `run_nrms_histogram`, `process_runs`, and the former `main`) changed their

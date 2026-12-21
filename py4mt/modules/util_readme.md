@@ -463,6 +463,27 @@ not used here.
 
 ---
 
+## Polylines, images and figure helpers of the plot scripts
+
+Moved in from `femtic_plot_sitemap.py` on 2026-12-19 (code unchanged; see the changelog). They need numpy, and
+matplotlib, tifffile or Pillow, and pyproj only where the function says so; each is imported when it is used.
+
+| Function | Purpose |
+|---|---|
+| `read_geometry_file(path)` | `(parts, geographic)` of a polyline file by its extension: `.geojson` / `.json`, `.kml` / `.kmz` (lon, lat; `geographic = True`), else text (GMT multi-segment). A part is `dict(xy, closed)` |
+| `read_text_polylines(path)`, `read_geojson_polylines(path)`, `read_kml_polylines(path)` | the three readers |
+| `clip_polyline(x, y, box, cum=None)`, `clip_polygon(x, y, box)` | the parts of a polyline, or the polygon, inside the box `(xa, xb, ya, yb)` |
+| `read_geotiff_image(path)` | pixels (RGBA, uint8) and georeferencing of an RGB, RGBA, grey or palette GeoTIFF from its own tags (tifffile, else Pillow); elevation data, rotated, south-up or control-point images are refused with a message (`ValueError`) |
+| `image_for_map(raster, bbox, max_pixels)` | the part of such an image for a map box, as `dict(img, extent)`; averaged in blocks when reduced, `None` if the image does not cover the box; a projected image is warped with pyproj |
+| `geotiff_georef(tags, label)` | `dict(x0, y0, dx, dy, geographic, epsg)` from the GeoTIFF tags |
+| `settle_layout(fig, passes=4)`, `layout_pass(fig)` | run the constrained layout until the axes no longer move, so that a saved figure is not cut |
+| `save_figure(fig, stem, formats, dpi)` | `stem.<fmt>` for every format; returns the names |
+| `wrap_credit(text, width_in, fontsize)`, `nice_length(target)`, `missing_fonts(family)` | a credit line broken to a width; the largest 1, 2, 5 x 10^k <= target; the names in `family` that matplotlib cannot find |
+| `make_norm(values, *, vmin, vmax, reference, floor=0.0, name=..., say=print)` | `(norm, extend)`: a two-slope colour scale centred on `reference`, or a linear one; `extend` for the colour bar arrows |
+| `add_sized_colorbar(fig, mappable, axes, *, location, shrink, extend, label, length_cm=None, width_cm=None, label_fontsize=None, tick_fontsize=None, ticks=None, say=print, say_once=None)` | a colour bar with a length and a width in cm (the figure is laid out and the bar made again until it is within 1 % of the size); class ticks with `ticks=(positions, texts)` |
+
+---
+
 ## Provenance
 
 Change history: [util_changelog.md](util_changelog.md)

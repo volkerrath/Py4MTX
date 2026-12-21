@@ -81,7 +81,8 @@ print(titstrng + "\n\n")
 
 #: Directory with the run directories; the same as ENSEMBLE_DIR of
 #: femtic_initial_prep.py.
-ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/sabancaya2026/initial_nodist/"
+# ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/sabancaya2026/initial_nodist/"
+ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/krafla2026/initial_dist/"
 #: Run directories are <ENSEMBLE_DIR><ENSEMBLE_NAME>*, as made by
 #: femtic_initial_prep.py.
 ENSEMBLE_NAME = "ini_"

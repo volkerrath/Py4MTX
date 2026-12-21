@@ -4,6 +4,28 @@ Change history of `femtic_misfit.py` and its readme `femtic_misfit_readme.md`.
 Older entries were moved here unchanged from the module docstring and the readme on 2026-12-19;
 both now keep only algorithm, usage and provenance.
 
+## 2026-12-19  Claude Sonnet 5.5 (Anthropic) -- site assignment and residual helpers moved in from femtic_plot_sitemap.py
+
+Request: "afterwards go through plot_sitemap, and check which reusable helper functions can be taken from/put to modules (probably femtic or util) an imported from there." (carried out for the part of the report `femtic_plot_sitemap_helpers.md` that needs no decision.)
+
+- New: `find_site_dat(spec, search_dirs)`, `spread_colocated(info, id_to_site, sites, tol)`,
+  `assign_sites(ds, sites, *, match, tol, offset)` (index of the site.dat site for every row of a data set; uses
+  `match_sites_by_coords`; several site ids at one place get the entries of site.dat in order),
+  `row_residuals(ds)`, `nrms_pooled(r_re, r_im, mask)`, `nrms_per_site(r_re, r_im, mask, site_index, n_sites)`.
+  The code is the script's; only the names of this module replace `fm.` (`NO_STATION_POSITION`, `REAL_ONLY_TYPES`,
+  `match_sites_by_coords`).
+- New public name `NO_STATION_POSITION` (the private `_NO_STATION_POSITION` stays as an alias).
+- `select_bands(..., label=None)`: new keyword; `label` is a function `(k, per_decade, axis) -> text` for the band
+  labels (default: `band_label`, as before). The script uses it for labels like "100 - 1000 s" (`band_label` gives
+  "100 - 1e+03 s").
+- Nothing else in the module was changed; `site_nrms` still has its own copy of the arithmetic of `row_residuals`
+  (the two give the same numbers; not merged, to keep `site_nrms` as it is).
+- Tested: with these functions imported, `femtic_plot_sitemap.py` gives the same figures (pixel for pixel), tables and
+  messages as before in 37 runs (among them site matching by position and by id, with offset, and bands per decade
+  and per half decade, period and frequency) and passes its 13 test suites.
+- Not run: a real HDF5 results file (a stand-in reader was used), `test_femtic_misfit.py`.
+AI-generated; review before use.
+
 ## 2026-12-19  Claude Sonnet 5.5 (Anthropic)
 
 Change history split out of the readme and the module docstring into this file. They now keep only algorithm,

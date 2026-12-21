@@ -61,7 +61,7 @@ import os
 import re
 import sys
 from types import SimpleNamespace
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
@@ -564,7 +564,8 @@ def align_members(datas: Sequence[dict]) -> List[np.ndarray]:
     return [np.array([m[key] for key in common], dtype=np.int64) for m in maps]
 
 
-_NO_STATION_POSITION = ("HTF", "NMT")   # x / y is not the position of one station
+NO_STATION_POSITION = ("HTF", "NMT")    # x / y is not the position of one station
+_NO_STATION_POSITION = NO_STATION_POSITION   # the old, private name
 
 
 def _tol_m(value: float, name: str) -> float:
@@ -1028,12 +1029,15 @@ def band_label(k: int, *, per_decade: int, axis: str) -> str:
 
 
 def select_bands(freq: np.ndarray, *, per_decade: int, axis: str,
-                 min_n: int) -> List[Tuple[str, np.ndarray]]:
+                 min_n: int, label: Optional[Callable[[int, int, str], str]] = None
+                 ) -> List[Tuple[str, np.ndarray]]:
     """[("all bands", mask), (band label, mask), ...]; sparse bands dropped.
 
     The bands run from short to long period: for axis="period" with the
     period increasing, for axis="frequency" with the frequency decreasing
     (2026-11-11; before, frequency bands ran from low to high frequency).
+    `label` = None: the text of band_label; or a function (k, per_decade, axis)
+    -> text (2026-12-19).
     """
     bidx = band_index(freq, per_decade=per_decade, axis=axis)
     sel = [("all bands", np.ones(freq.size, bool))]
@@ -1043,7 +1047,8 @@ def select_bands(freq: np.ndarray, *, per_decade: int, axis: str,
     for k in ks:
         m = bidx == k
         if np.count_nonzero(m) >= min_n:
-            sel.append((band_label(int(k), per_decade=per_decade, axis=axis), m))
+            sel.append((band_label(int(k), per_decade=per_decade, axis=axis) if label is None
+                        else label(int(k), per_decade, axis), m))
     return sel
 
 
@@ -3685,3 +3690,164 @@ def run(opts, argv: Sequence[str] = (), mode: str = "ensemble") -> int:
     if mode == "ensemble":
         return run_ensemble(opts, argv)
     raise ValueError(f"femtic_misfit.run: mode must be 'single' or 'ensemble', got {mode!r}")
+
+
+# ---------------------------------------------------------------------------
+# Sites of site.dat for the site ids of a data set, and nRMS of selected rows
+# (moved from femtic_plot_sitemap.py on 2026-12-19; code unchanged except for the names of this module)
+# ---------------------------------------------------------------------------
+
+def find_site_dat(spec: Optional[str], search_dirs: Sequence[str]) -> Optional[str]:
+    """spec "auto": the first site.dat in `search_dirs`; a path: as given; None / "": None."""
+    if not spec:
+        return None
+    if spec != "auto":
+        return spec if os.path.isfile(spec) else None
+    for d in search_dirs:
+        p = os.path.join(d, "site.dat")
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def spread_colocated(info: Dict[int, dict], id_to_site: Dict[int, int],
+                     sites: Sequence[Dict[str, Any]], tol: float) -> int:
+    """
+    Several site ids at exactly one position (in the results file) were all given
+    the same nearest site.dat entry. If site.dat has several entries within `tol`
+    of that one (two stations at one place), the ids, in ascending order, get
+    these entries in order of their sitenum, skipping entries that other ids use;
+    ids left over stay on the nearest entry. Changes `id_to_site` in place and
+    returns the number of ids moved.
+    """
+    groups: Dict[Tuple[float, float], List[int]] = {}
+    for sid_, p in info.items():
+        if sid_ in id_to_site:
+            groups.setdefault((round(p["x"], 2), round(p["y"], 2)), []).append(sid_)
+    moved = 0
+    for ids in groups.values():
+        ids = sorted(ids)
+        j0 = id_to_site[ids[0]]
+        if len(ids) < 2 or any(id_to_site[i] != j0 for i in ids):
+            continue
+        e0, n0 = float(sites[j0]["easting"]), float(sites[j0]["northing"])
+        used = {j for i, j in id_to_site.items() if i not in ids}
+        cand = sorted((k for k, s_ in enumerate(sites)
+                       if k not in used and math.hypot(float(s_["easting"]) - e0,
+                                                       float(s_["northing"]) - n0) <= tol),
+                      key=lambda k: (int(sites[k]["sitenum"]), k))
+        for i, k in zip(ids, cand):
+            if id_to_site[i] != k:
+                id_to_site[i] = k
+                moved += 1
+    return moved
+
+
+def assign_sites(ds: dict, sites: Sequence[Dict[str, Any]], *, match: str = "auto",
+                 tol: float = 15.0, offset: int = 0) -> Tuple[np.ndarray, dict]:
+    """
+    Index of the site.dat site (position in `sites`) for every row of `ds`,
+    -1 = not assigned.
+
+    match "coords": by position (match_sites_by_coords, using the
+    first row of each site id; data types without a station position, HTF and
+    NMT, are never assigned); "id": site_id = sitenum + offset; "auto": by
+    position, by id only if no row has a position. Several site ids at one
+    place (MT and VTF) get the same site, unless site.dat has several entries
+    there (two stations at one place): then the ids, in ascending order, get
+    these entries in order of their sitenum (spread_colocated).
+
+    Returns (site_index, stats) with stats = n_ids, n_hit, n_sites, n_rows,
+    n_unassigned_rows, mode, id_to_site ({site id: index}), unmatched (ids),
+    and for "coords" also frame, shift, dmax, n_spread (ids moved by
+    spread_colocated).
+    """
+    sid = np.asarray(ds["site_id"]).astype(np.int64)
+    dn = np.asarray(ds["datatype_name"])
+    x = np.asarray(ds["site_x"], float)
+    y = np.asarray(ds["site_y"], float)
+    station = ~np.isin(dn, NO_STATION_POSITION)        # rows that belong to one station
+    has_pos = station & np.isfinite(x) & np.isfinite(y)
+
+    ids_u = np.unique(sid[station])
+    info: Dict[int, dict] = {}
+    if has_pos.any():
+        u, first = np.unique(sid[has_pos], return_index=True)
+        rows = np.flatnonzero(has_pos)[first]
+        info = {int(s): dict(x=float(x[r]), y=float(y[r])) for s, r in zip(u, rows)}
+
+    mode = match
+    if mode == "auto":
+        mode = "coords" if info else "id"
+    stats: Dict[str, Any] = dict(mode=mode, frame="", shift=(float("nan"), float("nan")),
+                                 dmax=float("nan"))
+    id_to_site: Dict[int, int] = {}
+    if mode == "coords":
+        sites_xy = [(str(j), int(s["sitenum"]), float(s["easting"]), float(s["northing"]))
+                    for j, s in enumerate(sites)]
+        names, st = match_sites_by_coords(info, sites_xy, float(tol))
+        id_to_site = {int(k): int(v) for k, v in names.items()}
+        stats.update(frame=st["frame"], shift=st["shift"], dmax=st["dmax"],
+                     n_spread=spread_colocated(info, id_to_site, sites, float(tol)))
+    else:
+        by_num: Dict[int, int] = {}
+        for j, s in enumerate(sites):
+            by_num.setdefault(int(s["sitenum"]) + int(offset), j)
+        id_to_site = {int(s): by_num[int(s)] for s in ids_u if int(s) in by_num}
+
+    uniq, inv = np.unique(sid, return_inverse=True)
+    lut = np.array([id_to_site.get(int(u_), -1) for u_ in uniq], dtype=np.int64)
+    site_index = lut[inv]
+    site_index[~station] = -1
+    stats.update(
+        n_ids=int(ids_u.size), n_hit=int(sum(1 for s in ids_u if int(s) in id_to_site)),
+        n_sites=len(set(id_to_site.values())), n_rows=int(sid.size),
+        n_unassigned_rows=int(np.count_nonzero(site_index < 0)),
+        id_to_site=id_to_site,
+        unmatched=[int(s) for s in ids_u if int(s) not in id_to_site])
+    return site_index, stats
+
+
+def row_residuals(ds: dict) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    Error-normalized residuals (obs - cal) / err of the real and the imaginary
+    parts, one value per row; NaN where not usable (non-finite value, err <= 0,
+    and the imaginary part of real-valued data types). The same arithmetic as
+    site_nrms (calculated response = ref_re / ref_im).
+    """
+    n = np.asarray(ds["freq"]).size
+    cpx = ~np.isin(ds["datatype_name"], REAL_ONLY_TYPES)
+    out = []
+    for ko, kr, ke, msk in (("obs_re", "ref_re", "err_re", np.ones(n, bool)),
+                            ("obs_im", "ref_im", "err_im", cpx)):
+        obs, ref, err = (np.asarray(ds[k], float) for k in (ko, kr, ke))
+        ok = msk & np.isfinite(err) & (err > 0.0) & np.isfinite(obs) & np.isfinite(ref)
+        r = np.full(n, np.nan)
+        r[ok] = (obs[ok] - ref[ok]) / err[ok]
+        out.append(r)
+    return out[0], out[1]
+
+
+def nrms_pooled(r_re: np.ndarray, r_im: np.ndarray, mask: np.ndarray) -> Tuple[int, float]:
+    """(number of values, nRMS) of the residuals of the rows in `mask`."""
+    r = np.concatenate([r_re[mask], r_im[mask]])
+    r = r[np.isfinite(r)]
+    if r.size == 0:
+        return 0, float("nan")
+    return int(r.size), float(np.sqrt(np.mean(r * r)))
+
+
+def nrms_per_site(r_re: np.ndarray, r_im: np.ndarray, mask: np.ndarray,
+                  site_index: np.ndarray, n_sites: int) -> Tuple[np.ndarray, np.ndarray]:
+    """(number of values, nRMS) per site index; NaN nRMS where a site has no value."""
+    rows = mask & (site_index >= 0)
+    s2 = np.zeros(n_sites)
+    cnt = np.zeros(n_sites, dtype=np.int64)
+    for r in (r_re, r_im):
+        ok = rows & np.isfinite(r)
+        s2 += np.bincount(site_index[ok], weights=r[ok] ** 2, minlength=n_sites)
+        cnt += np.bincount(site_index[ok], minlength=n_sites)
+    nr = np.full(n_sites, np.nan)
+    has = cnt > 0
+    nr[has] = np.sqrt(s2[has] / cnt[has])
+    return cnt, nr

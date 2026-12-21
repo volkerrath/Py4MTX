@@ -223,7 +223,7 @@ ENSEMBLE_INDEX_RANGE = None
 #: nothing else. Only a run whose ensemble is not the converged one gets a
 #: suffix on ENSEMBLE_PREFIX (ENS_PERTURBED_SUFFIX / ENS_INITIAL_SUFFIX) and has
 #: COMPUTE_SIMRC switched off. <P>_stored_models lists what the file holds.
-ENS_MODEL_SOURCE = "both"  # str or list of "converged" | "perturbed" | "initial" | "reference" | "both" | "all"
+ENS_MODEL_SOURCE = "all"  # str or list of "converged" | "perturbed" | "initial" | "reference" | "both" | "all"
 
 #: File of the perturbed reference inside each member directory.
 #: femtic_rto_prep.py writes the RTO draw to "referencemodel.dat" (a real

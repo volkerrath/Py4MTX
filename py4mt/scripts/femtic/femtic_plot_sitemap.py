@@ -24,7 +24,8 @@ gets its default one, a measure of a block that is off is not made.
 
 Site labels: SITE_LABEL_SUB (a regular expression) and SITE_LABEL_SLICE (a Python slice) write
 only a part of the site names next to the icons, e.g. without the last three characters
-(0, -3); the tables keep the full names (see "Site labels" in the readme). Their size,
+(0, -3); SITE_LABEL_CASE writes them in "upper" or "lower" case (after the other two); the
+tables keep the names as written in site.dat (see "Site labels" in the readme). Their size,
 weight and colour are LABEL_FONTSIZE, LABEL_FONTWEIGHT and LABEL_COLOR. LABEL_BY_BLOCK gives
 each plot (sites, nrms, distortion, waldim, pt) its own values of these settings; what it
 names for a plot wins over the settings above and over the command line.
@@ -32,6 +33,9 @@ names for a plot wins over the settings above and over the command line.
 Layout: PANEL_FIT cuts every figure to its maps (PANEL_SIZE is the size it starts from)
 and PANEL_SHARE_AXES writes tick labels and axis titles on the outer panels only; the
 layout is settled before the figure is saved (see "Layout of the pages" in the readme).
+PANEL_COLS is the largest number of columns: a page with fewer panels has fewer columns, and
+with PANEL_COLS_ADAPT (default) a page of more panels has as few columns as the same number
+of rows needs (4 panels with PANEL_COLS = 3 are 2 x 2, not 3 + 1).
 
 Sites map (ACTIVATE_SITES): the positions of the sites on the DEM, as icons of
 one colour, with the profiles and lines. The sites are those of the FEMTIC runs
@@ -74,6 +78,8 @@ What it does
    rasterio. Other sources: the AWS Terrain Tiles ("skadi"), tiles of your
    own ("tiles"), one file ("file": GeoTIFF with rasterio, .npz with lon,
    lat, z, or an .hgt tile), or none ("none"). It is shown as a shaded relief.
+   Instead of the relief a georeferenced image can be the basemap
+   (BASEMAP_IMAGE: a geological map, an air photo; see "Image as basemap").
 5. One figure per page (PAGE_BY): the panels are the maps of the selections,
    the sites drawn as icons coloured by their nRMS (colour map CMAP_NRMS,
    limits NRMS_VMIN / NRMS_VMAX, one colour scale for all pages; values
@@ -245,6 +251,28 @@ drawing order, halo and markers (profiles also texts, ticks, swath and rings);
 a key that is not given takes the setting PROFILE_* / LINE_*. A profile or line
 that lies outside the map is named in a warning, with a note if it would be on
 the map with longitude and latitude exchanged.
+Markers (MARKERS, a list of dicts like PROFILES and LINES) are symbols for boreholes,
+warm springs and the like: one dict per group of points that share a symbol, with
+`points` = [(a, b), (a, b, "name"), ...] or a text / GeoJSON `file`, `label` for the
+legend, `coords` = "lonlat", "latlon", "utm" (km in the settings) or "model" (km), and the
+symbol, size, colours, edge, opacity, drawing order and the style of the names, all as
+keys of the dict (a key that is not given takes the setting MARKER_*). The converted
+positions are written to <OUTPUT_BASENAME>_markers.csv (lon / lat, UTM, model x / y).
+Points outside the map are not shown and are named in a warning
+(MAP_INCLUDE_MARKERS = True makes the map box include them).
+Texts (TEXTS, a list of dicts as MARKERS) write names of places, faults, the lake or
+rock units on the map, possibly rotated: one dict is one text, `text` at `at`, or a
+group of texts with one style, `points` = [(a, b, "text"), (a, b, "text", rotation)]
+or a `file` (name = text); `coords` as for markers; `rotation` [deg, counter-clockwise
+on the figure, about the anchor], `ha` / `va` (where the anchor lies in the text),
+fontsize, weight, style, colour, opacity, halo, a box behind the text, all as keys of the
+dict (a key that is not given takes the setting TEXT_*). Texts whose anchor is outside
+the map are not drawn and are named in a warning.
+Panels: a figure of the results has one map per selection; profiles, lines, markers and
+texts are drawn on every one unless the key `panels` of their entry (or the setting
+PROFILE_PANELS, LINE_PANELS, MARKER_PANELS, TEXT_PANELS) says "first", "last", a
+number (1 = first, -1 = last) or a list of these, e.g. the markers and the legend in the
+first map only. The legend (first panel) lists what is drawn in the first panel.
 Profiles and lines are cut at the map
 box made smaller by OVERLAY_CUT_MARGIN_KM (default 1 km), so that both ends of a
 cut profile are inside the map; the tick distances and the tables still refer to
@@ -315,6 +343,26 @@ line of the maps (DEM_CREDIT = "auto") is the notice that the Copernicus
 licence asks for, or a note on the AWS Terrain Tiles; check the terms of any
 other source you use.
 
+Image as basemap
+----------------
+BASEMAP_IMAGE = "annecy_geol50.tif" draws a georeferenced image instead of the shaded
+relief: a geological map (e.g. the WMS export of BRGM's 1:50 000 map), an air photo or a
+scanned map. The DEM is then not loaded (no download); BASEMAP_IMAGE_DEM = True draws it
+below the image, which is useful with BASEMAP_IMAGE_ALPHA < 1. The file is a north-up GeoTIFF
+with grey, palette, RGB or RGBA pixels (an alpha band makes parts of it transparent; 8 and
+16 bit). Any geographic coordinate system (lon, lat; EPSG:4326, 4258, ...) is used as it is,
+an image in a projected one (Lambert-93, UTM, ...) is warped to lon / lat (needs pyproj); the
+georeferencing is read from the file's own GeoTIFF tags (tifffile, or Pillow if tifffile is
+missing or cannot decode the file), so no GDAL or rasterio is needed. Only the part that the
+map needs is used, reduced to at most BASEMAP_IMAGE_MAX_PIXELS pixels per side (every panel of
+a PDF carries its own copy of the image: a lower value makes smaller files). A file that cannot
+be read, or does not cover the map, gives a warning and a map without basemap; a map larger than
+the image leaves the rest blank. The credit line is BASEMAP_IMAGE_CREDIT (the DEM credit is shown
+only if the DEM is). A 1:50 000 map of the Annecy area as in the example below, made with
+gdal.Translate from the BRGM WMS, is read as it is:
+
+    python femtic_plot_sitemap.py -w /data/annecy --basemap-image annecy_geol50.tif
+
 Copernicus GLO-30 from Python (rasterio needed; the tiles of the map are
 downloaded once into DEM_CACHE_DIR):
 
@@ -330,12 +378,14 @@ Usage
     python femtic_plot_sitemap.py --dem copernicus30   # Copernicus DEM GLO-30 (the default)
     python femtic_plot_sitemap.py --dem copernicus90   # GLO-90, for large maps
     python femtic_plot_sitemap.py --dem none       # no DEM (no download)
+    python femtic_plot_sitemap.py --basemap-image geol.tif   # a georeferenced GeoTIFF instead of the relief
     python femtic_plot_sitemap.py -i last          # last iteration
     python femtic_plot_sitemap.py -w /data/ens     # ensemble root: median of the members
     python femtic_plot_sitemap.py -w /data/ens --stat std   # spread of the members
     python femtic_plot_sitemap.py --runs "kra*/" --stat p90 # members by glob, 90th percentile
     python femtic_plot_sitemap.py --profile "A-A'" -16.82 65.70 -16.74 65.74   # profile line
     python femtic_plot_sitemap.py --line gis/faults.txt    # polylines (text, GeoJSON, KML)
+    python femtic_plot_sitemap.py --marker gis/boreholes.txt   # points "lon lat [name]" (text, GeoJSON)
     python femtic_plot_sitemap.py --measures nrms r_mae distortion  # replaces SITE_MEASURES
     python femtic_plot_sitemap.py --measures pt    # phase tensor ellipses for the bands
     python femtic_plot_sitemap.py --activate sites          # sites of the runs (SITES_RUN), nothing else
@@ -343,6 +393,7 @@ Usage
     python femtic_plot_sitemap.py --sites-from              # same as --activate sites
     python femtic_plot_sitemap.py --label-slice 0 -3        # labels without the last three characters
     python femtic_plot_sitemap.py --label-sub "_[0-9]+$" "" # labels without a trailing _12
+    python femtic_plot_sitemap.py --label-case upper        # labels in upper case (ANN01)
     python femtic_plot_sitemap.py --label-fontsize 8 --label-color white   # size and colour of the labels
     python femtic_plot_sitemap.py --panel-title "{head}"     # panel titles: first line only (PANEL_TITLE)
     python femtic_plot_sitemap.py --sites-from edi/         # sites only: EDI directory
@@ -355,7 +406,7 @@ wrong usage (WORK_DIR missing).
 @author vrath
 @project py4mt
 @created 2026-11-21
-@modified 2026-12-19
+@modified 2026-12-21
 
 AI-GENERATED CODE NOTICE
 -------------------------
@@ -449,6 +500,47 @@ Notice      : This code is AI-generated. Review and test it before any
               matplotlib's warning; 19 checks) ran with Agg, with simulated
               GUI backends and with matplotlib's own show; a real GUI
               backend was not available, so no window was opened.
+              SHOW in IPython (Spyder: the inline backend / Plots pane,
+              SHOW_BACKEND, the console's backend kept after SHOW = False;
+              35 checks) ran with a fake IPython shell and fake backends;
+              real IPython and Spyder were not available.
+              SITE_LABEL_CASE (names on the maps in upper / lower case;
+              36 checks) ran for the sites, nRMS and dimensionality maps,
+              LABEL_BY_BLOCK, the command line and wrong values.
+              BASEMAP_IMAGE (a GeoTIFF as basemap; 154 checks) ran on the
+              Annecy file of the user (read, cut out, drawn: the lake lies
+              where it should) and on synthetic GeoTIFFs of every pixel kind
+              (tifffile and Pillow), in geographic and, with a fake pyproj
+              built on the script's own UTM functions, in projected
+              coordinates; the real pyproj, rasterio and a real WMS download
+              were not available and not used (nothing is downloaded).
+              MARKERS (2026-12-20) were tested through main() with the HDF5
+              reader replaced by a stand-in and 18 synthetic sites: the same
+              places given as lonlat, latlon, utm and model coordinates land on
+              the same lon / lat (1e-6 degree), files (text, CSV, GeoJSON), 29
+              cases of wrong settings, outside points and warnings, the map on
+              the Annecy GeoTIFF with the faults; without markers the sites map
+              and the tables are identical to those of the version before. The
+              map of the results (run_maps path) has the same edit but was NOT
+              run with markers; no real FEMTIC results were used.
+              TEXTS and the `panels` key (2026-12-21): the same places as
+              lonlat, latlon, utm and model coordinates give the same anchor
+              (2e-6 m); text, CSV file input, rotation, ha / va, halo and box
+              were drawn on the sites map and looked at; 38 cases of wrong
+              settings, files and outside anchors; `panels` was tested by
+              calling plot_page() with synthetic pages of 3 and 4 panels (first,
+              last, numbers, lists, per entry and by the PANELS settings; the
+              legend follows the first panel) for markers, texts, profiles and
+              lines. The call of plot_page() from the real run (results of
+              FEMTIC) was NOT run: it passes `panel=k, n_panels=n` to the same
+              functions. With no markers, texts and lines the sites map and
+              its tables are identical to those of the version before
+              (byte for byte, with a profile).
+              PANEL_COLS_ADAPT (2026-12-21, later): panel_grid() was checked for
+              1 to 12 panels and 1 to 5 columns; plot_page() was called with 2,
+              4, 5 and 6 panels (columns adapted or not) and drawn on a
+              synthetic page and on the geological map; the real run with
+              FEMTIC results was NOT run.
 
 Reference
 ---------
@@ -501,8 +593,14 @@ if PY4MTX_ROOT:
 import femtic_misfit as fm  # noqa: E402
 import misfit_measures as mm  # noqa: E402
 import util as utl
-from util import (DEM_SOURCES, DEM_STYLES, EARTH_RADIUS_M, dem_credit, dem_extent,  # noqa: E402
-                  dem_template, is_url, load_dem, shade_dem, tile_kind)
+from femtic_misfit import (assign_sites, find_site_dat, nrms_per_site, nrms_pooled,  # noqa: E402
+                           row_residuals, spread_colocated)
+from util import (DEM_SOURCES, DEM_STYLES, EARTH_RADIUS_M, add_sized_colorbar, clip_polygon,  # noqa: E402
+                  clip_polyline, dem_credit, dem_extent, dem_template, image_for_map, is_url,
+                  layout_pass, load_dem, make_norm, missing_fonts, nice_length,
+                  read_geojson_polylines, read_geometry_file, read_geotiff_image,
+                  read_kml_polylines, read_text_polylines, save_figure, settle_layout, shade_dem,
+                  tile_kind, wrap_credit)
 from version import versionstrg
 
 # ---------------------------------------------------------------------------
@@ -532,7 +630,7 @@ ACTIVATE_SITES: bool = True
 ACTIVATE_NRMS: bool = True
 ACTIVATE_DISTORTION: bool = True
 ACTIVATE_WALDIM: bool = True
-ACTIVATE_PT: bool = True
+ACTIVATE_PT: bool = False
 
 # --- working directory and input ---
 # Every relative path below is taken from WORK_DIR (an absolute path, or one
@@ -582,7 +680,7 @@ ENS_STAT: str = "median"              # per site over the members: "mean", "medi
 MEMBER_NRMS_MAX: Optional[float] = None   # members with a larger nRMS of the iteration are left out
 
 # --- nRMS selections ---
-BANDS: Union[str, Sequence[Any]] = "decades"   # "all", "decades", or ["all", (lo, hi), ...]
+BANDS: Union[str, Sequence[Any]] = "all"   # "all", "decades", or ["all", (lo, hi), ...]
 BAND_AXIS: str = "period"             # "period" [s] or "frequency" [Hz]
 BAND_PER_DECADE: int = 1              # for "decades"
 BAND_MIN_N: int = 20                  # bands with fewer data rows are dropped
@@ -651,7 +749,7 @@ PT_SOURCE: str = "auto"               # "auto": PT rows where a site has them, e
                                       # impedances; "results": PT rows only; "impedance": from the MT rows only
 PT_DATA: str = "obs"                  # "obs" (observed), "cal" (calculated) or "both": filled = observed,
                                       # outline = calculated
-PT_COLOR: Union[str, Sequence[str]] = "ptdim"   # fill colour: "phimin", "phimax" [deg], "beta" [deg],
+PT_COLOR: Union[str, Sequence[str]] = "phimin"   # fill colour: "phimin", "phimax" [deg], "beta" [deg],
                                       # "ellipticity" or "ptdim" (class 1D / 2D / 3D); a list = one set of maps each
 PT_SIZE_KM: Optional[float] = None    # [km] length of the major axis; None = 0.8 x the median distance of a site
                                       # to its nearest neighbour
@@ -674,7 +772,7 @@ PT_SCALES: Dict[str, Dict[str, Any]] = {}   # colour scale per fill colour, any 
 # --- basemap: extent and coordinates ---
 MAP_EXTENT_MODE: str = "sites"        # "sites" (sites + margin), "box" or "center"
 MAP_MARGIN_FRAC: float = 0.15         # "sites": margin as a fraction of the extent of the sites
-MAP_MARGIN_MIN_KM: float = 2.0        # "sites": but at least this [km]
+MAP_MARGIN_MIN_KM: float = 1.0        # "sites": but at least this [km]
 MAP_BOX: Optional[Tuple[float, float, float, float]] = None   # "box": (lon_min, lon_max, lat_min, lat_max) [deg]
 MAP_CENTER: Optional[Tuple[float, float]] = None              # "center": (lon, lat) [deg]
 MAP_SIZE_KM: Tuple[float, float] = (50.0, 50.0)               # "center": (width, height) [km]
@@ -724,6 +822,20 @@ BASEMAP_CMAP: str = "Greys"           # "hillshade": colours of the shading
 BASEMAP_ALPHA: float = 0.9
 DEM_CREDIT: Optional[str] = None    # text at the lower right of every map: "auto", None or text
 
+# --- an image as basemap (a geological map, an air photo, a scanned map) ---
+# A georeferenced GeoTIFF (grey, palette, RGB or RGBA) is drawn instead of the shaded relief of
+# the DEM, which is then not loaded (no download). Any geographic coordinate system (lon, lat; the
+# EPSG:4326 of a WMS export) is used as it is, an image in a projected one (Lambert-93, UTM, ...)
+# is warped to lon / lat (needs pyproj). Examples:
+#   BASEMAP_IMAGE = "annecy_geol50.tif"       # relative to WORK_DIR; None = the DEM relief as before
+#   BASEMAP_IMAGE_ALPHA = 0.6; BASEMAP_IMAGE_DEM = True   # the image see-through, on the shaded DEM
+#   BASEMAP_IMAGE_CREDIT = "Geology: BRGM, 1:50 000 harmonised map (SCAN_H_GEOL50)"
+BASEMAP_IMAGE: Optional[str] = r"/media/vrath/LargeBack/Ensembles/annecy2026/annecy_geol50.tif" #None
+BASEMAP_IMAGE_ALPHA: float = 1.0      # opacity of the image (0 .. 1); below 1 the white page or the DEM shows through
+BASEMAP_IMAGE_DEM: bool = False       # True: the shaded DEM (DEM_SOURCE, downloaded if need be) below the image
+BASEMAP_IMAGE_MAX_PIXELS: int = 1600  # the part of the image the map needs is reduced to at most this many pixels per side
+BASEMAP_IMAGE_CREDIT: Optional[str] = None   # text at the lower right of every map (after the DEM credit, if the DEM is shown)
+
 # --- icons ---
 SITE_MARKER: str = "o"
 SITE_SIZE: float = 30.0               # [pt^2]
@@ -738,18 +850,22 @@ SITE_LABELS: bool = False             # site names next to the icons (size, weig
 #   SITE_LABEL_SLICE  None, or (start, stop) as in Python, applied after SITE_LABEL_SUB:
 #                     (0, -3) = without the last three characters, (2, None) = without the
 #                     first two, (1, -1) = without the first and the last; None = open end
+#   SITE_LABEL_CASE   None (as written in site.dat), "upper" (ANN01) or "lower" (ann01), applied last
 # A label that would be empty keeps the full name; labels that are no longer unique are said once.
 SITE_LABEL_SUB: Optional[Sequence[str]] = None
 SITE_LABEL_SLICE: Optional[Sequence[Optional[int]]] = None
+SITE_LABEL_CASE: Optional[str] ="upper"  # None
 # The labels of one plot only. LABEL_BY_BLOCK = {block: {setting: value}}: the block is one of the
 # ACTIVATE_* blocks "sites", "nrms", "distortion", "waldim", "pt" (the maps of a measure of the
 # block; "sites" is the map of the sites); the settings that a block may change are SITE_LABELS,
-# SITE_LABEL_SUB, SITE_LABEL_SLICE, LABEL_FONTSIZE, LABEL_FONTWEIGHT and LABEL_COLOR. What a block
+# SITE_LABEL_SUB, SITE_LABEL_SLICE, SITE_LABEL_CASE, LABEL_FONTSIZE, LABEL_FONTWEIGHT and LABEL_COLOR. What a block
 # does not name is taken from the settings of the same name. Empty = every plot has the same labels.
 #   LABEL_BY_BLOCK = {"sites": dict(LABEL_FONTSIZE=8, LABEL_COLOR="navy"),
 #                     "nrms": dict(SITE_LABEL_SLICE=(0, -3)),
 #                     "pt": dict(SITE_LABELS=False)}
-LABEL_BY_BLOCK: Dict[str, Dict[str, Any]] = {"sites": dict(SITE_LABELS=True, LABEL_FONTSIZE=4, LABEL_COLOR="red")}
+LABEL_BY_BLOCK: Dict[str, Dict[str, Any]] = {
+    "sites": dict(SITE_LABELS=True, LABEL_FONTSIZE=5., LABEL_COLOR="black")
+    }
 CMAP_NRMS: str = "jet"            # diverging colour map, centred on NRMS_REFERENCE
 # CMAP_NRMS: str = "RdBu_r"             # diverging colour map, centred on NRMS_REFERENCE
 CMAP_SPREAD: str = "YlOrRd"           # ENS_STAT = "std": sequential colour map, linear scale from 0
@@ -794,18 +910,36 @@ MEASURE_SCALES: Dict[str, Dict[str, Any]] = {}   # e.g. {"distortion": dict(vmax
 PROFILES: Sequence[dict] = [
     # dict(name="A-A'", start=(405.0, 7291.8, "A"), end=(424.0, 7287.8, "A'"), coords="utm",
     #      width_km=1.0,) # ticks_km=5.0)
-    dict(
-        name="Vuache fault",
-        start=(6.030869, 45.962166),          # (longitude, latitude)
-        end=(6.115936, 45.910655),
-        coords="lonlat",
-        labels=False,                         # no text at the two ends
-        label="Vuache fault",                 # entry in the legend
-        # color="magenta", lw=3.0, ls=":",    # own style (else the PROFILE_* settings)
-    ),
+    # dict(
+    #     name="Vuache fault",
+    #     start=(6.030869, 45.962166),          # (longitude, latitude)
+    #     end=(6.115936, 45.910655),
+    #     coords="lonlat",
+    #     labels=False,                         # no text at the two ends
+    #     label="Vuache fault",                 # entry in the legend
+    #     # color="magenta", lw=3.0, ls=":",    # own style (else the PROFILE_* settings)
+    # ),
 ]
 
-LINES: Sequence[dict] = [    ]            # e.g. [dict(label="Faults", file="gis/faults.txt", color="tab:red")]
+# Faults of the Annecy area, digitised from annecy_geol50.tif (BRGM 1:50 000, WMS export); lon / lat, WGS84.
+# Digitised by Claude (Anthropic); AI-generated, check against the map before use. _faults_dir is the folder
+# that holds the files.
+#   faults_main.gmt          (2026-12-21) the Vuache fault and the two faults on the NW side of the two ranges
+#                            north of Lac d'Annecy, each one continuous polyline (annecy_faults_trace.py)
+#   faults_dashed.gmt        (2026-12-20) every dashed line found automatically, 55 pieces: many are broken
+#                            and the minor faults are in it too
+#   faults_hatched_zone.gmt  low confidence (README_faults.txt)
+_faults_dir = r"/media/vrath/LargeBack/Ensembles/annecy2026/gis"
+LINES: Sequence[dict] = [
+    dict(label="Major faults (BRGM 1:50 000)", file=_faults_dir + "/faults_main.gmt",
+         color="black", lw=1.4, ls="--", halo=False, zorder=3.5),
+    # all dashed faults, broken and with the minor ones (instead of the entry above):
+    # dict(label="Faults (dashed lines, BRGM 1:50 000)", file=_faults_dir + "/faults_dashed.gmt",
+    #      color="black", lw=1.4, ls="--", halo=True, zorder=3.5),
+    # low confidence: thin black lines inside the hatched NE block, partly hatch fragments
+    # dict(label="Dark lines in hatched zones (uncertain)", file=_faults_dir + "/faults_hatched_zone.geojson",
+    #      color="tab:orange", lw=0.8, zorder=3.4),
+]            # e.g. [dict(label="Faults", file="gis/faults.txt", color="tab:red")]
 
 # style of the profiles (an entry of PROFILES may override every one of these)
 PROFILE_COLOR: str = "black"
@@ -847,6 +981,109 @@ LINE_MARKER: Optional[str] = None     # symbol at every vertex; None = none
 LINE_MARKER_SIZE: float = 4.0         # [pt]
 LINE_FILL_ALPHA: float = 0.25         # opacity of the fill of a closed line (key alpha)
 
+# --- markers (boreholes, warm springs, ...) ---
+# Point symbols on the maps. MARKERS is a list of dicts, one dict per group of points that share one
+# symbol (and one entry in the legend):
+#   label    entry in the legend (no label = no entry)
+#   points   [(a, b), (a, b, "name"), ...]  the positions, read as `coords` says
+#   file     instead of points: a text / CSV file (a b [name] per line; # = comment) or GeoJSON (Points)
+#   coords   "lonlat" (default) = (longitude, latitude), "latlon" = (latitude, longitude),
+#            "utm" (easting, northing, zone of site.dat) or "model" (x, y of the FEMTIC model);
+#            as for PROFILES / LINES: "utm" / "model" numbers given here are km, those of a text file m
+#   style    each key may be left out: the setting MARKER_* of the same meaning is used
+#            marker (symbol: "o", "s", "^", "v", "D", "*", "P", "X", ...; MARKER_SYMBOL),
+#            markersize (or ms) [pt], color (fill), edgecolor, edge_lw [pt], alpha, zorder,
+#            names (True / False: the names of the points next to them), fontsize, fontweight,
+#            text_color (None = color), text_offset (dx, dy) [pt], halo, halo_color, halo_width
+#            (outline of the names)
+# MARKERS: Sequence[dict] = [
+#     dict(label="Boreholes", coords="utm", marker="s", markersize=7, color="black", edgecolor="white",
+#          points=[(405.2, 7291.8, "BH-1"), (410.0, 7288.1, "BH-2")]),                  # km
+#     dict(label="Warm springs", coords="latlon", marker="^", markersize=9, color="orangered",
+#          points=[(45.9021, 6.1234, "Source A"), (45.8750, 6.2010, "Source B")]),    # (lat, lon)
+#     dict(label="Model points", coords="model", marker="*", markersize=12, color="gold",
+#          points=[(12.0, -4.5)]),                                                         # x, y in km
+# ]
+MARKERS: Sequence[dict] = [
+    # Boreholes SV 108 and SV 109 and the Epagny 1996 epicentre, positions as in femtic_ens_plot_bh.py
+    # (there tagged "latlon" with x = longitude, y = latitude: these are (lon, lat) pairs, so coords="lonlat").
+    dict(label="Boreholes", coords="lonlat", marker="s", markersize=7, color="black", edgecolor="white",
+         points=[(6.053423, 45.92574, "SV 108"), (6.05340119, 45.940467, "SV 109")]),
+    dict(label="Epagny 1996 earthquake", coords="lonlat", marker="*", markersize=14,
+         color="gold", edgecolor="black", points=[(6.0883, 45.9383, "Epagny")]),
+]
+MARKER_SYMBOL: str = "o"            # key marker: symbol of the points
+MARKER_SIZE: float = 7.0              # [pt] key markersize
+MARKER_COLOR: str = "tab:red"         # fill of the symbols
+MARKER_EDGECOLOR: str = "black"       # outline of the symbols (an unfilled symbol such as "x" or "+" has `color`)
+MARKER_EDGE_LW: float = 0.8           # [pt] key edge_lw
+MARKER_ALPHA: float = 1.0
+MARKER_ZORDER: float = 5.5            # the sites are at 5, the site names at 6
+MARKER_NAMES: bool = True             # write the names of the points (given as third entry / in the file) next to them
+MARKER_FONTSIZE: float = 6.0          # [pt] names
+MARKER_FONTWEIGHT: str = "normal"
+MARKER_TEXT_COLOR: Optional[str] = None    # names; None = the colour of the symbol (the edgecolor if the fill is light)
+MARKER_TEXT_OFFSET: Tuple[float, float] = (5.0, 5.0)   # [pt] (dx, dy) of a name from its point; negative = left / below
+MARKER_HALO: bool = False              # outline of the names
+MARKER_HALO_COLOR: str = "white"
+MARKER_HALO_WIDTH: float = 2.0        # [pt]
+MAP_INCLUDE_MARKERS: bool = False     # MAP_EXTENT_MODE "sites": True = the map box is made large enough for the markers;
+                                      # False = markers outside the box are not shown (and named in a warning)
+
+# --- texts (names of places, of faults, of the lake, units, ...) ---
+# Texts on the maps, possibly rotated. TEXTS is a list of dicts like MARKERS: one dict = one text (at, text) or
+# one group of texts that share one style (points, file); coords as for MARKERS.
+#   at, text   one text:  dict(text="Lac d'Annecy", at=(6.17, 45.85), rotation=60)
+#   points     several texts of one style: [(a, b, "text"), (a, b, "text", rotation), ...]
+#   file       instead of points: a text / CSV file ("a b text" per line) or GeoJSON Points (the name is the text)
+#   coords     "lonlat" (default), "latlon", "utm" (km), "model" (km): the position of the text (its anchor)
+#   rotation   [deg] counter-clockwise as seen on the figure, about the anchor (default TEXT_ROTATION);
+#              in `points` the fourth entry of a text sets its own
+#   ha, va     where the anchor lies in the text: "left" / "center" / "right", "bottom" / "center" / "top" / "baseline"
+#   style      fontsize (pt), fontweight, fontstyle ("normal", "italic"), color, alpha, zorder, halo, halo_color,
+#              halo_width, box_color (None = no box behind the text), box_alpha: TEXT_* of the same name if not given
+#   panels     see below
+# TEXTS: Sequence[dict] = [
+#     dict(text="Lac d'Annecy", at=(6.17, 45.85), coords="lonlat", rotation=60, fontsize=11,
+#          fontstyle="italic", color="navy"),
+#     dict(coords="latlon", fontsize=7, points=[(45.8992, 6.1294, "Annecy"), (45.9383, 6.0883, "Epagny", 20)]),
+#     dict(text="Fault of the Vuache", at=(2.0, -3.0), coords="model", rotation=-55, halo=True, panels="first"),
+# ]
+TEXTS: Sequence[dict] = [
+    dict(text="Montagne d'Age", at=(6.04, 45.92), coords="lonlat", rotation=70, fontsize=5,
+          fontstyle="italic", color="navy"),
+    dict(text="Montagne de Mandallaz", at=(6.073, 45.97), coords="lonlat", rotation=50, fontsize=5,
+          fontstyle="italic", color="navy"),
+]
+TEXT_FONTSIZE: float = 8.0            # [pt]
+TEXT_FONTWEIGHT: str = "normal"
+TEXT_FONTSTYLE: str = "normal"        # "normal", "italic", "oblique"
+TEXT_COLOR: str = "black"
+TEXT_ALPHA: float = 1.0
+TEXT_ROTATION: float = 0.0            # [deg] counter-clockwise on the figure
+TEXT_HA: str = "center"
+TEXT_VA: str = "center"
+TEXT_ZORDER: float = 6.6              # above the names of the sites (6) and of the markers (6.5)
+TEXT_HALO: bool = True               # outline of the text
+TEXT_HALO_COLOR: str = "white"
+TEXT_HALO_WIDTH: float = 2.0          # [pt]
+TEXT_BOX_COLOR: Optional[str] = None # "white" #None  # None = no box; a colour = a box behind the text (white makes it readable on a busy map)
+TEXT_BOX_ALPHA: float = 0.1
+
+# --- which panels get the overlays ---
+# A figure of the maps of the results has several panels (one per selection); every profile, line, marker group and
+# text can be restricted to some of them by its key `panels` (the setting below is used if the key is not given):
+#   "all"             every panel (default)
+#   "first", "last"   the first / the last panel of a figure (the legend is in the first)
+#   2, -1             the panel with this number: 1 = first, -1 = last, -2 = last but one (as a list: [1, 3])
+#   ["first", 3]      a list of these
+# The panels of a figure are counted row by row. The map of the sites alone has one panel, so "first" is that one.
+# The legend lists what is drawn in its panel (the first).
+PROFILE_PANELS: Any = "all"
+LINE_PANELS: Any = "all"
+MARKER_PANELS: Any = "all"
+TEXT_PANELS: Any = "all"
+
 # outline of the other things on the maps: site names, scale bar and DEM credit
 MAP_HALO: bool = False
 MAP_HALO_COLOR: str = "white"
@@ -886,7 +1123,10 @@ CREDIT_FONTSIZE: float = 5.0          # DEM credit line
 # --- figures and output ---
 PAGE_BY: str = "band"                 # one figure per "band" (panels: components), per "component"
                                       # (panels: bands), per "none" (one map each), or "all" (one figure)
-PANEL_COLS: int = 3                   # panels per row
+PANEL_COLS: int = 3                   # panels per row (at most, see PANEL_COLS_ADAPT)
+PANEL_COLS_ADAPT: bool = True         # True: a page has as many rows as PANEL_COLS gives, but no more columns than
+                                      # it needs: 2 panels = 2 columns, 4 panels = 2 x 2 (not 3 + 1), 6 = 3 x 2
+                                      # (PANEL_COLS = 4), 5 = 3 + 2; False: PANEL_COLS columns, the last row may be short
 PANEL_SIZE: Tuple[float, float] = (12.2, 11.2)   # [cm] width, height of one panel (until 2026-11-26: inch)
 PANEL_FIT: bool = True                # cut the figure to the maps: a map keeps its aspect ratio, so
                                       # PANEL_SIZE is where the fitting starts; the direction in which
@@ -907,8 +1147,14 @@ CBAR_SHRINK: float = 0.7              # length of the colour bar: fraction (0 ..
 CBAR_LENGTH: Optional[float] = None   # [cm] length of the colour bar; None = CBAR_SHRINK x the panels
 CBAR_WIDTH: Optional[float] = None    # [cm] width (thickness); None = 1/20 of the length
 DPI: int = 400
-SHOW: bool = False
-OUTPUT_DIR: str = "sitemap"           # relative to WORK_DIR
+SHOW: bool = True                     # True: show the figures after saving them (Spyder: Plots pane or windows)
+# The backend for SHOW = True. None = automatic: in IPython (Spyder, Jupyter) "inline", the Plots pane, no
+# extra windows; elsewhere the backend in use if it can show figures, else the first GUI backend that loads
+# (QtAgg, TkAgg, ...). Or the name of a backend: IPython's ("inline", "qt" = windows, "tk", "macosx", "gtk3",
+# "gtk4", "wx") or matplotlib's ("QtAgg", "TkAgg", ...). A name that cannot be used gives a warning (then
+# the automatic choice is used).
+SHOW_BACKEND: Optional[str] = None
+OUTPUT_DIR: str = "sitemap_geol"           # relative to WORK_DIR
 OUTPUT_BASENAME: str = "femtic_sitemap"
 # Name of the nRMS maps in the file name: <OUTPUT_BASENAME>_<NRMS_FILE_TAG>_<page>.<fmt>, e.g.
 # femtic_sitemap_misfit_b00_all_bands.png (page b00 = the band with the number 0, see PAGE_BY). The
@@ -1029,7 +1275,9 @@ def settings(work_dir: Optional[str] = None, **overrides: Any) -> Dict[str, Any]
     cfg["WORK_DIR"] = wd
     for key in ("RESULTS_PATH", "TEMPLATES_DIR", "DEM_CACHE_DIR", "OUTPUT_DIR"):
         cfg[key] = anchor(cfg[key], wd)
-    for key in ("DEM_FILE",):
+    if not cfg["BASEMAP_IMAGE"]:
+        cfg["BASEMAP_IMAGE"] = None                   # "" = none
+    for key in ("DEM_FILE", "BASEMAP_IMAGE"):
         if cfg[key]:
             cfg[key] = anchor(cfg[key], wd)
     if cfg["DEM_URL_TEMPLATE"] and not is_url(cfg["DEM_URL_TEMPLATE"]):
@@ -1054,7 +1302,7 @@ def settings(work_dir: Optional[str] = None, **overrides: Any) -> Dict[str, Any]
         cfg["RUN_PATHS"] = [anchor(p, wd) for p in ([runs] if isinstance(runs, str) else runs)]
     else:
         cfg["RUN_PATHS"] = None
-    for key in ("PROFILES", "LINES"):                 # copies, with the files anchored
+    for key in ("PROFILES", "LINES", "MARKERS", "TEXTS"):   # copies, with the files anchored
         items = cfg[key]
         items = [items] if isinstance(items, dict) else (list(items) if items else [])
         cfg[key] = [dict(it, file=anchor(it["file"], wd)) if isinstance(it, dict) and it.get("file")
@@ -1093,6 +1341,8 @@ def check_settings(cfg: Dict[str, Any]) -> None:
     check_label_blocks(cfg)
     check_file_tag(cfg)
     check_panel_title(cfg)
+    check_show_backend(cfg)
+    check_basemap_image(cfg)
     mg = cfg["OVERLAY_CUT_MARGIN_KM"]
     if mg is not None and not (isinstance(mg, (int, float, np.integer, np.floating))
                                and not isinstance(mg, bool) and np.isfinite(mg) and mg >= 0):
@@ -1596,143 +1846,20 @@ def site_search_dirs(templates_dir: str, work_dir: str) -> List[str]:
     return out
 
 
-def find_site_dat(spec: Optional[str], search_dirs: Sequence[str]) -> Optional[str]:
-    """spec "auto": the first site.dat in `search_dirs`; a path: as given; None / "": None."""
-    if not spec:
-        return None
-    if spec != "auto":
-        return spec if os.path.isfile(spec) else None
-    for d in search_dirs:
-        p = os.path.join(d, "site.dat")
-        if os.path.isfile(p):
-            return p
-    return None
-
-
-def spread_colocated(info: Dict[int, dict], id_to_site: Dict[int, int],
-                     sites: Sequence[Dict[str, Any]], tol: float) -> int:
-    """
-    Several site ids at exactly one position (in the results file) were all given
-    the same nearest site.dat entry. If site.dat has several entries within `tol`
-    of that one (two stations at one place), the ids, in ascending order, get
-    these entries in order of their sitenum, skipping entries that other ids use;
-    ids left over stay on the nearest entry. Changes `id_to_site` in place and
-    returns the number of ids moved.
-    """
-    groups: Dict[Tuple[float, float], List[int]] = {}
-    for sid_, p in info.items():
-        if sid_ in id_to_site:
-            groups.setdefault((round(p["x"], 2), round(p["y"], 2)), []).append(sid_)
-    moved = 0
-    for ids in groups.values():
-        ids = sorted(ids)
-        j0 = id_to_site[ids[0]]
-        if len(ids) < 2 or any(id_to_site[i] != j0 for i in ids):
-            continue
-        e0, n0 = float(sites[j0]["easting"]), float(sites[j0]["northing"])
-        used = {j for i, j in id_to_site.items() if i not in ids}
-        cand = sorted((k for k, s_ in enumerate(sites)
-                       if k not in used and math.hypot(float(s_["easting"]) - e0,
-                                                       float(s_["northing"]) - n0) <= tol),
-                      key=lambda k: (int(sites[k]["sitenum"]), k))
-        for i, k in zip(ids, cand):
-            if id_to_site[i] != k:
-                id_to_site[i] = k
-                moved += 1
-    return moved
-
-
-def assign_sites(ds: dict, sites: Sequence[Dict[str, Any]], *, match: str = "auto",
-                 tol: float = 15.0, offset: int = 0) -> Tuple[np.ndarray, dict]:
-    """
-    Index of the site.dat site (position in `sites`) for every row of `ds`,
-    -1 = not assigned.
-
-    match "coords": by position (femtic_misfit.match_sites_by_coords, using the
-    first row of each site id; data types without a station position, HTF and
-    NMT, are never assigned); "id": site_id = sitenum + offset; "auto": by
-    position, by id only if no row has a position. Several site ids at one
-    place (MT and VTF) get the same site, unless site.dat has several entries
-    there (two stations at one place): then the ids, in ascending order, get
-    these entries in order of their sitenum (spread_colocated).
-
-    Returns (site_index, stats) with stats = n_ids, n_hit, n_sites, n_rows,
-    n_unassigned_rows, mode, id_to_site ({site id: index}), unmatched (ids),
-    and for "coords" also frame, shift, dmax, n_spread (ids moved by
-    spread_colocated).
-    """
-    sid = np.asarray(ds["site_id"]).astype(np.int64)
-    dn = np.asarray(ds["datatype_name"])
-    x = np.asarray(ds["site_x"], float)
-    y = np.asarray(ds["site_y"], float)
-    station = ~np.isin(dn, fm._NO_STATION_POSITION)        # rows that belong to one station
-    has_pos = station & np.isfinite(x) & np.isfinite(y)
-
-    ids_u = np.unique(sid[station])
-    info: Dict[int, dict] = {}
-    if has_pos.any():
-        u, first = np.unique(sid[has_pos], return_index=True)
-        rows = np.flatnonzero(has_pos)[first]
-        info = {int(s): dict(x=float(x[r]), y=float(y[r])) for s, r in zip(u, rows)}
-
-    mode = match
-    if mode == "auto":
-        mode = "coords" if info else "id"
-    stats: Dict[str, Any] = dict(mode=mode, frame="", shift=(float("nan"), float("nan")),
-                                 dmax=float("nan"))
-    id_to_site: Dict[int, int] = {}
-    if mode == "coords":
-        sites_xy = [(str(j), int(s["sitenum"]), float(s["easting"]), float(s["northing"]))
-                    for j, s in enumerate(sites)]
-        names, st = fm.match_sites_by_coords(info, sites_xy, float(tol))
-        id_to_site = {int(k): int(v) for k, v in names.items()}
-        stats.update(frame=st["frame"], shift=st["shift"], dmax=st["dmax"],
-                     n_spread=spread_colocated(info, id_to_site, sites, float(tol)))
-    else:
-        by_num: Dict[int, int] = {}
-        for j, s in enumerate(sites):
-            by_num.setdefault(int(s["sitenum"]) + int(offset), j)
-        id_to_site = {int(s): by_num[int(s)] for s in ids_u if int(s) in by_num}
-
-    uniq, inv = np.unique(sid, return_inverse=True)
-    lut = np.array([id_to_site.get(int(u_), -1) for u_ in uniq], dtype=np.int64)
-    site_index = lut[inv]
-    site_index[~station] = -1
-    stats.update(
-        n_ids=int(ids_u.size), n_hit=int(sum(1 for s in ids_u if int(s) in id_to_site)),
-        n_sites=len(set(id_to_site.values())), n_rows=int(sid.size),
-        n_unassigned_rows=int(np.count_nonzero(site_index < 0)),
-        id_to_site=id_to_site,
-        unmatched=[int(s) for s in ids_u if int(s) not in id_to_site])
-    return site_index, stats
-
-
 # ---------------------------------------------------------------------------
 # nRMS: residuals, selections, reduction
 # ---------------------------------------------------------------------------
-def row_residuals(ds: dict) -> Tuple[np.ndarray, np.ndarray]:
-    """
-    Error-normalized residuals (obs - cal) / err of the real and the imaginary
-    parts, one value per row; NaN where not usable (non-finite value, err <= 0,
-    and the imaginary part of real-valued data types). The same arithmetic as
-    femtic_misfit.site_nrms (calculated response = ref_re / ref_im).
-    """
-    n = np.asarray(ds["freq"]).size
-    cpx = ~np.isin(ds["datatype_name"], fm.REAL_ONLY_TYPES)
-    out = []
-    for ko, kr, ke, msk in (("obs_re", "ref_re", "err_re", np.ones(n, bool)),
-                            ("obs_im", "ref_im", "err_im", cpx)):
-        obs, ref, err = (np.asarray(ds[k], float) for k in (ko, kr, ke))
-        ok = msk & np.isfinite(err) & (err > 0.0) & np.isfinite(obs) & np.isfinite(ref)
-        r = np.full(n, np.nan)
-        r[ok] = (obs[ok] - ref[ok]) / err[ok]
-        out.append(r)
-    return out[0], out[1]
 
 
 def _num(x: float) -> str:
     """Number for a label: 1000 (not 1e+03), 0.1, 3.16."""
     return f"{int(round(x))}" if x >= 1.0 and abs(x - round(x)) < 1e-9 * x else f"{x:.3g}"
+
+
+def _band_label(k: int, per_decade: int, axis: str) -> str:
+    """Label of band k for femtic_misfit.select_bands: "1 - 10 s", "100 - 1000 s" (not 1e+03)."""
+    lo, hi = 10.0 ** (k / per_decade), 10.0 ** ((k + 1) / per_decade)
+    return f"{_num(lo)} - {_num(hi)} {'s' if axis == 'period' else 'Hz'}"
 
 
 def decade_bands(freq: np.ndarray, *, axis: str = "period", per_decade: int = 1,
@@ -1743,19 +1870,8 @@ def decade_bands(freq: np.ndarray, *, axis: str = "period", per_decade: int = 1,
     decreasing frequency); bands with fewer than `min_n` rows are dropped. The
     bands of femtic_misfit.select_bands, with labels like "1 - 10 s".
     """
-    freq = np.asarray(freq, float)
-    bidx = fm.band_index(freq, per_decade=per_decade, axis=axis)
-    unit = "s" if axis == "period" else "Hz"
-    out: List[Tuple[str, np.ndarray]] = [("all bands", np.ones(freq.size, bool))]
-    ks = np.unique(bidx)
-    if axis == "frequency":
-        ks = ks[::-1]
-    for k in ks:
-        m = bidx == k
-        if np.count_nonzero(m) >= int(min_n):
-            lo, hi = 10.0 ** (int(k) / per_decade), 10.0 ** ((int(k) + 1) / per_decade)
-            out.append((f"{_num(lo)} - {_num(hi)} {unit}", m))
-    return out
+    return fm.select_bands(np.asarray(freq, float), per_decade=per_decade, axis=axis,
+                           min_n=int(min_n), label=_band_label)
 
 
 def band_selections(freq: np.ndarray, spec: Union[str, Sequence[Any]], *, axis: str = "period",
@@ -1821,31 +1937,6 @@ def component_selections(comp_names: np.ndarray, specs: Sequence[str],
             continue
         out.append((sp, m))
     return out
-
-
-def nrms_pooled(r_re: np.ndarray, r_im: np.ndarray, mask: np.ndarray) -> Tuple[int, float]:
-    """(number of values, nRMS) of the residuals of the rows in `mask`."""
-    r = np.concatenate([r_re[mask], r_im[mask]])
-    r = r[np.isfinite(r)]
-    if r.size == 0:
-        return 0, float("nan")
-    return int(r.size), float(np.sqrt(np.mean(r * r)))
-
-
-def nrms_per_site(r_re: np.ndarray, r_im: np.ndarray, mask: np.ndarray,
-                  site_index: np.ndarray, n_sites: int) -> Tuple[np.ndarray, np.ndarray]:
-    """(number of values, nRMS) per site index; NaN nRMS where a site has no value."""
-    rows = mask & (site_index >= 0)
-    s2 = np.zeros(n_sites)
-    cnt = np.zeros(n_sites, dtype=np.int64)
-    for r in (r_re, r_im):
-        ok = rows & np.isfinite(r)
-        s2 += np.bincount(site_index[ok], weights=r[ok] ** 2, minlength=n_sites)
-        cnt += np.bincount(site_index[ok], minlength=n_sites)
-    nr = np.full(n_sites, np.nan)
-    has = cnt > 0
-    nr[has] = np.sqrt(s2[has] / cnt[has])
-    return cnt, nr
 
 
 def measures_pooled(r_re: np.ndarray, r_im: np.ndarray, mask: np.ndarray,
@@ -2155,7 +2246,7 @@ def dim_style(measure: str, sels: Sequence[dict], used: np.ndarray,
     allv = np.concatenate([s["site_m"][measure][used] for s in sels] or [[]])
     norm, extend = make_norm(allv, vmin=scale["vmin"], vmax=scale["vmax"],
                              reference=scale["reference"], floor=0.0,
-                             name=f"the reference of {measure}")
+                             name=f"the reference of {measure}", say=_say)
     return dict(cmap=scale["cmap"], norm=norm, extend=extend, reference=scale["reference"],
                 ticks=None)
 
@@ -3152,20 +3243,39 @@ _PROFILE_STYLE = {
     "tick_fontsize": "PROFILE_TICK_FONTSIZE", "tick_length": "PROFILE_TICK_LENGTH",
     "tick_lw": "PROFILE_TICK_LW", "swath_color": "PROFILE_SWATH_COLOR",
     "swath_alpha": "PROFILE_SWATH_ALPHA", "mark_sites": "PROFILE_MARK_SITES",
-    "ring_size": "PROFILE_RING_SIZE", "ring_lw": "PROFILE_RING_LW",
+    "ring_size": "PROFILE_RING_SIZE", "ring_lw": "PROFILE_RING_LW", "panels": "PROFILE_PANELS",
 }
 _LINE_STYLE = {
     "color": "LINE_COLOR", "lw": "LINE_LW", "ls": "LINE_LS", "line_alpha": "LINE_ALPHA",
     "zorder": "LINE_ZORDER", "halo": "LINE_HALO", "halo_color": "LINE_HALO_COLOR",
     "halo_width": "LINE_HALO_WIDTH", "marker": "LINE_MARKER",
-    "markersize": "LINE_MARKER_SIZE", "alpha": "LINE_FILL_ALPHA",
+    "markersize": "LINE_MARKER_SIZE", "alpha": "LINE_FILL_ALPHA", "panels": "LINE_PANELS",
 }
 _STYLE_ALIASES = {"linewidth": "lw", "linestyle": "ls", "ms": "markersize"}
+_MARKER_STYLE = {
+    "marker": "MARKER_SYMBOL", "markersize": "MARKER_SIZE", "color": "MARKER_COLOR",
+    "edgecolor": "MARKER_EDGECOLOR", "edge_lw": "MARKER_EDGE_LW", "alpha": "MARKER_ALPHA",
+    "zorder": "MARKER_ZORDER", "names": "MARKER_NAMES", "fontsize": "MARKER_FONTSIZE",
+    "fontweight": "MARKER_FONTWEIGHT", "text_color": "MARKER_TEXT_COLOR",
+    "text_offset": "MARKER_TEXT_OFFSET", "halo": "MARKER_HALO", "halo_color": "MARKER_HALO_COLOR",
+    "halo_width": "MARKER_HALO_WIDTH", "panels": "MARKER_PANELS",
+}
+_MARKER_ALIASES = {"ms": "markersize", "mec": "edgecolor", "mew": "edge_lw", "c": "color"}
+_TEXT_STYLE = {
+    "rotation": "TEXT_ROTATION", "ha": "TEXT_HA", "va": "TEXT_VA", "fontsize": "TEXT_FONTSIZE",
+    "fontweight": "TEXT_FONTWEIGHT", "fontstyle": "TEXT_FONTSTYLE", "color": "TEXT_COLOR",
+    "alpha": "TEXT_ALPHA", "zorder": "TEXT_ZORDER", "halo": "TEXT_HALO",
+    "halo_color": "TEXT_HALO_COLOR", "halo_width": "TEXT_HALO_WIDTH",
+    "box_color": "TEXT_BOX_COLOR", "box_alpha": "TEXT_BOX_ALPHA", "panels": "TEXT_PANELS",
+}
+_TEXT_ALIASES = {"rot": "rotation", "c": "color", "size": "fontsize", "weight": "fontweight"}
 _PROFILE_KEYS = ("name", "points", "file", "start", "end", "center", "azimuth", "length_km",
                  "coords", "width_km", "ticks_km", "tick_labels", "labels",
                  "label") + tuple(_PROFILE_STYLE) + tuple(_STYLE_ALIASES)
 _LINE_KEYS = ("label", "file", "points", "segments", "coords", "closed",
               "fill") + tuple(_LINE_STYLE) + tuple(_STYLE_ALIASES)
+_MARKER_KEYS = ("label", "file", "points", "coords") + tuple(_MARKER_STYLE) + tuple(_MARKER_ALIASES)
+_TEXT_KEYS = ("file", "points", "at", "text", "coords") + tuple(_TEXT_STYLE) + tuple(_TEXT_ALIASES)
 # kinds of the style values (for the checks)
 _STYLE_KINDS = {
     "color": "color", "halo_color": "color", "text_color": "color_or_none",
@@ -3175,11 +3285,12 @@ _STYLE_KINDS = {
     "end_marker_size": "pos", "fontsize": "pos", "tick_fontsize": "pos_or_none",
     "fontweight": "weight", "label_offset": "nonneg", "tick_length": "pos_or_none",
     "tick_lw": "pos_or_none", "mark_sites": "bool", "ring_size": "pos", "ring_lw": "pos",
+    "edgecolor": "color", "edge_lw": "nonneg", "names": "bool", "text_offset": "offset",
+    "panels": "panels", "rotation": "num", "fontstyle": "fontstyle", "ha": "ha", "va": "va",
+    "box_color": "color_or_none", "box_alpha": "unit",
 }
 _FONT_WEIGHTS = ("ultralight", "light", "normal", "regular", "book", "medium", "roman",
                  "semibold", "demibold", "demi", "bold", "heavy", "extra bold", "black")
-_GENERIC_FAMILIES = ("serif", "sans-serif", "sans", "sans serif", "cursive", "fantasy",
-                     "monospace")
 _SMALL_PANEL_CM = 6.0              # smaller panels get a note (PANEL_SIZE was in inches before)
 _SCALE_BAR_LW = 2.0                # [pt] line of the scale bar
 _LEGEND_LOCS = (None, "best", "upper right", "upper left", "lower left", "lower right", "right",
@@ -3356,145 +3467,6 @@ def local_lonlat(x: Any, y: Any, lon0: float, lat0: float) -> Tuple[np.ndarray, 
     return lon0 + np.asarray(x, float) / kx, lat0 + np.asarray(y, float) / _KM_PER_DEG
 
 
-# --- readers: text (GMT multi-segment), GeoJSON, KML / KMZ ---
-def read_text_polylines(path: str) -> List[dict]:
-    """
-    Polylines of a text file: two numbers per line (the first two columns; comma,
-    semicolon or white space), segments separated by a line that starts with ">"
-    (GMT multi-segment) or by a blank line; "#" and "%" start a comment, lines
-    that are no numbers are skipped. Returns [dict(xy=(N, 2) array, closed)];
-    closed if the first and the last point are equal (N >= 4). Segments of
-    fewer than 2 points are dropped.
-    """
-    parts: List[dict] = []
-    cur: List[Tuple[float, float]] = []
-
-    def flush() -> None:
-        if len(cur) >= 2:
-            xy = np.array(cur, float)
-            parts.append(dict(xy=xy, closed=bool(len(cur) >= 4 and np.array_equal(xy[0], xy[-1]))))
-        cur.clear()
-
-    with open(path, "r", errors="replace") as fh:
-        for ln in fh:
-            s = ln.strip()
-            if not s or s.startswith(">"):
-                flush()
-                continue
-            if s[0] in "#%":
-                continue
-            tok = s.replace(",", " ").replace(";", " ").split()
-            try:
-                a, b = float(tok[0]), float(tok[1])
-            except (ValueError, IndexError):
-                continue
-            if math.isfinite(a) and math.isfinite(b):
-                cur.append((a, b))
-    flush()
-    return parts
-
-
-def read_geojson_polylines(path: str) -> List[dict]:
-    """
-    Lines and polygon rings of a GeoJSON file (FeatureCollection, Feature, a
-    geometry or a GeometryCollection): LineString, MultiLineString, Polygon,
-    MultiPolygon; points are ignored. Coordinates are lon, lat. Returns
-    [dict(xy, closed)] as read_text_polylines (rings are closed).
-    """
-    import json
-    with open(path, "r", encoding="utf-8", errors="replace") as fh:
-        obj = json.load(fh)
-    parts: List[dict] = []
-
-    def add(coords: Any, closed: bool) -> None:
-        try:
-            xy = np.array([[float(c[0]), float(c[1])] for c in coords], float)
-        except (TypeError, ValueError, IndexError):
-            return
-        if xy.shape[0] >= 2 and np.all(np.isfinite(xy)):
-            parts.append(dict(xy=xy, closed=closed))
-
-    def walk(g: Any) -> None:
-        if not isinstance(g, dict):
-            return
-        t = g.get("type")
-        if t == "FeatureCollection":
-            for f in g.get("features") or []:
-                walk(f)
-        elif t == "Feature":
-            walk(g.get("geometry"))
-        elif t == "GeometryCollection":
-            for h in g.get("geometries") or []:
-                walk(h)
-        elif t == "LineString":
-            add(g.get("coordinates") or [], False)
-        elif t == "MultiLineString":
-            for c in g.get("coordinates") or []:
-                add(c, False)
-        elif t == "Polygon":
-            for r in g.get("coordinates") or []:
-                add(r, True)
-        elif t == "MultiPolygon":
-            for p in g.get("coordinates") or []:
-                for r in p:
-                    add(r, True)
-
-    walk(obj)
-    return parts
-
-
-def read_kml_polylines(path: str) -> List[dict]:
-    """
-    LineString and LinearRing (polygon boundaries; closed) elements of a KML or
-    KMZ file (the first .kml of the archive, doc.kml preferred). Coordinates are
-    lon, lat[, alt]. Returns [dict(xy, closed)] as read_text_polylines.
-    """
-    import xml.etree.ElementTree as ET
-    try:
-        if path.lower().endswith(".kmz"):
-            with zipfile.ZipFile(path) as zf:
-                kml = [n for n in zf.namelist() if n.lower().endswith(".kml")]
-                if not kml:
-                    raise ValueError("no .kml in the archive")
-                data = zf.read("doc.kml" if "doc.kml" in kml else kml[0])
-            root = ET.fromstring(data)
-        else:
-            root = ET.parse(path).getroot()
-    except (ET.ParseError, zipfile.BadZipFile) as exc:
-        raise ValueError(f"not a readable KML / KMZ file: {exc}") from exc
-    parts: List[dict] = []
-    for el in root.iter():
-        tag = el.tag.rsplit("}", 1)[-1] if isinstance(el.tag, str) else ""
-        if tag not in ("LineString", "LinearRing"):
-            continue
-        for c in el:
-            if isinstance(c.tag, str) and c.tag.rsplit("}", 1)[-1] == "coordinates" and c.text:
-                pts = []
-                for tok in c.text.split():
-                    v = tok.split(",")
-                    try:
-                        pts.append((float(v[0]), float(v[1])))
-                    except (ValueError, IndexError):
-                        continue
-                xy = np.array(pts, float)
-                if xy.shape[0] >= 2 and np.all(np.isfinite(xy)):
-                    parts.append(dict(xy=xy, closed=(tag == "LinearRing")))
-    return parts
-
-
-def read_geometry_file(path: str) -> Tuple[List[dict], bool]:
-    """
-    (parts, geographic) of a polyline file by its extension: .geojson / .json,
-    .kml / .kmz (coordinates always lon, lat: geographic = True), anything else is
-    text (GMT multi-segment; the coordinates are those of `coords`). OSError and
-    ValueError for a file that cannot be read.
-    """
-    low = str(path).lower()
-    if low.endswith((".geojson", ".json")):
-        return read_geojson_polylines(path), True
-    if low.endswith((".kml", ".kmz")):
-        return read_kml_polylines(path), True
-    return read_text_polylines(path), False
 
 
 # --- profiles and lines ---
@@ -3547,16 +3519,19 @@ def default_end_labels(name: str) -> Tuple[str, str]:
     return (m.group(1), m.group(2)) if m else (str(name), str(name) + "'")
 
 
-def style_entries(spec: dict, table: Dict[str, str]) -> Dict[str, Any]:
+def style_entries(spec: dict, table: Dict[str, str],
+                  aliases: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """
-    The style keys that an entry of PROFILES / LINES gives (`table`: _PROFILE_STYLE
-    or _LINE_STYLE), with the aliases (linewidth, linestyle, ms) turned into the
-    short names. A value None is the same as a key that is not given. OverlayError
-    if a key and its alias are both given.
+    The style keys that an entry of PROFILES / LINES / MARKERS gives (`table`:
+    _PROFILE_STYLE, _LINE_STYLE or _MARKER_STYLE), with the aliases (`aliases`, default
+    linewidth, linestyle, ms; for markers _MARKER_ALIASES) turned into the short
+    names. A value None is the same as a key that is not given. OverlayError if a key
+    and its alias are both given.
     """
+    aliases = _STYLE_ALIASES if aliases is None else aliases
     out: Dict[str, Any] = {}
     for key, val in spec.items():
-        name = _STYLE_ALIASES.get(key, key)
+        name = aliases.get(key, key)
         if name not in table or val is None:
             continue
         if name in out:
@@ -3567,18 +3542,27 @@ def style_entries(spec: dict, table: Dict[str, str]) -> Dict[str, Any]:
 
 def overlay_style(item: dict, cfg: Dict[str, Any]) -> Dict[str, Any]:
     """
-    The complete style of a prepared profile or line: its own entries, else the
-    settings PROFILE_* / LINE_* of `cfg` (a setting that `cfg` does not hold:
+    The complete style of a prepared profile, line, group of markers or of texts: its own
+    entries, else the settings PROFILE_* / LINE_* / MARKER_* / TEXT_* of `cfg` (a setting that `cfg` does not hold:
     that of this script). Derived values are filled in: text and swath colour
     (the line colour), size and width of the distance ticks, tick length. A
     marker "" / "none" / False is None.
     """
-    table = _PROFILE_STYLE if item["kind"] == "profile" else _LINE_STYLE
+    table = {"profile": _PROFILE_STYLE, "line": _LINE_STYLE, "markers": _MARKER_STYLE,
+             "texts": _TEXT_STYLE}[item["kind"]]
     st = {k: (item[k] if item.get(k) is not None else cfg.get(setting, globals()[setting]))
           for k, setting in table.items()}
     for k in ("marker", "end_marker"):
         if k in st and (st[k] is False or st[k] in ("", "none", "None")):
             st[k] = None
+    if item["kind"] == "markers":
+        if st["text_color"] is None:                   # the colour of the symbol; its outline if that is light
+            from matplotlib.colors import to_rgb
+            r, g, b = to_rgb(st["color"])
+            st["text_color"] = (st["edgecolor"] if 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6
+                                else st["color"])
+        st["text_offset"] = (float(st["text_offset"][0]), float(st["text_offset"][1]))
+        return st
     if item["kind"] == "profile":
         st["text_color"] = st["text_color"] or st["color"]
         st["swath_color"] = st["swath_color"] or st["color"]
@@ -3589,6 +3573,35 @@ def overlay_style(item: dict, cfg: Dict[str, Any]) -> Dict[str, Any]:
         if st["tick_lw"] is None:
             st["tick_lw"] = max(0.8 * float(st["lw"]), 0.8)
     return st
+
+
+def _panel_numbers(panels: Any) -> list:
+    """The entries of a `panels` value as a list ("first" -> 1, "last" -> -1)."""
+    items = [panels] if isinstance(panels, (str, int, np.integer)) else list(panels)
+    return [{"first": 1, "last": -1}.get(v, v) if isinstance(v, str) else v for v in items]
+
+
+def check_panels(value: Any, what: str) -> None:
+    """ValueError if `value` is no `panels` value: None, "all", "first", "last", a number
+    (1 = first, -1 = last; not 0) or a list of "first", "last" and numbers."""
+    ok = value is None or value == "all"
+    if not ok:
+        items = [value] if isinstance(value, (str, int, np.integer)) else value
+        ok = (isinstance(items, (list, tuple, np.ndarray)) and len(items) > 0 and all(
+            (isinstance(v, str) and v in ("first", "last"))
+            or (isinstance(v, (int, np.integer)) and not isinstance(v, (bool, np.bool_)) and v != 0)
+            for v in items))
+    if not ok:
+        raise ValueError(f"{what} = {value!r}: panels is \"all\", \"first\", \"last\", a number "
+                         "(1 = first, -1 = last; not 0) or a list of these")
+
+
+def panel_selected(panels: Any, k: int, n: int) -> bool:
+    """True if the panel with the index `k` (0 = first) of `n` panels is one of `panels` (see
+    check_panels; None and "all" = every panel)."""
+    if panels is None or (isinstance(panels, str) and panels == "all"):
+        return True
+    return any((v - 1 if v > 0 else n + v) == k for v in _panel_numbers(panels))
 
 
 def check_style_value(value: Any, kind: str, what: str) -> None:
@@ -3625,6 +3638,24 @@ def check_style_value(value: Any, kind: str, what: str) -> None:
     elif kind == "bool":
         if not isinstance(value, (bool, np.bool_, int)):
             raise ValueError(f"{what} = {value!r} must be True or False")
+    elif kind == "fontstyle":
+        if value not in ("normal", "italic", "oblique"):
+            raise ValueError(f"{what} = {value!r} must be 'normal', 'italic' or 'oblique'")
+    elif kind == "ha":
+        if value not in ("left", "center", "right"):
+            raise ValueError(f"{what} = {value!r} must be 'left', 'center' or 'right'")
+    elif kind == "va":
+        if value not in ("bottom", "center", "top", "baseline", "center_baseline"):
+            raise ValueError(f"{what} = {value!r} must be 'bottom', 'center', 'top' or 'baseline'")
+    elif kind == "panels":
+        check_panels(value, what)
+    elif kind == "offset":
+        ok = (isinstance(value, (tuple, list, np.ndarray)) and len(value) == 2
+              and all(isinstance(v, (int, float, np.integer, np.floating))
+                      and not isinstance(v, (bool, np.bool_)) and bool(np.isfinite(v))
+                      for v in value))
+        if not ok:
+            raise ValueError(f"{what} = {value!r} must be two numbers (dx, dy) in pt")
     else:
         need = {"pos": "a number > 0", "nonneg": "a number >= 0", "unit": "a number in 0 .. 1",
                 "num": "a number"}[kind]
@@ -3644,23 +3675,6 @@ def font_rc(cfg: Dict[str, Any]) -> Dict[str, Any]:
     return rc
 
 
-def missing_fonts(family: Union[None, str, Sequence[str]]) -> List[str]:
-    """The names in `family` that are no generic family and no font matplotlib can find."""
-    if not family:
-        return []
-    from matplotlib import font_manager
-    out = []
-    for name in ([family] if isinstance(family, str) else family):
-        if str(name).lower() in _GENERIC_FAMILIES:
-            continue
-        try:
-            font_manager.findfont(font_manager.FontProperties(family=[str(name)]),
-                                  fallback_to_default=False)
-        except ValueError:
-            out.append(str(name))
-    return out
-
-
 def font_size(cfg: Dict[str, Any], key: str, offset: float = 0.0) -> float:
     """The setting `key` [pt]; None = TICK_FONTSIZE + offset."""
     v = cfg.get(key)
@@ -3669,9 +3683,11 @@ def font_size(cfg: Dict[str, Any], key: str, offset: float = 0.0) -> float:
 
 def check_appearance(cfg: Dict[str, Any]) -> None:
     """ValueError for a style, font or panel size setting that cannot work."""
-    for table in (_PROFILE_STYLE, _LINE_STYLE):
+    for table in (_PROFILE_STYLE, _LINE_STYLE, _MARKER_STYLE, _TEXT_STYLE):
         for key, setting in table.items():
             check_style_value(cfg[setting], _STYLE_KINDS[key], setting)
+    if cfg["MARKER_SYMBOL"] in (None, False, "", "none", "None"):
+        raise ValueError(f"MARKER_SYMBOL = {cfg['MARKER_SYMBOL']!r}: a matplotlib marker is needed")
     for key in ("TICK_FONTSIZE", "LABEL_FONTSIZE", "CREDIT_FONTSIZE"):
         check_style_value(cfg[key], "pos", key)
     for key in ("AXIS_LABEL_FONTSIZE", "TITLE_FONTSIZE", "PANEL_TITLE_FONTSIZE",
@@ -3681,7 +3697,7 @@ def check_appearance(cfg: Dict[str, Any]) -> None:
     for key in ("TITLE_FONTWEIGHT", "LABEL_FONTWEIGHT"):
         check_style_value(cfg[key], "weight", key)
     check_style_value(cfg["LABEL_COLOR"], "color_or_none", "LABEL_COLOR")
-    for key in ("PANEL_FIT", "PANEL_SHARE_AXES"):
+    for key in ("PANEL_FIT", "PANEL_SHARE_AXES", "PANEL_COLS_ADAPT"):
         check_style_value(cfg[key], "bool", key)
     for key, kind in (("MAP_HALO", "bool"), ("MAP_HALO_COLOR", "color"),
                       ("MAP_HALO_WIDTH", "nonneg")):
@@ -3929,6 +3945,176 @@ def prepare_line(spec: dict, geo: dict) -> dict:
     return line
 
 
+_MARKER_NAME_KEYS = ("name", "Name", "NAME", "label", "Label", "id", "ID")
+
+
+def read_marker_file(path: str) -> Tuple[List[Tuple[float, float, Optional[str]]], bool]:
+    """
+    (rows, geographic) of a file of points: rows = [(a, b, name or None)]. GeoJSON (.geojson,
+    .json): Point and MultiPoint geometries of features (name from the property name, label or
+    id), always (lon, lat), geographic = True. Anything else is text: one point per line as
+    "a b [name]" (blanks) or "a,b,name" (comma, semicolon or tab; further columns are ignored),
+    lines that are empty or start with # or > are skipped, so is one header line at the top; the
+    numbers are as `coords` says. OSError and ValueError for a file that cannot be read.
+    """
+    rows: List[Tuple[float, float, Optional[str]]] = []
+    if str(path).lower().endswith((".geojson", ".json")):
+        import json
+        with open(path, encoding="utf-8") as fh:
+            gj = json.load(fh)
+
+        def geoms(obj: Any, props: dict) -> None:
+            kind = obj.get("type") if isinstance(obj, dict) else None
+            if kind == "FeatureCollection":
+                for f in obj.get("features") or []:
+                    geoms(f, {})
+            elif kind == "Feature":
+                geoms(obj.get("geometry"), obj.get("properties") or {})
+            elif kind == "GeometryCollection":
+                for g in obj.get("geometries") or []:
+                    geoms(g, props)
+            elif kind in ("Point", "MultiPoint"):
+                pts = [obj.get("coordinates")] if kind == "Point" else (obj.get("coordinates") or [])
+                name = next((str(props[k]).strip() for k in _MARKER_NAME_KEYS
+                             if props.get(k) not in (None, "")), None)
+                for c in pts:
+                    try:
+                        rows.append((float(c[0]), float(c[1]), name))
+                    except (TypeError, ValueError, IndexError):
+                        raise ValueError("a Point without two numbers as coordinates") from None
+        geoms(gj, {})
+        return rows, True
+    with open(path, encoding="utf-8-sig") as fh:
+        for n, raw in enumerate(fh, start=1):
+            line = raw.strip()
+            if not line or line[0] in "#>":
+                continue
+            sep = next((c for c in (",", ";", "\t") if c in line), None)
+            f = ([t.strip().strip('"').strip("'") for t in line.split(sep)] if sep
+                 else line.split(None, 2))
+            try:
+                a, b = float(f[0]), float(f[1])
+            except (ValueError, IndexError):
+                if not rows:
+                    continue                      # a header line
+                raise ValueError(f"line {n}: two numbers (a b [name]) are needed") from None
+            name = f[2].strip().strip('"').strip("'") if len(f) > 2 else ""
+            rows.append((a, b, name or None))
+    return rows, False
+
+
+def prepare_marker_group(spec: dict, geo: dict, index: int = 0) -> dict:
+    """
+    One group of markers from its spec (see MARKERS): lon, lat (degrees), point_names (text or
+    None per point), the coords it was given in, and the style entries of the spec (keys of
+    _MARKER_STYLE, None if not given). OverlayError if the points cannot be made.
+    """
+    coords = spec.get("coords", "lonlat")
+    what = str(spec.get("label") or spec.get("file") or f"markers #{index + 1}")
+    if spec.get("file"):
+        path = str(spec["file"])
+        try:
+            rows, geographic = read_marker_file(path)
+        except (OSError, ValueError) as exc:
+            raise OverlayError(f"{path}: {exc}") from exc
+        if not rows:
+            raise OverlayError(f"{path}: no point found")
+        if geographic:
+            coords = "lonlat"
+        x = np.array([r[0] for r in rows], float)          # a file: the numbers as they are (m)
+        y = np.array([r[1] for r in rows], float)
+        names = [r[2] for r in rows]
+    else:
+        pts = list(spec["points"])
+        a = _as_points(pts, "points")
+        x, y = _settings_xy(a, coords, what)               # settings: km for "utm" / "model"
+        names = []
+        for p in pts:
+            nm = p[2] if len(p) >= 3 else None
+            names.append(str(nm).strip() or None if nm is not None else None)
+    lon, lat = to_lonlat(x, y, coords, geo)
+    item = dict(kind="markers", label=spec.get("label"), lon=lon, lat=lat, point_names=names,
+                coords=coords, n=int(lon.size), source=str(spec.get("file") or "MARKERS"),
+                **{k: None for k in _MARKER_STYLE})
+    item.update(style_entries(spec, _MARKER_STYLE, _MARKER_ALIASES))
+    return item
+
+
+def prepare_markers(cfg: Dict[str, Any], geo: dict) -> List[dict]:
+    """
+    The groups of the setting MARKERS (prepare_marker_group). A group that cannot be made is
+    skipped with a warning (OverlayError for the first one if OVERLAY_STRICT).
+    """
+    strict = bool(cfg.get("OVERLAY_STRICT"))
+    out: List[dict] = []
+    for i, spec in enumerate(cfg.get("MARKERS") or []):
+        what = f"markers {str(spec.get('label') or spec.get('file') or '#' + str(i + 1))!r}"
+        try:
+            out.append(prepare_marker_group(spec, geo, i))
+        except OverlayError as exc:
+            if strict:
+                raise OverlayError(f"{what}: {exc}") from exc
+            _say(f"WARNING: {what} skipped: {exc}")
+    return out
+
+
+def prepare_text_group(spec: dict, geo: dict, index: int = 0) -> dict:
+    """
+    One entry of TEXTS: lon, lat (degrees) of the anchors, point_names (the texts), point_rot
+    (the rotation of a text that has its own, else None), the coords it was given in and the
+    style entries of the spec (keys of _TEXT_STYLE, None if not given). OverlayError if it
+    cannot be made.
+    """
+    coords = spec.get("coords", "lonlat")
+    what = f"texts #{index + 1}"
+    if spec.get("file"):
+        path = str(spec["file"])
+        try:
+            rows, geographic = read_marker_file(path)
+        except (OSError, ValueError) as exc:
+            raise OverlayError(f"{path}: {exc}") from exc
+        rows = [r for r in rows if r[2]]                    # a point without text has nothing to write
+        if not rows:
+            raise OverlayError(f"{path}: no point with a text found (a b text per line)")
+        if geographic:
+            coords = "lonlat"
+        x = np.array([r[0] for r in rows], float)          # a file: the numbers as they are (m)
+        y = np.array([r[1] for r in rows], float)
+        texts = [str(r[2]) for r in rows]
+        rots: List[Optional[float]] = [None] * len(rows)
+    else:
+        pts = ([(spec["at"][0], spec["at"][1], spec["text"])] if "at" in spec
+               else list(spec["points"]))
+        a = _as_points(pts, "points")
+        x, y = _settings_xy(a, coords, what)               # settings: km for "utm" / "model"
+        texts = [str(p[2]) for p in pts]
+        rots = [float(p[3]) if len(p) > 3 and p[3] is not None else None for p in pts]
+    lon, lat = to_lonlat(x, y, coords, geo)
+    item = dict(kind="texts", index=index, lon=lon, lat=lat, point_names=texts, point_rot=rots,
+                coords=coords, n=int(lon.size), source=str(spec.get("file") or "TEXTS"), label=None,
+                **{k: None for k in _TEXT_STYLE})
+    item.update(style_entries(spec, _TEXT_STYLE, _TEXT_ALIASES))
+    return item
+
+
+def prepare_texts(cfg: Dict[str, Any], geo: dict) -> List[dict]:
+    """
+    The entries of the setting TEXTS (prepare_text_group). An entry that cannot be made is
+    skipped with a warning (OverlayError for the first one if OVERLAY_STRICT).
+    """
+    strict = bool(cfg.get("OVERLAY_STRICT"))
+    out: List[dict] = []
+    for i, spec in enumerate(cfg.get("TEXTS") or []):
+        what = f"texts #{i + 1}"
+        try:
+            out.append(prepare_text_group(spec, geo, i))
+        except OverlayError as exc:
+            if strict:
+                raise OverlayError(f"{what}: {exc}") from exc
+            _say(f"WARNING: {what} skipped: {exc}")
+    return out
+
+
 def prepare_overlays(cfg: Dict[str, Any], geo: dict) -> Tuple[List[dict], List[dict]]:
     """
     (profiles, lines) of the settings PROFILES and LINES. An item that cannot be made
@@ -3972,7 +4158,8 @@ def check_overlay_specs(cfg: Dict[str, Any]) -> None:
         if bad:
             raise ValueError(f"{what}: {key} = {v!r} must be {need}")
 
-    for key, allowed in (("PROFILES", _PROFILE_KEYS), ("LINES", _LINE_KEYS)):
+    for key, allowed in (("PROFILES", _PROFILE_KEYS), ("LINES", _LINE_KEYS),
+                         ("MARKERS", _MARKER_KEYS), ("TEXTS", _TEXT_KEYS)):
         specs = cfg.get(key) or []
         if not isinstance(specs, (list, tuple)):
             raise ValueError(f"{key} must be a list of dicts")
@@ -3986,13 +4173,79 @@ def check_overlay_specs(cfg: Dict[str, Any]) -> None:
             if spec.get("coords", "lonlat") not in _COORDS:
                 raise ValueError(f"{what}: coords = {spec.get('coords')!r} must be one of "
                                  f"{list(_COORDS)}")
-            table = _PROFILE_STYLE if key == "PROFILES" else _LINE_STYLE
+            table = {"PROFILES": _PROFILE_STYLE, "LINES": _LINE_STYLE,
+                     "MARKERS": _MARKER_STYLE, "TEXTS": _TEXT_STYLE}[key]
             try:
-                own = style_entries(spec, table)
+                own = style_entries(spec, table, {"MARKERS": _MARKER_ALIASES,
+                                                  "TEXTS": _TEXT_ALIASES}.get(key))
             except OverlayError as exc:
                 raise ValueError(f"{what}: {exc}") from None
             for name, val in own.items():
+                if key == "MARKERS" and name == "marker" and val in (False, "", "none", "None"):
+                    raise ValueError(f"{what}: marker = {val!r}: a matplotlib marker is needed")
                 check_style_value(val, _STYLE_KINDS[name], f"{what}: {name}")
+            if key == "TEXTS":
+                modes = [m for m, on in (("file", bool(spec.get("file"))),
+                                         ("points", bool(spec.get("points"))),
+                                         ("at", "at" in spec)) if on]
+                if len(modes) != 1:
+                    raise ValueError(f"{what}: exactly one of at (+ text), points, file is needed "
+                                     f"(found {modes or 'none'})")
+                if "text" in spec and modes != ["at"]:
+                    raise ValueError(f"{what}: text goes with at; several texts are points = "
+                                     "[(a, b, \"text\"), ...]")
+                if modes == ["at"]:
+                    at = spec["at"]
+                    if not isinstance(spec.get("text"), str) or not spec["text"].strip():
+                        raise ValueError(f"{what}: at needs text = \"...\" (a text that is not empty)")
+                    if not (isinstance(at, (list, tuple, np.ndarray)) and len(at) == 2):
+                        raise ValueError(f"{what}: at = {at!r} must be (a, b)")
+                    pts = [(at[0], at[1])]
+                elif modes == ["points"]:
+                    pts = spec["points"]
+                    if not isinstance(pts, (list, tuple)):
+                        raise ValueError(f"{what}: points must be a list of (a, b, \"text\") or "
+                                         "(a, b, \"text\", rotation)")
+                    for j, p in enumerate(pts):
+                        if not (isinstance(p, (list, tuple, np.ndarray)) and len(p) in (3, 4)
+                                and isinstance(p[2], str) and p[2].strip()):
+                            raise ValueError(f"{what}: points[{j}] = {p!r} must be (a, b, \"text\") "
+                                             "or (a, b, \"text\", rotation)")
+                        if len(p) == 4 and p[3] is not None:
+                            check_style_value(p[3], "num", f"{what}: points[{j}] rotation")
+                else:
+                    pts = None
+                if pts is not None:
+                    try:
+                        a = _as_points([(p[0], p[1]) for p in pts], what)
+                    except OverlayError as exc:
+                        raise ValueError(str(exc)) from None
+                    if not np.all(np.isfinite(a)):
+                        raise ValueError(f"{what}: points are not finite")
+                    _settings_xy(a, spec.get("coords", "lonlat"), what)
+                continue
+            if key == "MARKERS":
+                modes = [m for m in ("file", "points") if spec.get(m)]
+                if len(modes) != 1:
+                    raise ValueError(f"{what}: exactly one of file, points is needed "
+                                     f"(found {modes or 'none'})")
+                if spec.get("points"):
+                    pts = spec["points"]
+                    if not isinstance(pts, (list, tuple)):
+                        raise ValueError(f"{what}: points must be a list of (a, b) or "
+                                         "(a, b, \"name\")")
+                    for j, p in enumerate(pts):
+                        if not (isinstance(p, (list, tuple, np.ndarray)) and len(p) in (2, 3)):
+                            raise ValueError(f"{what}: points[{j}] = {p!r} must be (a, b) or "
+                                             "(a, b, \"name\")")
+                    try:
+                        a = _as_points(pts, what)
+                    except OverlayError as exc:
+                        raise ValueError(str(exc)) from None
+                    if not np.all(np.isfinite(a)):
+                        raise ValueError(f"{what}: points are not finite")
+                    _settings_xy(a, spec.get("coords", "lonlat"), what)
+                continue
             if spec.get("fill") is not None and spec.get("fill") is not False:
                 check_style_value(spec["fill"], "color", f"{what}: fill")
             coords = spec.get("coords", "lonlat")
@@ -4037,60 +4290,8 @@ def check_overlay_specs(cfg: Dict[str, Any]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Colours
+# File names
 # ---------------------------------------------------------------------------
-def make_norm(values: np.ndarray, *, vmin: Optional[float], vmax: Optional[float],
-              reference: Optional[float], floor: Optional[float] = 0.0,
-              name: str = "NRMS_REFERENCE"):
-    """
-    (norm, extend) of a colour scale (default: nRMS). With a `reference`, a two-slope
-    scale centred on it (limits from the data, symmetric around the reference but not
-    below `floor` (None = no limit), unless given); without, a linear one. `extend` =
-    "min", "max", "both" or "neither" for values beyond the limits (colour bar
-    arrows). `name` = the setting named in the warning.
-    """
-    from matplotlib.colors import Normalize, TwoSlopeNorm
-    v = np.asarray(values, float)
-    v = v[np.isfinite(v)]
-    vlo = float(v.min()) if v.size else 0.0
-    vhi = float(v.max()) if v.size else 1.0
-    if reference is None:
-        lo = vlo if vmin is None else float(vmin)
-        hi = vhi if vmax is None else float(vmax)
-        if not hi > lo:
-            hi = lo + 1.0
-        norm = Normalize(vmin=lo, vmax=hi)
-    else:
-        ref = float(reference)
-        spread = max(abs(vhi - ref), abs(ref - vlo), 0.1)
-        if vmin is None:
-            lo = ref - spread if floor is None else max(ref - spread, floor)
-        else:
-            lo = float(vmin)
-        hi = ref + spread if vmax is None else float(vmax)
-        if lo < ref < hi:
-            norm = TwoSlopeNorm(vcenter=ref, vmin=lo, vmax=hi)
-        else:
-            _say(f"WARNING: {name} = {ref:g} is not between the colour limits "
-                 f"{lo:g} and {hi:g}; linear colour scale.")
-            if not hi > lo:
-                hi = lo + 1.0
-            norm = Normalize(vmin=lo, vmax=hi)
-    below = bool(v.size and vlo < lo)
-    above = bool(v.size and vhi > hi)
-    extend = "both" if below and above else "min" if below else "max" if above else "neither"
-    return norm, extend
-
-
-def _nice_length(target: float) -> float:
-    """Largest of 1, 2, 5 x 10^k that is <= target."""
-    if not target > 0:
-        return 1.0
-    mag = 10.0 ** math.floor(math.log10(target))
-    for f in (5.0, 2.0, 1.0):
-        if f * mag <= target * (1.0 + 1e-12):
-            return f * mag
-    return mag
 
 
 def _slug(s: str) -> str:
@@ -4100,92 +4301,6 @@ def _slug(s: str) -> str:
 # ---------------------------------------------------------------------------
 # Plot
 # ---------------------------------------------------------------------------
-def clip_polyline(x: Any, y: Any, box: Sequence[float], cum: Optional[Any] = None) -> List[dict]:
-    """
-    The parts of the polyline (x, y) inside the rectangle box = (xa, xb, ya, yb)
-    (edges included), as a list of dict(x, y, s0, s1): the vertices of the part
-    and the distance along the polyline (in the units of x and y, or `cum`, the
-    cumulative lengths of the vertices) at its first and last point. A polyline
-    that leaves and enters again gives several parts; a part that touches the
-    rectangle in a point is dropped. Every segment is clipped with the Liang-
-    Barsky algorithm, the clipped segments that follow each other are joined.
-    """
-    xa, xb, ya, yb = (float(v) for v in box)
-    x = np.asarray(x, float)
-    y = np.asarray(y, float)
-    cum = (np.r_[0.0, np.cumsum(np.hypot(np.diff(x), np.diff(y)))] if cum is None
-           else np.asarray(cum, float))
-    done: List[dict] = []
-    cur: Optional[List[Tuple[float, float, float]]] = None
-
-    def close() -> None:
-        if cur is not None and len(cur) >= 2 and cur[-1][2] - cur[0][2] > 1e-9:
-            a = np.array(cur)
-            done.append(dict(x=a[:, 0], y=a[:, 1], s0=float(a[0, 2]), s1=float(a[-1, 2])))
-
-    for i in range(x.size - 1):
-        x0, y0, dx, dy = x[i], y[i], x[i + 1] - x[i], y[i + 1] - y[i]
-        t0, t1, ok = 0.0, 1.0, True
-        for p, q in ((-dx, x0 - xa), (dx, xb - x0), (-dy, y0 - ya), (dy, yb - y0)):
-            if p == 0.0:
-                if q < 0.0:
-                    ok = False
-                    break
-                continue
-            r = q / p
-            if p < 0.0:
-                t0 = max(t0, r)
-            else:
-                t1 = min(t1, r)
-            if t0 > t1:
-                ok = False
-                break
-        if not ok:
-            close()
-            cur = None
-            continue
-        ln = cum[i + 1] - cum[i]
-        a = (x0 + t0 * dx, y0 + t0 * dy, cum[i] + t0 * ln)
-        b = (x0 + t1 * dx, y0 + t1 * dy, cum[i] + t1 * ln)
-        if cur is None or t0 != 0.0:                      # a new part (else: goes on from the vertex)
-            close()
-            cur = [a]
-        if abs(b[2] - cur[-1][2]) > 1e-12:                # no repeated points
-            cur.append(b)
-        if t1 < 1.0:                                      # leaves the rectangle in this segment
-            close()
-            cur = None
-    close()
-    return done
-
-
-def clip_polygon(x: Any, y: Any, box: Sequence[float]) -> Tuple[np.ndarray, np.ndarray]:
-    """The polygon (x, y) cut at the rectangle box = (xa, xb, ya, yb) (Sutherland-Hodgman);
-    empty arrays if nothing is left."""
-    xa, xb, ya, yb = (float(v) for v in box)
-    pts = list(zip(np.asarray(x, float), np.asarray(y, float)))
-    edges = ((lambda p: p[0] >= xa, lambda a, b: (xa, a[1] + (b[1] - a[1]) * (xa - a[0]) / (b[0] - a[0]))),
-             (lambda p: p[0] <= xb, lambda a, b: (xb, a[1] + (b[1] - a[1]) * (xb - a[0]) / (b[0] - a[0]))),
-             (lambda p: p[1] >= ya, lambda a, b: (a[0] + (b[0] - a[0]) * (ya - a[1]) / (b[1] - a[1]), ya)),
-             (lambda p: p[1] <= yb, lambda a, b: (a[0] + (b[0] - a[0]) * (yb - a[1]) / (b[1] - a[1]), yb)))
-    for inside, cross in edges:
-        if not pts:
-            break
-        out = []
-        prev = pts[-1]
-        for cur in pts:
-            if inside(cur):
-                if not inside(prev):
-                    out.append(cross(prev, cur))
-                out.append(cur)
-            elif inside(prev):
-                out.append(cross(prev, cur))
-            prev = cur
-        pts = out
-    if len(pts) < 3:
-        return np.empty(0), np.empty(0)
-    a = np.array(pts, float)
-    return a[:, 0], a[:, 1]
 
 
 def cut_box_lonlat(bbox: Sequence[float], margin_km: float) -> Tuple[float, float, float, float]:
@@ -4301,15 +4416,20 @@ def _cut_margin(cfg: Dict[str, Any], bbox: Optional[Sequence[float]]) -> Optiona
 
 
 def draw_overlays(ax, *, frame: dict, overlays: Optional[dict], cfg: Dict[str, Any],
-                  bbox: Optional[Sequence[float]] = None) -> None:
+                  bbox: Optional[Sequence[float]] = None, panel: int = 0,
+                  n_panels: int = 1) -> None:
     """
     Draws the lines and the profiles on the map `ax` (limits already set): lines
     (and polygon fills) below the sites, profiles with swath, ticks, distance
     labels, end labels and rings around the sites in the swath. `overlays` =
-    dict(profiles=[...], lines=[...]) as made by prepare_overlays / project_profiles.
+    dict(profiles=[...], lines=[...], markers=[...], texts=[...]) as made by prepare_overlays /
+    project_profiles / prepare_markers / prepare_texts (the markers and texts are drawn on top of
+    the lines and profiles, see draw_markers and draw_texts).
     With `bbox` (the map box, lon / lat) and OVERLAY_CUT_MARGIN_KM they are cut at the
     box made smaller by the margin (cut_profile, cut_line): the end labels stand at the
-    ends of the cut profile, the ticks keep the distances of the whole profile.
+    ends of the cut profile, the ticks keep the distances of the whole profile. `panel` (0 = first)
+    of `n_panels` is the panel of `ax` in its figure: what has the key `panels` (or the setting
+    PROFILE_PANELS, ...) that does not include it is not drawn (panel_selected).
     """
     if not overlays:
         return
@@ -4325,7 +4445,12 @@ def draw_overlays(ax, *, frame: dict, overlays: Optional[dict], cfg: Dict[str, A
     from matplotlib.path import Path
     box = None if margin is None else cut_box_lonlat(bbox, margin)
 
+    def shown(item: dict) -> bool:
+        return panel_selected(overlay_style(item, cfg)["panels"], panel, n_panels)
+
     for ln0 in overlays.get("lines") or []:
+        if not shown(ln0):
+            continue
         ln = cut_line(ln0, bbox, margin)
         sty = overlay_style(ln, cfg)
         color, lw, z = sty["color"], float(sty["lw"]), float(sty["zorder"])
@@ -4357,6 +4482,8 @@ def draw_overlays(ax, *, frame: dict, overlays: Optional[dict], cfg: Dict[str, A
                         color=color, alpha=float(sty["line_alpha"]), zorder=z + 0.05)
 
     for pr0 in overlays.get("profiles") or []:
+        if not shown(pr0):
+            continue
         pr = cut_profile(pr0, bbox, margin)
         if not pr["pieces"]:
             continue                                       # nothing of it inside the map
@@ -4454,33 +4581,140 @@ def draw_overlays(ax, *, frame: dict, overlays: Optional[dict], cfg: Dict[str, A
                            facecolors="none", edgecolors=color, linewidths=float(sty["ring_lw"]),
                            zorder=4.5)
 
+    for mk in overlays.get("markers") or []:
+        if shown(mk):
+            draw_markers(ax, frame=frame, group=mk, cfg=cfg, bbox=bbox)
+    for tx in overlays.get("texts") or []:
+        if shown(tx):
+            draw_texts(ax, frame=frame, group=tx, cfg=cfg, bbox=bbox)
 
-def overlay_handles(overlays: Optional[dict], cfg: Dict[str, Any]) -> list:
-    """Legend handles of the profiles and lines that have a label (profiles first)."""
+
+def draw_texts(ax, *, frame: dict, group: dict, cfg: Dict[str, Any],
+               bbox: Optional[Sequence[float]] = None) -> None:
+    """
+    One entry of TEXTS (prepare_text_group) on the map `ax`: every text at its anchor, rotated
+    by its rotation (degrees counter-clockwise on the figure, about the anchor; the style of
+    the entry, then TEXT_ROTATION) and aligned by ha / va. Only the texts whose anchor is
+    inside the map box `bbox` are drawn.
+    """
+    from matplotlib import patheffects
+    sty = overlay_style(group, cfg)
+    lon, lat = np.asarray(group["lon"], float), np.asarray(group["lat"], float)
+    keep = np.ones(lon.size, bool)
+    if bbox is not None:
+        keep = (lon >= bbox[0]) & (lon <= bbox[1]) & (lat >= bbox[2]) & (lat <= bbox[3])
+    if not keep.any():
+        return
+    x, y = to_frame(frame, lon[keep], lat[keep])
+    pe = ([patheffects.withStroke(linewidth=float(sty["halo_width"]),
+                                  foreground=sty["halo_color"])] if sty["halo"] else [])
+    box = (dict(boxstyle="round,pad=0.25", facecolor=sty["box_color"], edgecolor="none",
+                alpha=float(sty["box_alpha"])) if sty["box_color"] is not None else None)
+    idx = np.flatnonzero(keep)
+    for xi, yi, j in zip(x, y, idx):
+        rot = group["point_rot"][j]
+        ax.text(xi, yi, group["point_names"][j], rotation=float(sty["rotation"] if rot is None else rot),
+                rotation_mode="anchor", ha=sty["ha"], va=sty["va"], fontsize=float(sty["fontsize"]),
+                fontweight=sty["fontweight"], fontstyle=sty["fontstyle"], color=sty["color"],
+                alpha=float(sty["alpha"]), zorder=float(sty["zorder"]), path_effects=pe, bbox=box,
+                clip_on=True)
+
+
+def marker_kwargs(sty: Dict[str, Any]) -> Dict[str, Any]:
+    """Line2D keywords of a marker style (overlay_style of a group of markers): a symbol that
+    is not filled ("x", "+", "|", ...) is drawn in the colour with a line of at least 1.5 pt."""
+    from matplotlib.markers import MarkerStyle
+    if MarkerStyle(sty["marker"]).is_filled():
+        return dict(ls="", marker=sty["marker"], ms=float(sty["markersize"]), mfc=sty["color"],
+                    mec=sty["edgecolor"], mew=float(sty["edge_lw"]), alpha=float(sty["alpha"]))
+    return dict(ls="", marker=sty["marker"], ms=float(sty["markersize"]), mec=sty["color"],
+                mew=max(float(sty["edge_lw"]), 1.5), alpha=float(sty["alpha"]))
+
+
+def draw_markers(ax, *, frame: dict, group: dict, cfg: Dict[str, Any],
+                 bbox: Optional[Sequence[float]] = None) -> None:
+    """
+    One group of markers (prepare_marker_group) on the map `ax`: the symbols, and, if the style
+    says names, the names of the points beside them (offset text_offset in pt). Only the points
+    inside the map box `bbox` are drawn.
+    """
+    from matplotlib import patheffects
+    sty = overlay_style(group, cfg)
+    lon, lat = np.asarray(group["lon"], float), np.asarray(group["lat"], float)
+    keep = np.ones(lon.size, bool)
+    if bbox is not None:
+        keep = (lon >= bbox[0]) & (lon <= bbox[1]) & (lat >= bbox[2]) & (lat <= bbox[3])
+    if not keep.any():
+        return
+    z = float(sty["zorder"])
+    x, y = to_frame(frame, lon[keep], lat[keep])
+    ax.plot(x, y, zorder=z, **marker_kwargs(sty))
+    if not sty["names"]:
+        return
+    dx, dy = sty["text_offset"]
+    ha = "center" if dx == 0 else ("left" if dx > 0 else "right")
+    va = "center" if dy == 0 else ("bottom" if dy > 0 else "top")
+    pe = ([patheffects.withStroke(linewidth=float(sty["halo_width"]),
+                                  foreground=sty["halo_color"])] if sty["halo"] else [])
+    texts = [t for t, k in zip(group["point_names"], keep) if k]
+    for xi, yi, txt in zip(x, y, texts):
+        if txt:
+            ax.annotate(txt, (xi, yi), xytext=(dx, dy), textcoords="offset points", ha=ha, va=va,
+                        fontsize=float(sty["fontsize"]), fontweight=sty["fontweight"],
+                        color=sty["text_color"], zorder=z + 1.0, path_effects=pe,
+                        annotation_clip=True)
+
+
+def overlay_handles(overlays: Optional[dict], cfg: Dict[str, Any], panel: int = 0,
+                    n_panels: int = 1) -> list:
+    """Legend handles of the profiles, lines and markers that have a label (in this order) and
+    are drawn in the panel `panel` (0 = first) of `n_panels`, the one with the legend."""
     from matplotlib.lines import Line2D
     out = []
     if not overlays:
         return out
+
+    def shown(item: dict) -> bool:
+        return panel_selected(overlay_style(item, cfg)["panels"], panel, n_panels)
+
     for kind in ("profiles", "lines"):
         for it in overlays.get(kind) or []:
-            if it.get("label"):
+            if it.get("label") and shown(it):
                 sty = overlay_style(it, cfg)
                 out.append(Line2D([], [], color=sty["color"], lw=float(sty["lw"]), ls=sty["ls"],
                                   alpha=float(sty["line_alpha"]), marker=sty["marker"] or "",
                                   ms=float(sty["markersize"]), label=str(it["label"])))
+    for it in overlays.get("markers") or []:
+        if it.get("label") and shown(it):
+            out.append(Line2D([], [], label=str(it["label"]),
+                              **marker_kwargs(overlay_style(it, cfg))))
     return out
 
 
+def _item_lonlat(it: dict) -> Tuple[np.ndarray, np.ndarray, str, str]:
+    """(lon, lat, name, text) of a profile, line, group of markers or of texts: all vertices, its
+    name, and how a message calls it ("profile 'A-A'", "line 'Faults'", "markers 'Boreholes'",
+    "texts #2 ('Annecy', ...)")."""
+    if it["kind"] == "profile":
+        return it["lon"], it["lat"], it["name"], f"profile {it['name']!r}"
+    if it["kind"] == "markers":
+        nm = str(it.get("label") or "markers")
+        return np.asarray(it["lon"], float), np.asarray(it["lat"], float), nm, f"markers {nm!r}"
+    if it["kind"] == "texts":
+        nm = f"texts #{it['index'] + 1} ({it['point_names'][0]!r}{', ...' if it['n'] > 1 else ''})"
+        return np.asarray(it["lon"], float), np.asarray(it["lat"], float), nm, nm
+    lon = np.concatenate([p["lon"] for p in it["parts"]])
+    lat = np.concatenate([p["lat"] for p in it["parts"]])
+    nm = str(it.get("label") or "line")
+    return lon, lat, nm, f"line {nm!r}"
+
+
 def overlay_outside(items: Sequence[dict], bbox: Sequence[float]) -> List[str]:
-    """Names of the profiles / lines whose bounding box does not touch the map `bbox`."""
+    """Names of the profiles / lines / groups of markers whose bounding box does not touch the
+    map `bbox`."""
     out = []
     for it in items:
-        if it["kind"] == "profile":
-            lon, lat, name = it["lon"], it["lat"], it["name"]
-        else:
-            lon = np.concatenate([p["lon"] for p in it["parts"]])
-            lat = np.concatenate([p["lat"] for p in it["parts"]])
-            name = str(it.get("label") or "line")
+        lon, lat, name, _ = _item_lonlat(it)
         if (lon.max() < bbox[0] or lon.min() > bbox[1] or lat.max() < bbox[2]
                 or lat.min() > bbox[3]):
             out.append(name)
@@ -4489,7 +4723,7 @@ def overlay_outside(items: Sequence[dict], bbox: Sequence[float]) -> List[str]:
 
 def outside_hints(items: Sequence[dict], bbox: Sequence[float]) -> List[str]:
     """
-    One message per profile / line that is outside the map `bbox` (see
+    One message per profile / line / group of markers that is outside the map `bbox` (see
     overlay_outside): where it is, where the map is, and, if it would be on the
     map with longitude and latitude exchanged, a note on `coords`.
     """
@@ -4497,12 +4731,7 @@ def outside_hints(items: Sequence[dict], bbox: Sequence[float]) -> List[str]:
     for it in items:
         if not overlay_outside([it], bbox):
             continue
-        if it["kind"] == "profile":
-            lon, lat, what = it["lon"], it["lat"], f"profile {it['name']!r}"
-        else:
-            lon = np.concatenate([p["lon"] for p in it["parts"]])
-            lat = np.concatenate([p["lat"] for p in it["parts"]])
-            what = f"line {str(it.get('label') or 'line')!r}"
+        lon, lat, _, what = _item_lonlat(it)
         msg = (f"  {what}: lon {lon.min():.4f} .. {lon.max():.4f}, lat {lat.min():.4f} .. "
                f"{lat.max():.4f}; the map: lon {bbox[0]:.4f} .. {bbox[1]:.4f}, lat "
                f"{bbox[2]:.4f} .. {bbox[3]:.4f}.")
@@ -4515,13 +4744,60 @@ def outside_hints(items: Sequence[dict], bbox: Sequence[float]) -> List[str]:
     return out
 
 
+def marker_report(items: Sequence[dict], bbox: Sequence[float]) -> List[str]:
+    """Messages about the groups of markers and the entries of texts of which some points (not
+    all: overlay_outside names those) are outside the map `bbox` and so not shown, with the names
+    (the texts) of up to five of them."""
+    out = []
+    for mk in items:
+        if mk["kind"] not in ("markers", "texts"):
+            continue
+        lon, lat = np.asarray(mk["lon"], float), np.asarray(mk["lat"], float)
+        inside = (lon >= bbox[0]) & (lon <= bbox[1]) & (lat >= bbox[2]) & (lat <= bbox[3])
+        if inside.all() or not inside.any():
+            continue
+        gone = [(mk["point_names"][i] or f"#{i + 1}") for i in np.flatnonzero(~inside)]
+        more = f", ... (+{len(gone) - 5})" if len(gone) > 5 else ""
+        word, hint = (("markers", " (MAP_INCLUDE_MARKERS = True: the map box includes the markers).")
+                      if mk["kind"] == "markers" else ("texts", "."))
+        what = (repr(str(mk.get("label") or "markers")) if mk["kind"] == "markers"
+                else f"#{mk['index'] + 1}")
+        out.append(f"{word} {what}: {len(gone)} of {inside.size} "
+                   f"{'points' if mk['kind'] == 'markers' else 'texts'} are outside the map "
+                   f"(not shown): {', '.join(gone[:5])}{more}{hint}")
+    return out
+
+
+def _draw_relief(ax, *, frame: dict, relief: dict, extent: Tuple[float, float, float, float],
+                 cfg: Dict[str, Any]) -> None:
+    """
+    The basemap of a map (draw_panel): the shaded DEM (kind "gray" or "rgba"), or the image of
+    BASEMAP_IMAGE (kind "image"; the shaded DEM `under` it, if there is one). `extent` =
+    (lon_west, lon_east, lat_south, lat_north) of the pixel edges.
+    """
+    if relief["kind"] == "image" and relief.get("under") is not None:
+        _draw_relief(ax, frame=frame, relief=relief["under"], extent=relief["under_extent"], cfg=cfg)
+    ex0, ex1 = to_frame(frame, [extent[0], extent[1]], [extent[2], extent[2]])[0]
+    ey0, ey1 = to_frame(frame, [extent[0], extent[0]], [extent[2], extent[3]])[1]
+    if relief["kind"] == "gray":
+        ax.imshow(np.ma.masked_invalid(relief["img"]), extent=(ex0, ex1, ey0, ey1),
+                  origin="upper", cmap=cfg["BASEMAP_CMAP"], vmin=0.0, vmax=1.0,
+                  alpha=float(cfg["BASEMAP_ALPHA"]), interpolation="bilinear", zorder=1)
+    elif relief["kind"] == "image":
+        ax.imshow(relief["img"], extent=(ex0, ex1, ey0, ey1), origin="upper",
+                  alpha=float(cfg["BASEMAP_IMAGE_ALPHA"]), interpolation="antialiased", zorder=1.5)
+    else:
+        ax.imshow(relief["img"], extent=(ex0, ex1, ey0, ey1), origin="upper",
+                  alpha=float(cfg["BASEMAP_ALPHA"]), interpolation="bilinear", zorder=1)
+
+
 def draw_panel(ax, *, frame: dict, bbox: Tuple[float, float, float, float], relief: Optional[dict],
                relief_extent: Optional[Tuple[float, float, float, float]],
                lon: np.ndarray, lat: np.ndarray, values: np.ndarray,
                names: Optional[Sequence[str]], cmap, norm, cfg: Dict[str, Any],
                credit: Optional[str] = None, overlays: Optional[dict] = None,
                signed: bool = False, ellipses: Optional[dict] = None,
-               fixed_color: Optional[str] = None):
+               fixed_color: Optional[str] = None, panel: int = 0, n_panels: int = 1):
     """
     One map: relief, then the sites as icons coloured by `values` (NaN = open
     icon, no data), and the profiles and lines of `overlays` (draw_overlays).
@@ -4531,7 +4807,8 @@ def draw_panel(ax, *, frame: dict, bbox: Tuple[float, float, float, float], reli
     draw_ellipses): the sites with a value are drawn as filled phase tensor ellipses
     coloured by `values` instead of icons (the open icons stay); returns their
     collection. `fixed_color` (sites only): the sites with a value are drawn as filled
-    icons of this one colour, not coloured by `values`.
+    icons of this one colour, not coloured by `values`. `panel` (0 = first) of `n_panels`:
+    the place of this map in its figure (the key `panels` of the overlays, draw_overlays).
     """
     from matplotlib import patheffects
     from matplotlib.ticker import MaxNLocator
@@ -4543,17 +4820,7 @@ def draw_panel(ax, *, frame: dict, bbox: Tuple[float, float, float, float], reli
     x0, x1 = to_frame(frame, [bbox[0], bbox[1]], [bbox[2], bbox[2]])[0]
     y0, y1 = to_frame(frame, [bbox[0], bbox[0]], [bbox[2], bbox[3]])[1]
     if relief is not None and relief_extent is not None:
-        ex0, ex1 = to_frame(frame, [relief_extent[0], relief_extent[1]],
-                            [relief_extent[2], relief_extent[2]])[0]
-        ey0, ey1 = to_frame(frame, [relief_extent[0], relief_extent[0]],
-                            [relief_extent[2], relief_extent[3]])[1]
-        if relief["kind"] == "gray":
-            ax.imshow(np.ma.masked_invalid(relief["img"]), extent=(ex0, ex1, ey0, ey1),
-                      origin="upper", cmap=cfg["BASEMAP_CMAP"], vmin=0.0, vmax=1.0,
-                      alpha=float(cfg["BASEMAP_ALPHA"]), interpolation="bilinear", zorder=1)
-        else:
-            ax.imshow(relief["img"], extent=(ex0, ex1, ey0, ey1), origin="upper",
-                      alpha=float(cfg["BASEMAP_ALPHA"]), interpolation="bilinear", zorder=1)
+        _draw_relief(ax, frame=frame, relief=relief, extent=relief_extent, cfg=cfg)
     x, y = to_frame(frame, lon, lat)
     v = np.asarray(values, float)
     ok = np.isfinite(v)
@@ -4582,7 +4849,8 @@ def draw_panel(ax, *, frame: dict, bbox: Tuple[float, float, float, float], reli
     ax.set_xlim(x0, x1)
     ax.set_ylim(y0, y1)
     ax.set_aspect(frame["aspect"])
-    draw_overlays(ax, frame=frame, overlays=overlays, cfg=cfg, bbox=bbox)
+    draw_overlays(ax, frame=frame, overlays=overlays, cfg=cfg, bbox=bbox, panel=panel,
+                  n_panels=n_panels)
     if cfg["MAP_GRID"]:
         ax.grid(True, color="0.5", lw=0.4, alpha=0.6)
     fs = float(cfg["TICK_FONTSIZE"])
@@ -4600,7 +4868,7 @@ def draw_panel(ax, *, frame: dict, bbox: Tuple[float, float, float, float], reli
     if cfg["SCALE_BAR"]:
         width_km = abs(x1 - x0) * (frame["kx"] if frame["display"] == "latlon" else 1.0)
         length_km = (float(cfg["SCALE_BAR_KM"]) if cfg["SCALE_BAR_KM"]
-                     else _nice_length(0.2 * width_km))
+                     else nice_length(0.2 * width_km))
         length = length_km / (frame["kx"] if frame["display"] == "latlon" else 1.0)
         xa, ya = x0 + 0.05 * (x1 - x0), y0 + 0.05 * (y1 - y0)
         ax.plot([xa, xa + length], [ya, ya], color="black", lw=_SCALE_BAR_LW,
@@ -4615,13 +4883,6 @@ def draw_panel(ax, *, frame: dict, bbox: Tuple[float, float, float, float], reli
                 ha="right", va="bottom", multialignment="right", fontsize=fs_credit, color="0.15",
                 zorder=7, path_effects=halo)
     return sc
-
-
-def wrap_credit(text: str, width_in: float, fontsize: float) -> str:
-    """`text` broken into lines that fit (about) `width_in` inch at `fontsize` pt."""
-    import textwrap
-    n = max(20, int(0.9 * float(width_in) * 72.0 / (0.55 * float(fontsize))))
-    return "\n".join(textwrap.wrap(str(text), width=n)) if len(str(text)) > n else str(text)
 
 
 def build_pages(sels: Sequence[dict], page_by: str) -> List[Tuple[str, List[dict]]]:
@@ -4669,8 +4930,6 @@ def make_title(spec: Optional[str], *, iteration: int, nrms: float,
 
 
 _CM_PER_INCH = 2.54
-_CBAR_ASPECT = 20.0                # matplotlib's default: length / width of a colour bar
-_CBAR_TOL = 0.01                   # the colour bar has the asked size within 1 %
 _SAID: set = set()                 # messages that are said once (per run)
 
 
@@ -4683,38 +4942,6 @@ def _say_once(msg: str) -> None:
 _FIT_TOL_IN = 0.02                 # PANEL_FIT: a change of the figure size below this ends the fit [inch]
 _MIN_FIG_IN = 2.0                  # PANEL_FIT: the figure is never made smaller than this [inch]
 _EDGE_IN = 0.03                    # PANEL_FIT: texts keep at least this far from the edge [inch]
-
-
-def _layout_pass(fig) -> None:
-    """One layout pass of the figure without drawing it (the positions are then final)."""
-    eng = fig.get_layout_engine() if hasattr(fig, "get_layout_engine") else None
-    if eng is not None and hasattr(eng, "execute"):
-        eng.execute(fig)
-    else:                                          # older matplotlib: layout happens at draw time
-        fig.canvas.draw()
-
-
-def settle_layout(fig, passes: int = 4) -> None:
-    """
-    Run the layout of `fig` until the positions of its axes no longer change (at most `passes`
-    times). With maps of fixed aspect ratio and a colour bar one pass of the constrained layout
-    is not final: saved after one pass, a text at the edge (the longitude title) can be cut.
-    """
-    if not hasattr(fig, "get_layout_engine"):      # older matplotlib: the layout happens at draw time
-        _layout_pass(fig)
-        return
-    if fig.get_layout_engine() is None:
-        return
-    last = None
-    for _ in range(max(int(passes), 1)):
-        _layout_pass(fig)
-        for ax in fig.axes:
-            ax.apply_aspect()
-        now = [tuple(ax.get_position().bounds) for ax in fig.axes]
-        if last is not None and len(now) == len(last) and max(
-                abs(a - b) for p, q in zip(last, now) for a, b in zip(p, q)) < 1e-4:
-            return
-        last = now
 
 
 def _map_box_ratio(ax) -> float:
@@ -4744,7 +4971,7 @@ def _compress_layout(fig) -> None:
         if not isinstance(eng, ConstrainedLayoutEngine):
             return
         fig.set_layout_engine(ConstrainedLayoutEngine(compress=True, **eng.get()))
-        _layout_pass(fig)
+        layout_pass(fig)
     except Exception:                              # old matplotlib, or axes of two grids
         if "eng" in locals() and eng is not None:
             fig.set_layout_engine(eng)
@@ -4849,105 +5076,6 @@ def fit_to_maps(fig, axes: Sequence[Any], nr: int, nc: int, *, make_bar=None, ba
     return bar
 
 
-def _cbar_size_in(cb, vertical: bool) -> Tuple[float, float]:
-    """
-    (length, width) in inch of the colour bar as it is drawn, after a layout pass.
-    The length is that of the whole bar with its extension triangles (`extend`);
-    the axes of the bar itself (the coloured rectangle) are shorter by that, which
-    matplotlib's locator of the bar applies at draw time, so it is applied here.
-    """
-    ax = cb.ax
-    full = ax.get_position(original=True)          # the slot: the bar with its extensions
-    loc = ax.get_axes_locator()
-    pos = full
-    if loc is not None:
-        try:
-            renderer = ax.figure.canvas.get_renderer()
-        except Exception:                          # a canvas without get_renderer
-            renderer = None
-        pos = loc(ax, renderer)
-    ax.apply_aspect(pos)
-    body = ax.get_position()
-    fw, fh = ax.figure.get_size_inches()
-    if vertical:
-        ext = full.height / pos.height if pos.height > 0.0 else 1.0
-        return body.height * ext * fh, body.width * fw
-    ext = full.width / pos.width if pos.width > 0.0 else 1.0
-    return body.width * ext * fw, body.height * fh
-
-
-def add_colorbar(fig, mappable, axes, *, location: str, shrink: float, extend: str,
-                 label: str, length_cm: Optional[float] = None,
-                 width_cm: Optional[float] = None, label_fontsize: Optional[float] = None,
-                 tick_fontsize: Optional[float] = None,
-                 ticks: Optional[Tuple[Sequence[float], Sequence[str]]] = None):
-    """
-    The colour bar of the panels `axes`. Without `length_cm` and `width_cm` it is
-    matplotlib's: the length is `shrink` x the length of the panels along the bar
-    and the width 1/20 of its length. `length_cm` / `width_cm` [cm] fix the size
-    that is drawn (the length with the extension triangles of `extend`, the width of
-    the coloured bar): the figure is laid out (without drawing) and the bar made again
-    with the length (`shrink`) and the width (`aspect` = length / width) that this
-    pass shows are needed, repeated (up to 6 passes) until it is within 1 %. `width_cm` alone keeps the
-    length, `length_cm` alone the proportions (1/20). A length that the panels
-    cannot hold is reduced to the length of the panels, with a message. The size
-    holds for the layout as it is when this is called (set the figure title first).
-    `label_fontsize`, `tick_fontsize` [pt]: None = matplotlib's. `ticks` =
-    (positions, texts) of a bar of classes; None = numbers.
-    """
-    kw = dict(location=location, extend=extend)
-
-    def make(**size):
-        bar = fig.colorbar(mappable, ax=axes, **size, **kw)
-        bar.set_label(label, **({} if label_fontsize is None else {"fontsize": label_fontsize}))
-        if ticks is not None:
-            bar.set_ticks(list(ticks[0]), labels=list(ticks[1]))
-            bar.ax.tick_params(which="both", length=0)
-            if location in ("top", "bottom"):          # side by side the names would overlap
-                for t in bar.ax.get_xticklabels():
-                    t.set(rotation=45, rotation_mode="anchor",
-                          ha="right" if location == "bottom" else "left")
-        if tick_fontsize is not None:
-            bar.ax.tick_params(labelsize=tick_fontsize)
-        return bar
-
-    cb = make(shrink=shrink)
-    if length_cm is None and width_cm is None:
-        return cb
-    vertical = location in ("right", "left")
-    want_l = None if length_cm is None else float(length_cm) / 2.54
-    want_w = None if width_cm is None else float(width_cm) / 2.54
-    aspect = _CBAR_ASPECT
-    frac = 0.5 if want_w is not None else 0.15      # the width may be more than 15 % of the panels
-    clipped = False
-    keep_l = None                                   # no CBAR_LENGTH: the length of the plain bar
-    for it in range(6):
-        settle_layout(fig)                          # the layout as it is saved, not after one pass
-        have_l, have_w = _cbar_size_in(cb, vertical)
-        if want_l is None and keep_l is None:
-            keep_l = have_l
-        goal_l = have_l if clipped else (keep_l if want_l is None else want_l)
-        goal_w = want_w if want_w is not None else goal_l / aspect
-        if abs(have_l - goal_l) <= _CBAR_TOL * goal_l and abs(have_w - goal_w) <= _CBAR_TOL * goal_w:
-            break
-        new_shrink = shrink * goal_l / have_l
-        if new_shrink > 1.0:                        # longer than the panels: all of their length
-            new_shrink, clipped = 1.0, True
-        if want_w is not None:
-            aspect = have_l * new_shrink / shrink / want_w
-        shrink = new_shrink
-        cb.remove()
-        cb = make(shrink=shrink, aspect=aspect, fraction=frac)
-    else:
-        _say(f"the colour bar has {have_l * 2.54:.2f} x {have_w * 2.54:.2f} cm, not the asked "
-             f"size (CBAR_LENGTH, CBAR_WIDTH).")
-    if clipped:
-        msg = (f"CBAR_LENGTH = {length_cm:g} cm is longer than the panels "
-               f"({have_l * 2.54:.1f} cm): the colour bar is as long as the panels.")
-        _say_once(msg)
-    return cb
-
-
 _PANEL_TITLE_FIELDS = ("band", "comp", "head", "sub", "nrms", "n", "M", "stat", "measure", "value")
 
 
@@ -5006,6 +5134,23 @@ def check_panel_title(cfg: Dict[str, Any]) -> None:
                          "a brace is written {{ or }})") from None
 
 
+def panel_grid(n: int, cols: int, adapt: bool = True) -> Tuple[int, int]:
+    """
+    (rows, columns) of a page of `n` panels with at most `cols` columns (PANEL_COLS). The rows are
+    those that `cols` columns give, ceil(n / cols). With `adapt` the columns are the fewest that
+    hold the panels in that many rows, ceil(n / rows): so a page of fewer panels than `cols` has
+    n columns, 4 panels (cols = 3) are 2 x 2 and not 3 + 1, 6 panels (cols = 4) are 3 x 2. Without
+    `adapt`: min(cols, n) columns, the last row may be short.
+    """
+    if n < 1 or cols < 1:
+        raise ValueError(f"panel_grid: n = {n} and cols = {cols} must be >= 1")
+    nc = min(int(cols), int(n))
+    nr = int(math.ceil(n / nc))
+    if adapt:
+        nc = int(math.ceil(n / nr))
+    return nr, nc
+
+
 def plot_page(page: Sequence[dict], *, site_lon: np.ndarray, site_lat: np.ndarray,
               site_names: Sequence[str], frame: dict,
               bbox: Tuple[float, float, float, float], relief: Optional[dict],
@@ -5016,14 +5161,14 @@ def plot_page(page: Sequence[dict], *, site_lon: np.ndarray, site_lat: np.ndarra
               cbar_ticks: Optional[Tuple[Sequence[float], Sequence[str]]] = None,
               ellipses: Optional[dict] = None, legend_handles: Sequence[Any] = ()):
     """
-    One figure with the maps of `measure` of the selections of `page`; returns the
-    figure. CMAP_NRMS and NRMS_REFERENCE of `cfg` are the colour map and the
-    reference of this measure (see measure_scale). The
+    One figure with the maps of `measure` of the selections of `page`, in the grid that
+    panel_grid() gives for PANEL_COLS and PANEL_COLS_ADAPT; returns the figure. CMAP_NRMS
+    and NRMS_REFERENCE of `cfg` are the colour map and the reference of this measure (see measure_scale). The
     second line of a panel title is s["sub"] if the selection has one (ensemble),
     else the global nRMS and n (other measures: s["sub_m"][measure] or their global
-    value). The first line is s["head"] if given, else band | components. `overlays` (profiles, lines) are drawn in every
-    panel; the legend (LEGEND_LOC, first panel) holds the no-data icon and the
-    profiles and lines that have a label. `cbar_ticks` = (positions, texts) of
+    value). The first line is s["head"] if given, else band | components. `overlays` (profiles, lines, markers,
+    texts) are drawn in every panel unless their key `panels` says otherwise (panel_selected); the legend
+    (LEGEND_LOC, first panel) holds the no-data icon and what is drawn in the first panel and has a label. `cbar_ticks` = (positions, texts) of
     the colour bar of a map of classes. `ellipses` = the style of the phase tensor
     ellipses (size_km, normalize, rotate_deg, edgecolor, lw, alpha, cal_color,
     cal_lw): every selection of `page` then holds s["pt"] = dict(fill, outline) (arrays
@@ -5033,8 +5178,7 @@ def plot_page(page: Sequence[dict], *, site_lon: np.ndarray, site_lat: np.ndarra
     import matplotlib.pyplot as plt
     cfg = block_cfg(cfg, measure_block(measure))      # the labels of this plot (LABEL_BY_BLOCK)
     n = len(page)
-    nc = min(int(cfg["PANEL_COLS"]), n)
-    nr = int(math.ceil(n / nc))
+    nr, nc = panel_grid(n, int(cfg["PANEL_COLS"]), bool(cfg["PANEL_COLS_ADAPT"]))
     pw, ph = (float(v) / _CM_PER_INCH for v in cfg["PANEL_SIZE"])        # cm -> inch
     with plt.rc_context(font_rc(cfg)):
         fig, axs = plt.subplots(nr, nc, figsize=(pw * nc + 1.0, ph * nr + (0.5 if title else 0.0)),
@@ -5052,7 +5196,7 @@ def plot_page(page: Sequence[dict], *, site_lon: np.ndarray, site_lat: np.ndarra
             draw_panel(ax, frame=frame, bbox=bbox, relief=relief, relief_extent=relief_extent,
                        lon=site_lon, lat=site_lat, values=vals, names=site_names, cmap=cmap,
                        norm=norm, cfg=cfg, credit=credit, overlays=overlays,
-                       signed=measure in mm.SIGNED_MEASURES, ellipses=ell)
+                       signed=measure in mm.SIGNED_MEASURES, ellipses=ell, panel=k, n_panels=n)
             ax.set_title(panel_title(cfg, s, measure, glob_v),
                          fontsize=font_size(cfg, "PANEL_TITLE_FONTSIZE", 1.0))
         for k in range(n, nr * nc):
@@ -5072,11 +5216,12 @@ def plot_page(page: Sequence[dict], *, site_lon: np.ndarray, site_lat: np.ndarra
         sm = plt.cm.ScalarMappable(norm=norm, cmap=cmap)
 
         def make_bar():
-            return add_colorbar(fig, sm, used, location=loc, shrink=float(cfg["CBAR_SHRINK"]),
+            return add_sized_colorbar(fig, sm, used, location=loc, shrink=float(cfg["CBAR_SHRINK"]),
                                 extend=extend, label=cbar_label, length_cm=cfg["CBAR_LENGTH"],
                                 width_cm=cfg["CBAR_WIDTH"],
                                 label_fontsize=cfg["CBAR_LABEL_FONTSIZE"],
-                                tick_fontsize=cfg["CBAR_TICK_FONTSIZE"], ticks=cbar_ticks)
+                                tick_fontsize=cfg["CBAR_TICK_FONTSIZE"], ticks=cbar_ticks,
+                                      say=_say, say_once=_say_once)
         cb = make_bar()
         if cfg["PANEL_FIT"]:
             cb = fit_to_maps(fig, used, nr, nc, make_bar=make_bar, bar=cb)
@@ -5090,7 +5235,7 @@ def plot_page(page: Sequence[dict], *, site_lon: np.ndarray, site_lat: np.ndarra
             handles.append(Line2D([], [], ls="", marker=cfg["SITE_MARKER"], mfc="none",
                                   mec=cfg["SITE_NODATA_EDGECOLOR"], label="no data"))
         handles += list(legend_handles)
-        handles += overlay_handles(overlays, cfg)
+        handles += overlay_handles(overlays, cfg, panel=0, n_panels=n)
         leg_loc = cfg.get("LEGEND_LOC", "upper left")
         if handles and leg_loc:
             used[0].legend(handles=handles, loc=leg_loc,
@@ -5112,17 +5257,6 @@ def fit_title(text) -> None:
         return
     n = max(10, int(len(s) * room / width))
     text.set_text("\n".join(textwrap.wrap(s, n)))
-
-
-def save_figure(fig, stem: str, formats: Sequence[str], dpi: int) -> List[str]:
-    """Write `fig` to stem.<fmt> for every format; returns the file names."""
-    settle_layout(fig)                             # one layout pass can leave a text over the edge
-    out = []
-    for fmt in ([formats] if isinstance(formats, str) else formats):
-        p = f"{stem}.{str(fmt).lstrip('.')}"
-        fig.savefig(p, dpi=int(dpi))
-        out.append(p)
-    return out
 
 
 # ---------------------------------------------------------------------------
@@ -5209,8 +5343,10 @@ def write_ens_stats(stem: str, rows: Sequence[dict], sels: Sequence[dict],
     return p
 
 
-def overlay_summary(profiles: Sequence[dict], lines: Sequence[dict]) -> List[str]:
-    """Text lines about the profiles (length, swath, sites in it) and lines, for the summary."""
+def overlay_summary(profiles: Sequence[dict], lines: Sequence[dict],
+                    markers: Sequence[dict] = (), texts: Sequence[dict] = ()) -> List[str]:
+    """Text lines about the profiles (length, swath, sites in it), lines and markers, for the
+    summary."""
     out = []
     for p in profiles:
         txt = f"profile {p['name']}: {p['length']:.1f} km, {p['lon'].size} vertices"
@@ -5221,7 +5357,45 @@ def overlay_summary(profiles: Sequence[dict], lines: Sequence[dict]) -> List[str
     for ln in lines:
         nm = ln.get("label") or "(no label)"
         out.append(f"line {nm}: {len(ln['parts'])} parts, {ln['n_vertices']} vertices")
+    for mk in markers:
+        nm = mk.get("label") or "(no label)"
+        out.append(f"markers {nm}: {mk['n']} point{'s' if mk['n'] != 1 else ''} "
+                   f"(coords {mk['coords']!r}, {mk['source']})")
+    for tx in texts:
+        out.append(f"texts #{tx['index'] + 1}: {tx['n']} text{'s' if tx['n'] != 1 else ''} "
+                   f"(coords {tx['coords']!r}, {tx['source']})")
     return out
+
+
+def write_marker_table(stem: str, markers: Sequence[dict], geo: dict) -> str:
+    """
+    <stem>_markers.csv: one row per marker point: group (label), name, lon, lat (deg), then,
+    where the sites of site.dat allow it, easting_m, northing_m (UTM of the zone of the sites)
+    and model_x_m, model_y_m (the model coordinates, as site_x, site_y of the results file);
+    empty where they cannot be given. Written with the positions as they are on the map, so it
+    is the check of coords = "utm" / "model" against "lonlat" / "latlon".
+    """
+    p = f"{stem}_markers.csv"
+    with open(p, "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["group", "name", "lon", "lat", "easting_m", "northing_m", "model_x_m",
+                    "model_y_m"])
+        for mk in markers:
+            lon, lat = np.asarray(mk["lon"], float), np.asarray(mk["lat"], float)
+            e = n = mx = my = np.full(lon.size, np.nan)
+            if geo.get("zone") is not None:
+                e, n = utm_forward(lat, lon, geo["zone"], geo["north"])
+                sx, sy = geo.get("shift", (float("nan"), float("nan")))
+                fr = geo.get("frame", "")
+                if np.isfinite(sx) and np.isfinite(sy) and fr == "x=north, y=east":
+                    mx, my = n - sx, e - sy
+                elif np.isfinite(sx) and np.isfinite(sy) and fr == "x=east, y=north":
+                    mx, my = e - sx, n - sy
+            for i in range(lon.size):
+                w.writerow([mk.get("label") or "", mk["point_names"][i] or "", f"{lon[i]:.6f}",
+                            f"{lat[i]:.6f}", _fmt(e[i], 1), _fmt(n[i], 1), _fmt(mx[i], 1),
+                            _fmt(my[i], 1)])
+    return p
 
 
 def write_profile_tables(stem: str, profiles: Sequence[dict], rows: Sequence[dict],
@@ -5314,10 +5488,13 @@ def format_summary(sels: Sequence[dict], *, header: Sequence[str],
 
 
 # ---------------------------------------------------------------------------
-# Site labels (SITE_LABEL_SUB, SITE_LABEL_SLICE)
+# Site labels (SITE_LABEL_SUB, SITE_LABEL_SLICE, SITE_LABEL_CASE)
 # ---------------------------------------------------------------------------
+_LABEL_CASES = ("upper", "lower")
+
+
 def check_label_settings(cfg: Dict[str, Any]) -> None:
-    """ValueError for SITE_LABEL_SUB or SITE_LABEL_SLICE that cannot work."""
+    """ValueError for SITE_LABEL_SUB, SITE_LABEL_SLICE or SITE_LABEL_CASE that cannot work."""
     sub = cfg["SITE_LABEL_SUB"]
     if sub is not None:
         if (isinstance(sub, (str, bytes)) or not hasattr(sub, "__len__") or len(sub) != 2
@@ -5335,6 +5512,10 @@ def check_label_settings(cfg: Dict[str, Any]) -> None:
                                          and not isinstance(v, (bool, np.bool_))) for v in sl)):
             raise ValueError(f"SITE_LABEL_SLICE = {sl!r}: must be None or (start, stop), two "
                              "integers or None, e.g. (0, -3) = without the last three characters")
+    case = cfg["SITE_LABEL_CASE"]
+    if case is not None and (not isinstance(case, str) or case.strip().lower() not in _LABEL_CASES):
+        raise ValueError(f"SITE_LABEL_CASE = {case!r}: must be None (as written in site.dat), "
+                         "\"upper\" or \"lower\"")
 
 
 def _cut_name(name: Any, cfg: Dict[str, Any]) -> str:
@@ -5350,6 +5531,41 @@ def _cut_name(name: Any, cfg: Dict[str, Any]) -> str:
     return out
 
 
+def check_basemap_image(cfg: Dict[str, Any]) -> None:
+    """ValueError for a wrong BASEMAP_IMAGE, BASEMAP_IMAGE_ALPHA, _DEM, _MAX_PIXELS or _CREDIT."""
+    path = cfg["BASEMAP_IMAGE"]
+    if path is not None:
+        if not isinstance(path, (str, os.PathLike)):
+            raise ValueError(f"BASEMAP_IMAGE = {path!r}: must be None or the path of a GeoTIFF")
+        if not str(path).lower().endswith((".tif", ".tiff")):
+            raise ValueError(f"BASEMAP_IMAGE = {str(path)!r}: must be a GeoTIFF (.tif or .tiff)")
+        if not os.path.isfile(path):
+            raise ValueError(f"BASEMAP_IMAGE = {str(path)!r}: no such file")
+    a = cfg["BASEMAP_IMAGE_ALPHA"]
+    if not (isinstance(a, (int, float, np.integer, np.floating)) and not isinstance(a, bool)
+            and 0.0 <= a <= 1.0):
+        raise ValueError(f"BASEMAP_IMAGE_ALPHA = {a!r}: must be a number from 0 to 1")
+    if not isinstance(cfg["BASEMAP_IMAGE_DEM"], (bool, np.bool_)):
+        raise ValueError(f"BASEMAP_IMAGE_DEM = {cfg['BASEMAP_IMAGE_DEM']!r}: must be True or False")
+    if cfg["BASEMAP_IMAGE_DEM"] and cfg["DEM_SOURCE"] == "none":
+        raise ValueError("BASEMAP_IMAGE_DEM = True draws the DEM below the image, but DEM_SOURCE = "
+                         "\"none\"")
+    mp = cfg["BASEMAP_IMAGE_MAX_PIXELS"]
+    if not (isinstance(mp, (int, np.integer)) and not isinstance(mp, bool) and mp >= 2):
+        raise ValueError(f"BASEMAP_IMAGE_MAX_PIXELS = {mp!r}: must be an integer >= 2")
+    cr = cfg["BASEMAP_IMAGE_CREDIT"]
+    if cr is not None and not isinstance(cr, str):
+        raise ValueError(f"BASEMAP_IMAGE_CREDIT = {cr!r}: must be None or text")
+
+
+def check_show_backend(cfg: Dict[str, Any]) -> None:
+    """ValueError for a SHOW_BACKEND that is not None or a name."""
+    name = cfg["SHOW_BACKEND"]
+    if name is not None and (not isinstance(name, str) or not name.strip()):
+        raise ValueError(f"SHOW_BACKEND = {name!r}: must be None (automatic) or the name of a backend, "
+                         "e.g. \"inline\", \"qt\", \"QtAgg\"")
+
+
 def check_file_tag(cfg: Dict[str, Any]) -> None:
     """ValueError for an NRMS_FILE_TAG that is no part of a file name or is the name of another measure."""
     tag = cfg["NRMS_FILE_TAG"]
@@ -5363,8 +5579,8 @@ def check_file_tag(cfg: Dict[str, Any]) -> None:
                          "files of its maps would have the same names")
 
 
-_LABEL_KEYS = ("SITE_LABELS", "SITE_LABEL_SUB", "SITE_LABEL_SLICE", "LABEL_FONTSIZE",
-               "LABEL_FONTWEIGHT", "LABEL_COLOR")
+_LABEL_KEYS = ("SITE_LABELS", "SITE_LABEL_SUB", "SITE_LABEL_SLICE", "SITE_LABEL_CASE",
+               "LABEL_FONTSIZE", "LABEL_FONTWEIGHT", "LABEL_COLOR")
 
 
 def block_cfg(cfg: Dict[str, Any], block: str) -> Dict[str, Any]:
@@ -5403,11 +5619,11 @@ def check_label_blocks(cfg: Dict[str, Any]) -> None:
 
 def label_text(name: Any, cfg: Dict[str, Any]) -> str:
     """
-    The name as written next to an icon: SITE_LABEL_SUB, then SITE_LABEL_SLICE. If nothing is
-    left, the full name.
+    The name as written next to an icon: SITE_LABEL_SUB, then SITE_LABEL_SLICE; if nothing is
+    left, the full name; then SITE_LABEL_CASE.
     """
     out = _cut_name(name, cfg)
-    return out if out.strip() else str(name)
+    return fm.display_name(out if out.strip() else str(name), cfg["SITE_LABEL_CASE"])
 
 
 def label_texts(names: Sequence[Any], cfg: Dict[str, Any]) -> List[str]:
@@ -5416,20 +5632,22 @@ def label_texts(names: Sequence[Any], cfg: Dict[str, Any]) -> List[str]:
     name), and which labels are no longer unique (different names with one label).
     """
     full = [str(n) for n in names]
-    if cfg["SITE_LABEL_SUB"] is None and cfg["SITE_LABEL_SLICE"] is None:
+    if (cfg["SITE_LABEL_SUB"] is None and cfg["SITE_LABEL_SLICE"] is None
+            and cfg["SITE_LABEL_CASE"] is None):
         return full
+    opts = "SITE_LABEL_SUB / SITE_LABEL_SLICE" + (" / SITE_LABEL_CASE" if cfg["SITE_LABEL_CASE"] else "")
     cut = [_cut_name(n, cfg) for n in full]
     n_empty = sum(1 for c in cut if not c.strip())
     if n_empty:
         _say_once(f"WARNING: SITE_LABEL_SUB / SITE_LABEL_SLICE leave nothing of {n_empty} "
                   "name(s); their full names are written.")
-    out = [c if c.strip() else f for c, f in zip(cut, full)]
+    out = [fm.display_name(c if c.strip() else f, cfg["SITE_LABEL_CASE"]) for c, f in zip(cut, full)]
     owners: Dict[str, set] = {}
     for o, f in zip(out, full):
         owners.setdefault(o, set()).add(f)
     dup = sorted(o for o, s in owners.items() if len(s) > 1)
     if dup:
-        _say_once(f"WARNING: SITE_LABEL_SUB / SITE_LABEL_SLICE: {len(dup)} label(s) are no longer "
+        _say_once(f"WARNING: {opts}: {len(dup)} label(s) are no longer "
                   f"unique ({', '.join(dup[:5])}{' ...' if len(dup) > 5 else ''}); the tables "
                   "keep the full names.")
     return out
@@ -5648,15 +5866,61 @@ def sites_title(spec: Optional[str], n: int, source: str) -> str:
         return str(spec)
 
 
-def load_basemap(cfg: Dict[str, Any], bbox: Sequence[float]) -> Tuple[Optional[dict],
+# ---------------------------------------------------------------------------
+# An image as basemap (BASEMAP_IMAGE): a georeferenced RGB(A) GeoTIFF
+# ---------------------------------------------------------------------------
+
+
+def load_image_basemap(cfg: Dict[str, Any], bbox: Sequence[float]) -> Optional[Tuple[dict, Tuple[float, float, float, float]]]:
+    """
+    (relief, extent) of the image BASEMAP_IMAGE for the map `bbox`: relief = dict(kind="image",
+    img). None, with a warning, if the image cannot be read or does not cover the map.
+    """
+    path = cfg["BASEMAP_IMAGE"]
+    name = os.path.basename(str(path))
+    try:
+        raster = read_geotiff_image(str(path))
+        part = image_for_map(raster, bbox, int(cfg["BASEMAP_IMAGE_MAX_PIXELS"]))
+    except (OSError, ValueError, RuntimeError, ImportError, MemoryError) as exc:     # RuntimeError: pyproj's CRSError
+        _say(f"WARNING: BASEMAP_IMAGE: {exc}")
+        return None
+    if part is None:
+        if raster["geographic"]:
+            where = (f"lon {raster['x0']:.4f} .. {raster['x0'] + raster['width'] * raster['dx']:.4f}, "
+                     f"lat {raster['y0'] - raster['height'] * raster['dy']:.4f} .. {raster['y0']:.4f}")
+        else:
+            where = f"EPSG:{raster['epsg']}"
+        _say(f"WARNING: BASEMAP_IMAGE {name} does not cover the map ({where}; map: lon "
+             f"{bbox[0]:.4f} .. {bbox[1]:.4f}, lat {bbox[2]:.4f} .. {bbox[3]:.4f}).")
+        return None
+    e = part["extent"]
+    inter = (max(0.0, min(e[1], bbox[1]) - max(e[0], bbox[0]))
+             * max(0.0, min(e[3], bbox[3]) - max(e[2], bbox[2])))
+    share = inter / ((bbox[1] - bbox[0]) * (bbox[3] - bbox[2]))
+    crs = (f"lon / lat (EPSG:{raster['epsg']})" if raster["geographic"] and raster["epsg"]
+           else "lon / lat" if raster["geographic"] else f"EPSG:{raster['epsg']}")
+    ny, nx = part["img"].shape[:2]
+    _say(f"Basemap image {name}: {raster['width']} x {raster['height']} pixels, {crs}; "
+         f"{nx} x {ny} pixels for the map.")
+    if share < 0.98:
+        _say(f"WARNING: BASEMAP_IMAGE {name} covers only {100.0 * share:.0f} % of the map; the rest "
+             "is left without basemap.")
+    return dict(kind="image", img=part["img"]), e
+
+
+def load_basemap(cfg: Dict[str, Any], bbox: Sequence[float], what: str = "map") -> Tuple[Optional[dict],
                  Optional[Tuple[float, float, float, float]], Optional[str]]:
     """
-    (relief, relief_extent, credit) of the DEM of the settings for the map `bbox`;
-    (None, None, None) for DEM_SOURCE = "none", or if the DEM cannot be had and
-    DEM_STRICT is off (with a warning). RuntimeError if DEM_STRICT and no DEM.
+    (relief, relief_extent, credit) of the basemap of the settings for the map `bbox`: the
+    shaded DEM (DEM_SOURCE), or the image BASEMAP_IMAGE (with the DEM below it if
+    BASEMAP_IMAGE_DEM). (None, None, None) for DEM_SOURCE = "none" and no image, or if the DEM
+    cannot be had and DEM_STRICT is off (with a warning). RuntimeError if DEM_STRICT and no DEM.
+    `what` ("map" or "maps") is the word of the warnings.
     """
     relief, relief_extent, credit = None, None, None
-    if cfg["DEM_SOURCE"] != "none":
+    verb = "has" if what == "map" else "have"
+    image = load_image_basemap(cfg, bbox) if cfg["BASEMAP_IMAGE"] else None
+    if cfg["DEM_SOURCE"] != "none" and (not cfg["BASEMAP_IMAGE"] or cfg["BASEMAP_IMAGE_DEM"]):
         try:
             dem = load_dem(cfg["DEM_SOURCE"], bbox, file=cfg["DEM_FILE"],
                            url_template=cfg["DEM_URL_TEMPLATE"], cache_dir=cfg["DEM_CACHE_DIR"],
@@ -5672,13 +5936,25 @@ def load_basemap(cfg: Dict[str, Any], bbox: Sequence[float]) -> Tuple[Optional[d
                 _say(f"DEM: {dem['z'].shape[1]} x {dem['z'].shape[0]} pixels, "
                      f"{np.nanmin(dem['z']):.0f} .. {np.nanmax(dem['z']):.0f} m.")
             else:
-                _say("WARNING: no DEM -- the map has no relief.")
+                _say(f"WARNING: no DEM -- the {what} {verb} no relief.")
         except (OSError, ValueError, RuntimeError, ImportError) as exc:
             if cfg["DEM_STRICT"]:
                 raise RuntimeError(f"DEM: {exc}") from exc
-            _say(f"WARNING: DEM: {exc} -- the map has no relief.")
+            _say(f"WARNING: DEM: {exc} -- the {what} {verb} no relief.")
+    credits = []
     if relief is not None:
-        credit = dem_credit(cfg["DEM_SOURCE"], cfg["DEM_URL_TEMPLATE"], cfg["DEM_CREDIT"])
+        c = dem_credit(cfg["DEM_SOURCE"], cfg["DEM_URL_TEMPLATE"], cfg["DEM_CREDIT"])
+        if c:
+            credits.append(c)
+    if image is not None:
+        img_relief, img_extent = image
+        if relief is not None:                              # the DEM below the image
+            img_relief["under"], img_relief["under_extent"] = relief, relief_extent
+        relief, relief_extent = img_relief, img_extent
+        if cfg["BASEMAP_IMAGE_CREDIT"]:
+            credits.append(str(cfg["BASEMAP_IMAGE_CREDIT"]))
+    if relief is not None:
+        credit = "; ".join(credits) if credits else None
     return relief, relief_extent, credit
 
 
@@ -5726,13 +6002,15 @@ def sites_run_label(chosen: Sequence[dict]) -> str:
     return f"{len(chosen)} members"
 
 
-def read_sites_of_runs(cfg: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], str]:
+def read_sites_of_runs(cfg: Dict[str, Any], *, with_stats: bool = False) -> Tuple[Any, ...]:
     """
     The sites of the FEMTIC runs (SITES_FROM None): the site.dat entries that have data in
     the run chosen by SITES_RUN, read at ITERATION (the members, site.dat, SITE_MATCH ... and
     DATATYPES as for the maps of the results). Returns (sites, label): dicts of the kind of
     read_site_dat plus source (the results file), and the words for the title ("ann02,
-    iteration 3"). SITES_RUN: see parse_sites_run and choose_sites_run. A member that cannot be
+    iteration 3"); with `with_stats` (sites, label, st), st = the assign_sites statistics of
+    the first run used (frame and shift of the model coordinates, for make_geo: the
+    "model" coordinates of the overlays). SITES_RUN: see parse_sites_run and choose_sites_run. A member that cannot be
     read is skipped with a warning (not if it is named). ValueError if there is no run, no
     site.dat, no member that can be read, or no site id of the run can be assigned to a site.
     """
@@ -5785,6 +6063,8 @@ def read_sites_of_runs(cfg: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], str]:
         for j in m["used"]:
             where.setdefault(int(j), res["path"])
     sites = [dict(dat[j], source=where[j]) for j in sorted(where)]
+    if with_stats:
+        return sites, sites_run_label(chosen), chosen[0]["st"]
     return sites, sites_run_label(chosen)
 
 
@@ -5830,48 +6110,103 @@ def draw_sites_map(cfg: Dict[str, Any], *, sites: Sequence[dict], label: str, fr
 
 _NON_INTERACTIVE_BACKENDS = ("agg", "cairo", "pdf", "pgf", "ps", "svg", "template")
 _GUI_BACKENDS = ("QtAgg", "TkAgg", "GTK4Agg", "GTK3Agg", "WXAgg", "MacOSX")
-_DISPLAY_TRIED: List[bool] = []                    # [True] once the GUI backends were tried without success
+_BACKEND_NAMES = {"qt": "QtAgg", "qt5": "Qt5Agg", "qt6": "QtAgg", "tk": "TkAgg", "gtk3": "GTK3Agg",
+                  "gtk4": "GTK4Agg", "wx": "WXAgg", "macosx": "MacOSX", "osx": "MacOSX"}   # IPython -> matplotlib
+
+
+def _ipython():
+    """The running IPython shell (Spyder, Jupyter, ipython), or None."""
+    try:
+        from IPython import get_ipython
+        return get_ipython()
+    except Exception:
+        return None
 
 
 def can_show() -> bool:
-    """True if the matplotlib backend in use can open windows (not Agg, PDF, SVG, ...)."""
+    """True if the matplotlib backend in use can show figures (not Agg, PDF, SVG, ...)."""
     import matplotlib
     return str(matplotlib.get_backend()).lower() not in _NON_INTERACTIVE_BACKENDS
 
 
-def prepare_display() -> bool:
-    """SHOW = True: True if figures can be shown. Called before the first figure is made.
+def _use_backend(name: str) -> bool:
+    """Switch to the backend `name`; True if figures can be shown afterwards.
 
-    matplotlib falls back to Agg when it finds no GUI toolkit, and MPLBACKEND or matplotlibrc may set a
-    backend that cannot open windows. Then the interactive backends (_GUI_BACKENDS) are tried in turn; if
-    none loads, a note says so and the figures are only saved (a show would only warn "FigureCanvasAgg
-    is non-interactive").
+    In IPython the switch is %matplotlib `name`, which also sets up the event loop of a GUI backend (and,
+    for "inline", the Plots pane of Spyder); elsewhere plt.switch_backend(). Switching closes open figures,
+    so this is done before the first figure.
     """
     import matplotlib.pyplot as plt
+    ip = _ipython()
+    if ip is not None:
+        try:
+            ip.run_line_magic("matplotlib", name)
+        except Exception:
+            pass
+        else:
+            if can_show():
+                return True
+    if name.lower() == "inline":                     # only IPython has it
+        return False
+    try:
+        plt.switch_backend(_BACKEND_NAMES.get(name.lower(), name))
+    except Exception:                                # toolkit missing, no display, ...
+        return False
+    return can_show()
+
+
+def _no_display_note() -> None:
+    import matplotlib
+    _say_once(f"NOTE: SHOW = True, but the matplotlib backend {matplotlib.get_backend()!r} cannot show "
+              "figures (no GUI toolkit found, or MPLBACKEND / matplotlibrc sets it); the figures are "
+              "saved, not shown. Install PyQt6 or tkinter, or set MPLBACKEND (QtAgg, TkAgg), or use "
+              "SHOW = False. In Spyder use the inline backend (Plots pane) or SHOW_BACKEND = \"qt\".")
+
+
+def prepare_display(name: Optional[str] = None) -> bool:
+    """SHOW = True: True if figures can be shown. Called before the first figure is made.
+
+    `name` is SHOW_BACKEND. None (automatic): in IPython (Spyder, Jupyter) the "inline" backend, the Plots
+    pane, whatever the console had (also Agg, which an earlier run with SHOW = False left behind in versions
+    before 2026-12-19); outside IPython the backend in use if it can show figures, else the GUI backends
+    (_GUI_BACKENDS) in turn. If none works, a note says so and the figures are only saved (a show would only
+    warn "FigureCanvasAgg is non-interactive").
+    """
+    import matplotlib
+    if name is not None and str(name).strip().lower() not in ("", "auto"):
+        if _use_backend(str(name).strip()):
+            return True
+        _say_once(f"WARNING: SHOW_BACKEND = {name!r} cannot be used here; the automatic choice is used.")
+    if _ipython() is not None:
+        if "inline" in str(matplotlib.get_backend()).lower() or _use_backend("inline"):
+            return True
     if can_show():
         return True
-    if _DISPLAY_TRIED:                             # tried already, and the note was written
-        return False
-    first = plt.get_backend()
-    for name in _GUI_BACKENDS:
-        try:
-            plt.switch_backend(name)
-        except Exception:                          # toolkit missing, no display, ...
-            continue
-        if can_show():
+    for gui in _GUI_BACKENDS:
+        if _use_backend(gui):
             return True
-    _DISPLAY_TRIED.append(True)
-    _say_once(f"NOTE: SHOW = True, but the matplotlib backend {first!r} cannot open windows (no GUI "
-              "toolkit found, or MPLBACKEND / matplotlibrc sets it); the figures are saved, not shown. "
-              "Install PyQt6 or tkinter, or set MPLBACKEND (QtAgg, TkAgg), or use SHOW = False.")
+    _no_display_note()
     return False
 
 
 def show_figures() -> None:
-    """Show the open figures, if the backend can open windows (prepare_display says why not)."""
+    """Show the open figures, if the backend can show them (prepare_display says why not)."""
     import matplotlib.pyplot as plt
-    if prepare_display():
+    if can_show():
         plt.show()
+    else:
+        _no_display_note()
+
+
+def close_figures(figs: Sequence[Any], shown: bool) -> None:
+    """Close the figures. After a show in IPython with a GUI backend (interactive: show() does not wait)
+    they stay open, closing them would remove the windows; "inline" destroys its figures itself."""
+    import matplotlib
+    import matplotlib.pyplot as plt
+    if shown and matplotlib.is_interactive() and "inline" not in str(matplotlib.get_backend()).lower():
+        return
+    for fig in figs:
+        plt.close(fig)
 
 
 def run_sites(cfg: Dict[str, Any], *, profile_tables: bool = True) -> int:
@@ -5885,6 +6220,7 @@ def run_sites(cfg: Dict[str, Any], *, profile_tables: bool = True) -> int:
     map extent or DEM_STRICT without a DEM.
     """
     srcs = cfg["SITES_FROM"]
+    st_run: Optional[dict] = None                 # model frame of the runs (the "model" coordinates)
     if srcs:
         try:
             sites = read_sites_from(srcs)
@@ -5899,7 +6235,7 @@ def run_sites(cfg: Dict[str, Any], *, profile_tables: bool = True) -> int:
              f"({label}).")
     else:
         try:
-            sites, label = read_sites_of_runs(cfg)
+            sites, label, st_run = read_sites_of_runs(cfg, with_stats=True)
         except (OSError, ValueError, KeyError) as exc:
             print(f"{_TAG} sites of the runs: {exc}", file=sys.stderr)
             return 1
@@ -5911,14 +6247,20 @@ def run_sites(cfg: Dict[str, Any], *, profile_tables: bool = True) -> int:
     # --- profiles and lines ---
     profiles: List[dict] = []
     lines: List[dict] = []
-    if cfg["PROFILES"] or cfg["LINES"]:
+    markers: List[dict] = []
+    texts: List[dict] = []
+    geo = make_geo(sites, st_run)
+    if cfg["PROFILES"] or cfg["LINES"] or cfg["MARKERS"] or cfg["TEXTS"]:
         try:
-            profiles, lines = prepare_overlays(cfg, make_geo(sites))
+            profiles, lines = prepare_overlays(cfg, geo)
+            markers = prepare_markers(cfg, geo)
+            texts = prepare_texts(cfg, geo)
         except OverlayError as exc:
             print(f"{_TAG} {exc}", file=sys.stderr)
             return 1
         profiles = project_profiles(profiles, lon_s, lat_s)
-    overlays = dict(profiles=profiles, lines=lines) if (profiles or lines) else None
+    overlays = (dict(profiles=profiles, lines=lines, markers=markers, texts=texts)
+                if (profiles or lines or markers or texts) else None)
 
     # --- tables ---
     out_dir = cfg["OUTPUT_DIR"]
@@ -5927,7 +6269,9 @@ def run_sites(cfg: Dict[str, Any], *, profile_tables: bool = True) -> int:
     files = [write_sites_table(stem, sites)]
     if profiles and profile_tables:
         files += write_profile_tables(stem, profiles, sites, np.arange(n), [], [])
-    for line in overlay_summary(profiles, lines):
+    if markers:
+        files.append(write_marker_table(stem, markers, geo))
+    for line in overlay_summary(profiles, lines, markers, texts):
         _say(line)
 
     # --- basemap ---
@@ -5935,6 +6279,9 @@ def run_sites(cfg: Dict[str, Any], *, profile_tables: bool = True) -> int:
     if cfg["MAP_INCLUDE_PROFILES"] and profiles:
         ext_lon = np.concatenate([lon_s] + [p["lon"] for p in profiles])
         ext_lat = np.concatenate([lat_s] + [p["lat"] for p in profiles])
+    if cfg["MAP_INCLUDE_MARKERS"] and markers:
+        ext_lon = np.concatenate([ext_lon] + [m["lon"] for m in markers])
+        ext_lat = np.concatenate([ext_lat] + [m["lat"] for m in markers])
     try:
         bbox = map_extent(ext_lon, ext_lat, mode=cfg["MAP_EXTENT_MODE"], box=cfg["MAP_BOX"],
                           center=cfg["MAP_CENTER"], size_km=cfg["MAP_SIZE_KM"],
@@ -5947,11 +6294,13 @@ def run_sites(cfg: Dict[str, Any], *, profile_tables: bool = True) -> int:
     if not inside.all():
         _say(f"WARNING: {int(np.count_nonzero(~inside))} of {inside.size} sites lie outside the "
              "map (not shown; see the table).")
-    out_of_map = overlay_outside(list(profiles) + list(lines), bbox)
+    out_of_map = overlay_outside(list(profiles) + list(lines) + list(markers) + list(texts), bbox)
     if out_of_map:
         _say(f"WARNING: outside the map (not shown): {', '.join(out_of_map)}.")
-        for msg in outside_hints(list(profiles) + list(lines), bbox):
+        for msg in outside_hints(list(profiles) + list(lines) + list(markers) + list(texts), bbox):
             _say(msg)
+    for msg in marker_report(list(markers) + list(texts), bbox):
+        _say(f"WARNING: {msg}")
     try:
         for msg in cut_report(profiles, lines, bbox, cfg["OVERLAY_CUT_MARGIN_KM"]):
             _say(msg)
@@ -5978,7 +6327,7 @@ def run_sites(cfg: Dict[str, Any], *, profile_tables: bool = True) -> int:
             print("   " + os.path.basename(p))
         if cfg["SHOW"]:
             show_figures()
-    plt.close(fig)
+    close_figures([fig], cfg["SHOW"])
     return 0
 
 
@@ -5989,7 +6338,28 @@ def run(cfg: Dict[str, Any]) -> int:
     """
     Run with the settings `cfg` (see settings()). Return code: 0 success, 1 data
     problem (nothing to plot), 2 usage (WORK_DIR missing).
+
+    In IPython (Spyder) the console keeps its backend: SHOW = False draws with Agg, and the backend of
+    the console is set again afterwards (else a later run with SHOW = True finds Agg).
     """
+    keep = None
+    if not cfg.get("SHOW") and _ipython() is not None:
+        import matplotlib
+        keep = matplotlib.get_backend()
+    try:
+        return _run(cfg)
+    finally:
+        if keep is not None:
+            import matplotlib
+            import matplotlib.pyplot as plt
+            if matplotlib.get_backend() != keep:
+                try:
+                    plt.switch_backend(keep)
+                except Exception:
+                    pass
+
+
+def _run(cfg: Dict[str, Any]) -> int:
     wd = cfg["WORK_DIR"]
     _SAID.clear()                            # the messages that are said once: once per run
     if not os.path.isdir(wd):
@@ -6004,7 +6374,7 @@ def run(cfg: Dict[str, Any]) -> int:
     if not cfg["SHOW"]:
         matplotlib.use("Agg")
     else:
-        prepare_display()                    # an interactive backend, before the first figure
+        prepare_display(cfg["SHOW_BACKEND"])    # a backend that shows figures, before the first figure
     _say(f"WORK_DIR = {wd}")
     blocks = activated(cfg)
     measures = active_measures(cfg)          # () if only ACTIVATE_SITES is on
@@ -6348,14 +6718,20 @@ def run(cfg: Dict[str, Any]) -> int:
     lat_s = np.array([site_rows[j]["lat"] for j in used])
     profiles: List[dict] = []
     lines: List[dict] = []
-    if cfg["PROFILES"] or cfg["LINES"]:
+    markers: List[dict] = []
+    texts: List[dict] = []
+    geo = make_geo(sites, st)
+    if cfg["PROFILES"] or cfg["LINES"] or cfg["MARKERS"] or cfg["TEXTS"]:
         try:
-            profiles, lines = prepare_overlays(cfg, make_geo(sites, st))
+            profiles, lines = prepare_overlays(cfg, geo)
+            markers = prepare_markers(cfg, geo)
+            texts = prepare_texts(cfg, geo)
         except OverlayError as exc:
             print(f"{_TAG} {exc}", file=sys.stderr)
             return 1
         profiles = project_profiles(profiles, lon_s, lat_s)
-    overlays = dict(profiles=profiles, lines=lines) if (profiles or lines) else None
+    overlays = (dict(profiles=profiles, lines=lines, markers=markers, texts=texts)
+                if (profiles or lines or markers or texts) else None)
 
     # --- output: tables ---
     out_dir = cfg["OUTPUT_DIR"]
@@ -6401,7 +6777,9 @@ def run(cfg: Dict[str, Any]) -> int:
     if ens:
         files.append(write_ens_stats(stem, site_rows, sels, used))
         files += [write_ens_stats(stem, site_rows, sels, used, m) for m in fits]
-    header += overlay_summary(profiles, lines)
+    if markers:
+        files.append(write_marker_table(stem, markers, geo))
+    header += overlay_summary(profiles, lines, markers, texts)
     txt = format_summary(sels, header=header)
     for m in fits:
         txt += "\n" + format_summary(sels, header=[f"{measure_label(m)} of the sites"], measure=m)
@@ -6446,6 +6824,9 @@ def run(cfg: Dict[str, Any]) -> int:
     if cfg["MAP_INCLUDE_PROFILES"] and profiles:
         ext_lon = np.concatenate([lon_s] + [p["lon"] for p in profiles])
         ext_lat = np.concatenate([lat_s] + [p["lat"] for p in profiles])
+    if cfg["MAP_INCLUDE_MARKERS"] and markers:
+        ext_lon = np.concatenate([ext_lon] + [m["lon"] for m in markers])
+        ext_lat = np.concatenate([ext_lat] + [m["lat"] for m in markers])
     try:
         bbox = map_extent(ext_lon, ext_lat, mode=cfg["MAP_EXTENT_MODE"], box=cfg["MAP_BOX"],
                           center=cfg["MAP_CENTER"], size_km=cfg["MAP_SIZE_KM"],
@@ -6458,44 +6839,24 @@ def run(cfg: Dict[str, Any]) -> int:
     if not inside.all():
         _say(f"WARNING: {int(np.count_nonzero(~inside))} of {inside.size} sites lie outside the "
              "map (not shown; see the tables).")
-    out_of_map = overlay_outside(list(profiles) + list(lines), bbox)
+    out_of_map = overlay_outside(list(profiles) + list(lines) + list(markers) + list(texts), bbox)
     if out_of_map:
         _say(f"WARNING: outside the map (not shown): {', '.join(out_of_map)}.")
-        for msg in outside_hints(list(profiles) + list(lines), bbox):
+        for msg in outside_hints(list(profiles) + list(lines) + list(markers) + list(texts), bbox):
             _say(msg)
+    for msg in marker_report(list(markers) + list(texts), bbox):
+        _say(f"WARNING: {msg}")
     try:
         for msg in cut_report(profiles, lines, bbox, cfg["OVERLAY_CUT_MARGIN_KM"]):
             _say(msg)
     except OverlayError as exc:
         _say(f"WARNING: {exc}: profiles and lines are not cut.")
     frame = make_frame(cfg["DISPLAY_COORDS"], 0.5 * (bbox[0] + bbox[1]), 0.5 * (bbox[2] + bbox[3]))
-    relief = None
-    relief_extent = None
-    credit = None
-    if cfg["DEM_SOURCE"] != "none":
-        try:
-            dem = load_dem(cfg["DEM_SOURCE"], bbox, file=cfg["DEM_FILE"],
-                           url_template=cfg["DEM_URL_TEMPLATE"], cache_dir=cfg["DEM_CACHE_DIR"],
-                           download=cfg["DEM_DOWNLOAD"], timeout=cfg["DEM_TIMEOUT"],
-                           max_tiles=cfg["DEM_MAX_TILES"], fill=cfg["DEM_FILL_MISSING"],
-                           strict=cfg["DEM_STRICT"], max_pixels=cfg["DEM_MAX_PIXELS"],
-                           user_agent=_USER_AGENT, say=_say)
-            if dem is not None:
-                relief = shade_dem(dem, style=cfg["DEM_STYLE"], azdeg=cfg["HILLSHADE_AZIMUTH"],
-                                   altdeg=cfg["HILLSHADE_ALTITUDE"],
-                                   vert_exag=cfg["HILLSHADE_VERT_EXAG"], cmap=cfg["DEM_CMAP"])
-                relief_extent = dem_extent(dem)
-                _say(f"DEM: {dem['z'].shape[1]} x {dem['z'].shape[0]} pixels, "
-                     f"{np.nanmin(dem['z']):.0f} .. {np.nanmax(dem['z']):.0f} m.")
-            else:
-                _say("WARNING: no DEM -- the maps have no relief.")
-        except (OSError, ValueError, RuntimeError, ImportError) as exc:
-            if cfg["DEM_STRICT"]:
-                print(f"{_TAG} DEM: {exc}", file=sys.stderr)
-                return 1
-            _say(f"WARNING: DEM: {exc} -- the maps have no relief.")
-    if relief is not None:
-        credit = dem_credit(cfg["DEM_SOURCE"], cfg["DEM_URL_TEMPLATE"], cfg["DEM_CREDIT"])
+    try:
+        relief, relief_extent, credit = load_basemap(cfg, bbox, what="maps")
+    except RuntimeError as exc:
+        print(f"{_TAG} {exc}", file=sys.stderr)
+        return 1
 
     # --- maps ---
     spread = ens and kind == "std"           # spread of the members: sequential scale from 0
@@ -6635,7 +6996,7 @@ def run(cfg: Dict[str, Any]) -> int:
             norm, extend = make_norm(
                 allv, vmin=scale["vmin"], vmax=scale["vmax"], reference=scale["reference"],
                 floor=None if measure in mm.SIGNED_MEASURES else 0.0,
-                name="NRMS_REFERENCE" if measure == "nrms" else f"the reference of {measure}")
+                name="NRMS_REFERENCE" if measure == "nrms" else f"the reference of {measure}", say=_say)
             label = measure_label(measure)
             short = "|C - I|" if measure == _DISTORTION else label
             m_ens = None
@@ -6663,8 +7024,7 @@ def run(cfg: Dict[str, Any]) -> int:
             print("   " + os.path.basename(p))
         if cfg["SHOW"]:
             show_figures()
-    for fig in figs:
-        plt.close(fig)
+    close_figures(figs, cfg["SHOW"])
     if not n_figs:
         print(f"{_TAG} no map: nothing to show for SITE_MEASURES = {list(measures)}.",
               file=sys.stderr)
@@ -6676,7 +7036,7 @@ def main(argv: Sequence[str]) -> int:
     """
     Command line: -w, -i, --dem, --runs, --stat, --measures, --dim-source, --sites-from,
     --activate, --label-slice, --label-sub, --label-fontsize, --label-color, --profile,
-    --line, --no-overlays.
+    --line, --marker, --no-overlays.
     """
     ap = argparse.ArgumentParser(
         prog="femtic_plot_sitemap.py",
@@ -6692,6 +7052,9 @@ def main(argv: Sequence[str]) -> int:
                     help="\"best\", \"last\" or a number (replaces ITERATION)")
     ap.add_argument("--dem", default=None, choices=DEM_SOURCES,
                     help="DEM source (replaces DEM_SOURCE)")
+    ap.add_argument("--basemap-image", default=None, metavar="FILE",
+                    help="a georeferenced GeoTIFF (a geological map, an air photo) as basemap "
+                         "instead of the DEM relief; \"none\" = no image (replaces BASEMAP_IMAGE)")
     ap.add_argument("--runs", nargs="+", default=None, metavar="PATH",
                     help="members of the ensemble: run directories, results files or globs "
                          "(replaces RUN_PATHS)")
@@ -6721,6 +7084,10 @@ def main(argv: Sequence[str]) -> int:
                     help="regular expression and replacement applied to the site names on the "
                          "maps before --label-slice, e.g. '_[0-9]+$' '' (replaces "
                          "SITE_LABEL_SUB; LABEL_BY_BLOCK still wins for the plots it names)")
+    ap.add_argument("--label-case", default=None, choices=("upper", "lower", "none"),
+                    help="the site names on the maps in upper or lower case, after --label-sub and "
+                         "--label-slice; none = as written in site.dat (replaces SITE_LABEL_CASE; "
+                         "LABEL_BY_BLOCK still wins for the plots it names)")
     ap.add_argument("--label-fontsize", default=None, metavar="PT", type=float,
                     help="font size of the site names on the maps, in pt (replaces "
                          "LABEL_FONTSIZE; LABEL_BY_BLOCK still wins for the plots it names)")
@@ -6738,15 +7105,22 @@ def main(argv: Sequence[str]) -> int:
     ap.add_argument("--line", action="append", default=None, metavar="FILE",
                     help="a polyline file (text / GMT with lon lat columns, GeoJSON, KML, KMZ); "
                          "can be repeated (added to LINES)")
+    ap.add_argument("--marker", action="append", default=None, metavar="FILE",
+                    help="a file of points (text \"lon lat [name]\" per line, or GeoJSON Points) drawn as "
+                         "markers; can be repeated (added to MARKERS; set coords, symbol, colour, ... "
+                         "in MARKERS itself)")
     ap.add_argument("--no-overlays", action="store_true",
-                    help="no profiles and lines (empties PROFILES and LINES)")
+                    help="no profiles, lines, markers and texts (empties PROFILES, LINES, MARKERS "
+                         "and TEXTS)")
     args = ap.parse_args(list(argv))
     over: Dict[str, Any] = {}
     if args.no_overlays:
-        if args.profile or args.line:
-            ap.error("--no-overlays cannot be combined with --profile or --line")
+        if args.profile or args.line or args.marker:
+            ap.error("--no-overlays cannot be combined with --profile, --line or --marker")
         over["PROFILES"] = []
         over["LINES"] = []
+        over["MARKERS"] = []
+        over["TEXTS"] = []
     if args.profile:
         new = []
         for name, *num in args.profile:
@@ -6758,6 +7132,9 @@ def main(argv: Sequence[str]) -> int:
         over["PROFILES"] = list(PROFILES) + new
     if args.line:
         over["LINES"] = list(LINES) + [dict(file=f, label=os.path.basename(f)) for f in args.line]
+    if args.marker:
+        over["MARKERS"] = list(MARKERS) + [dict(file=f, label=os.path.basename(f), coords="lonlat")
+                                           for f in args.marker]
     if args.iteration is not None:
         if args.iteration in ("best", "last"):
             over["ITERATION"] = args.iteration
@@ -6768,6 +7145,8 @@ def main(argv: Sequence[str]) -> int:
                 ap.error("--iteration: \"best\", \"last\" or an integer")
     if args.dem is not None:
         over["DEM_SOURCE"] = args.dem
+    if args.basemap_image is not None:
+        over["BASEMAP_IMAGE"] = None if args.basemap_image.lower() == "none" else args.basemap_image
     if args.runs is not None:
         over["RUN_PATHS"] = args.runs
     if args.dim_source is not None:
@@ -6803,6 +7182,8 @@ def main(argv: Sequence[str]) -> int:
         over["SITE_LABEL_SLICE"] = tuple(ends)
     if args.label_sub is not None:
         over["SITE_LABEL_SUB"] = tuple(args.label_sub)
+    if args.label_case is not None:
+        over["SITE_LABEL_CASE"] = None if args.label_case == "none" else args.label_case
     if args.label_fontsize is not None:
         over["LABEL_FONTSIZE"] = args.label_fontsize
     if args.label_color is not None:

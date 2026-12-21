@@ -11,7 +11,8 @@ member directories and `templates/`) the colour is a statistic of the member
 nRMS at the site (median by default; mean, min, max, a percentile or the std).
 The DEM is the Copernicus DEM GLO-30 by default (GeoTIFF tiles that are
 downloaded once and cached, read with `rasterio`); GLO-90, the AWS Terrain Tiles,
-tiles of your own, a DEM file or no DEM are the alternatives. Profile lines (cross-section
+tiles of your own, a DEM file or no DEM are the alternatives; a georeferenced GeoTIFF (a geological
+map, an air photo) can be the basemap instead of the relief (see "Image as basemap"). Profile lines (cross-section
 lines, with swath, distance ticks and the sites in the swath) and other polylines
 or polygons (faults, coast lines, caldera rims, ...) can be drawn on the maps.
 A switch list at the start of the CONFIG (`ACTIVATE_SITES`, `ACTIVATE_NRMS`, ...) says which
@@ -21,11 +22,14 @@ results, from an EDI directory or a collection of `mt_data_processor.py` (see "S
 
 Same layout as the other FEMTIC scripts: a CONFIG block of UPPERCASE settings
 at the top of the script, `WORK_DIR` as the base of all relative paths,
-`-w` / `-i` / `--dem` / `--runs` / `--stat` / `--measures` / `--dim-source` /
-`--sites-from` / `--activate` / `--label-slice` / `--label-sub` / `--label-fontsize` / `--label-color` / `--panel-title` / `--profile` / `--line` / `--no-overlays` on the command line, `settings()` /
+`-w` / `-i` / `--dem` / `--basemap-image` / `--runs` / `--stat` / `--measures` / `--dim-source` /
+`--sites-from` / `--activate` / `--label-slice` / `--label-sub` / `--label-case` / `--label-fontsize` / `--label-color` / `--panel-title` / `--profile` / `--line` / `--no-overlays` on the command line, `settings()` /
 `run()` for use from other code. For a plot of the one nRMS per site (all bands, all components) see
 also `femtic_plot_nrms.py`; this script adds the bands x components selections,
 the tables and the DEM sources.
+
+An image basemap needs `tifffile` or `Pillow` (always there with matplotlib), and `pyproj` for an image in a
+projected coordinate system.
 
 Needs in `modules/`: `femtic_misfit.py` (with the modules it imports),
 `misfit_measures.py`, `util.py` (which also holds the DEM routines, see
@@ -77,11 +81,13 @@ Needs in `modules/`: `femtic_misfit.py` (with the modules it imports),
    may differ between members); the nRMS of a site is the statistic `ENS_STAT`
    over the members that have a value there, and the global nRMS of a selection
    is the same statistic over the global nRMS of the members.
-6. **Profiles and lines** (if `PROFILES` / `LINES` are set, see "Profiles and
-   lines"): converted to lon / lat, the sites projected on every profile.
+6. **Profiles, lines, markers and texts** (if `PROFILES` / `LINES` / `MARKERS` / `TEXTS` are set,
+   see "Profiles and lines", "Markers" and "Texts"): converted to lon / lat, the sites
+   projected on every profile.
 7. **Basemap** (see "DEM source" below) and **figures**: one figure per page
    (`PAGE_BY`), one panel per selection, one colour scale for all pages; the
-   lines and profiles are drawn on every panel.
+   lines, profiles, markers and texts are drawn on every panel, or only on some
+   (see "Panels").
 8. **Tables**: nRMS and number of values per site and selection, a summary and,
    for an ensemble, one table of the members and one of the statistics; for the
    profiles one table of the profiles and one of the sites in their swath.
@@ -143,6 +149,7 @@ python femtic_plot_sitemap.py -w /data/krafla/krafla_rto_26 --dem none   # witho
 python femtic_plot_sitemap.py -w /data/krafla/krafla_rto_26 --dem copernicus30   # Copernicus GLO-30 (the default)
 python femtic_plot_sitemap.py -w /data/krafla/krafla_rto_26 --dem copernicus90   # GLO-90, for large maps
 python femtic_plot_sitemap.py -w /data/krafla/krafla_rto_26 --dem skadi  # AWS Terrain Tiles, no rasterio needed
+python femtic_plot_sitemap.py -w /data/annecy --basemap-image annecy_geol50.tif   # a geological map as basemap (see "Image as basemap")
 python femtic_plot_sitemap.py -w /data/krafla/krafla_rto_26 -i last
 
 # other measures of fit, and the distortion strength
@@ -297,21 +304,27 @@ are listed in the table and counted in a warning.
 
 With `SITE_LABELS = True` the site names are written next to the icons. Two settings write
 only a part of them, for names with a suffix or a prefix that is the same everywhere
-(`ann_rto_017a`, `ann_rto_017b`, ...). They change the labels on the maps only; the tables
-(`_nrms.csv`, `_sites.csv`, ...) keep the full names, which are the identifiers.
+(`ann_rto_017a`, `ann_rto_017b`, ...), and a third writes them in upper or lower case. They change
+the labels on the maps only; the tables (`_nrms.csv`, `_sites.csv`, ...) keep the names as they
+are written in `site.dat`, which are the identifiers (`read_site_dat` has no options: it returns
+the names as written).
 
 | Setting | Meaning | Example (`"ann01_xyz"`) |
 |---|---|---|
 | `SITE_LABEL_SUB` | `None`, or `(pattern, replacement)` of `re.sub`, applied first | `(r"_[a-z]+$", "")` gives `ann01`; `(r"^ann", "")` gives `01_xyz` |
 | `SITE_LABEL_SLICE` | `None`, or `(start, stop)` as in Python (`None` = open end), applied after `SITE_LABEL_SUB` | `(0, -3)` gives `ann01_`; `(3, None)` gives `01_xyz`; `(3, -4)` gives `01` |
+| `SITE_LABEL_CASE` | `None` (as written), `"upper"` or `"lower"`, applied last | `"upper"` gives `ANN01_XYZ`; with `(0, -4)` before it, `ANN01` |
 
 Size, weight and colour of the labels are `LABEL_FONTSIZE`, `LABEL_FONTWEIGHT` and
 `LABEL_COLOR` (see "Fonts"; command line `--label-fontsize PT`, `--label-color COLOR`).
 
 A name of which nothing is left keeps its full name. If different names get the same label,
 a warning (once) says so, since the labels are then ambiguous. Command line:
-`--label-slice START STOP` (`none` = open end, e.g. `--label-slice 0 -3`) and
-`--label-sub PATTERN REPL`. All of these apply to every map, sites map included.
+`--label-slice START STOP` (`none` = open end, e.g. `--label-slice 0 -3`),
+`--label-sub PATTERN REPL` and `--label-case upper|lower|none`. All of these apply to every map,
+sites map included. The case is applied after the other two, so a pattern of `SITE_LABEL_SUB`
+sees the name as written in `site.dat`; two names that differ only in their case become one
+label with `"upper"` / `"lower"`, and the warning about labels that are no longer unique says so.
 
 ### Labels of one plot only
 
@@ -319,12 +332,12 @@ a warning (once) says so, since the labels are then ambiguous. Command line:
 key (`"sites"`, `"nrms"`, `"distortion"`, `"waldim"`, `"pt"`: the `ACTIVATE_*` blocks; `"sites"`
 is the sites map, `"nrms"` the maps of the fit measures, `"pt"` the phase tensor maps) and a dict
 of settings as the value. The settings a block may change are `SITE_LABELS`, `SITE_LABEL_SUB`,
-`SITE_LABEL_SLICE`, `LABEL_FONTSIZE`, `LABEL_FONTWEIGHT` and `LABEL_COLOR`:
+`SITE_LABEL_SLICE`, `SITE_LABEL_CASE`, `LABEL_FONTSIZE`, `LABEL_FONTWEIGHT` and `LABEL_COLOR`:
 
 ```python
 LABEL_BY_BLOCK = {
     "sites": dict(LABEL_FONTSIZE=8, LABEL_COLOR="navy", SITE_LABEL_SLICE=(3, None)),
-    "nrms":  dict(SITE_LABEL_SLICE=(0, -3)),
+    "nrms":  dict(SITE_LABEL_SLICE=(0, -3), SITE_LABEL_CASE="upper"),
     "pt":    dict(SITE_LABELS=False),          # the ellipses without names
 }
 ```
@@ -333,7 +346,7 @@ What a block does not name is taken from the setting of the same name, a block w
 uses the settings as they are, and `{}` (the default) means the same labels everywhere. An
 unknown block, an unknown setting or a wrong value stops the run with a message (return code 2).
 What `LABEL_BY_BLOCK` names for a plot wins over everything else: over the global setting and
-over the command line options `--label-slice`, `--label-sub`, `--label-fontsize` and
+over the command line options `--label-slice`, `--label-sub`, `--label-case`, `--label-fontsize` and
 `--label-color`, which replace the global setting only (and so hold for the plots that
 `LABEL_BY_BLOCK` does not name them for). The warning about a label colour equal to the halo
 colour names the plot if it comes from `LABEL_BY_BLOCK`.
@@ -676,6 +689,29 @@ https://doi.org/10.1111/j.1365-246X.2004.02281.x.
 
 ---
 
+## Spyder
+
+With `SHOW = True` the figures are saved and then shown. In Spyder (or any IPython console) they are
+shown in the **Plots pane**: the script switches the console to the `inline` backend before the first
+figure (`%matplotlib inline`), whatever backend the console had, including the Agg that an earlier run
+with `SHOW = False` left behind in versions before 2026-12-19. Separate windows are not used unless you
+ask for them: `SHOW_BACKEND = "qt"` (Spyder's "Qt" graphics backend; the windows stay open after the run,
+they are not closed by the script). Run the script with F5 as before; the Plots pane lists the figures
+(sites map, nRMS pages, ...), and the files are written as usual.
+
+- `SHOW = False` draws with Agg and gives the console its backend back afterwards, so a later run with
+  `SHOW = True` in the same console shows again.
+- Outside IPython (a terminal) the backend in use is kept if it can show figures; otherwise the GUI
+  backends are tried (`QtAgg`, `TkAgg`, `GTK4Agg`, `GTK3Agg`, `WXAgg`, `MacOSX`). If none loads, one note
+  says so, the figures are only saved, and matplotlib's warning "FigureCanvasAgg is non-interactive" does
+  not appear.
+- The inline backend gives the figure a transparent face while a script runs; the files are saved with a
+  white background anyway.
+- The size of a figure on the Plots pane follows Spyder's own settings (Preferences, IPython console,
+  Graphics); the saved files keep `PANEL_SIZE` and `DPI`.
+
+---
+
 ## Settings
 
 Everything in the CONFIG block; relative paths refer to `WORK_DIR`. The tables
@@ -690,7 +726,7 @@ your own file `ba381395-femtic_plot_sitemap.py`; the tables below keep the defau
 `SITE_LABEL_SLICE = (0, -3)` and
 `LABEL_BY_BLOCK = {"sites": dict(SITE_LABELS=True, LABEL_FONTSIZE=8, LABEL_COLOR="navy")}` (only
 the sites map has names); `LABEL_FONTSIZE = 4.0`; `PANEL_COLS = 3`; `TITLE = ""` (no figure
-title); `SHOW = True` (windows need a GUI backend, see `SHOW` below); `OUTPUT_FORMATS = ["pdf"]`. A block whose data the run does not have
+title); `SHOW = True` (see "Spyder"); `OUTPUT_FORMATS = ["pdf"]`. A block whose data the run does not have
 (for example the distortion strength without a `/distortion` group) gives a warning and no map; the
 other blocks are made.
 
@@ -756,6 +792,11 @@ other blocks are made.
 | `DEM_STYLE`, `DEM_CMAP` | `"hillshade"`, `"gist_earth"` | grey shading, or colour + shading |
 | `HILLSHADE_AZIMUTH`, `HILLSHADE_ALTITUDE`, `HILLSHADE_VERT_EXAG` | `315`, `45`, `1.0` | light direction and height [deg], vertical exaggeration |
 | `BASEMAP_CMAP`, `BASEMAP_ALPHA` | `"Greys"`, `0.9` | |
+| `BASEMAP_IMAGE` | `None` | a georeferenced GeoTIFF (path; relative: from `WORK_DIR`) drawn instead of the DEM relief, which is then not loaded (see "Image as basemap"); `None` = the DEM relief; command line `--basemap-image FILE` (`none` = no image) |
+| `BASEMAP_IMAGE_ALPHA` | `1.0` | opacity of the image, 0 to 1; below 1 the page (or the DEM, with `BASEMAP_IMAGE_DEM`) shows through |
+| `BASEMAP_IMAGE_DEM` | `False` | `True`: the shaded DEM (`DEM_SOURCE`, downloaded if need be) below the image; needs a `DEM_SOURCE` other than `"none"` |
+| `BASEMAP_IMAGE_MAX_PIXELS` | `1600` | the part of the image the map needs is reduced to at most this many pixels per side (every panel of a PDF embeds its own copy) |
+| `BASEMAP_IMAGE_CREDIT` | `None` | text at the lower right of every map, after the DEM credit if the DEM is shown (e.g. `"Geology: BRGM, SCAN_H_GEOL50"`) |
 | `DEM_CREDIT` | `"auto"` | text at the lower right of every map (wrapped to the width of the panel); `"auto"` = the notice of the source (none with `DEM_URL_TEMPLATE`, `"tiles"` or `"file"`); `None` = none |
 
 **Icons and colours**
@@ -768,6 +809,7 @@ other blocks are made.
 | `SITE_LABELS` | `True` | site names (size, weight, colour: `LABEL_FONTSIZE`, `LABEL_FONTWEIGHT`, `LABEL_COLOR`, see "Fonts") |
 | `SITE_LABEL_SUB` | `None` | `(pattern, replacement)` of `re.sub` applied to the names on the maps (see "Site labels") |
 | `SITE_LABEL_SLICE` | `None` | `(start, stop)` as in Python, applied to the names on the maps after `SITE_LABEL_SUB` |
+| `SITE_LABEL_CASE` | `None` | `"upper"` or `"lower"`: the names on the maps in that case, applied after `SITE_LABEL_SUB` and `SITE_LABEL_SLICE`; `None` = as written in `site.dat` |
 | `LABEL_BY_BLOCK` | `{}` | own label settings for single plots: `{"sites": dict(LABEL_COLOR="navy"), "nrms": dict(SITE_LABEL_SLICE=(0, -3))}` (see "Labels of one plot only") |
 | `CMAP_NRMS` | `"RdBu_r"` | diverging, centred on `NRMS_REFERENCE` |
 | `NRMS_REFERENCE` | `1.0` | the centre colour (and a dashed line on the colour bar); `None` = linear scale |
@@ -782,7 +824,8 @@ components) stretch it, set `NRMS_VMAX` (for the Krafla data 3.0 shows the struc
 | Setting | Default | Meaning |
 |---|---|---|
 | `PAGE_BY` | `"band"` | `"band"` (panels = components), `"component"` (panels = bands) or `"all"` |
-| `PANEL_COLS`, `PANEL_SIZE` | `2`, `(12.2, 11.2)` | panels per row; width, height of one panel in **cm** (until 2026-11-26: inch, `(4.8, 4.4)`); both below 6 cm: a note. With `PANEL_FIT` this is the size the fit starts from |
+| `PANEL_COLS`, `PANEL_SIZE` | `3`, `(12.2, 11.2)` | the most panels per row (see `PANEL_COLS_ADAPT`); width, height of one panel in **cm** (until 2026-11-26: inch, `(4.8, 4.4)`); both below 6 cm: a note. With `PANEL_FIT` this is the size the fit starts from |
+| `PANEL_COLS_ADAPT` | `True` | the columns of a page: as many rows as `PANEL_COLS` gives, but no more columns than they need (see "Layout of the pages"); `False`: `PANEL_COLS` columns, the last row may be short |
 | `PANEL_FIT` | `True` | cut every figure to its maps: the figure is as large as the maps (of their aspect ratio), the titles, the axis labels and the colour bar need. `False`: the figure is `PANEL_SIZE` x panels, as before (see "Layout of the pages") |
 | `PANEL_SHARE_AXES` | `True` | several panels: tick labels and axis titles only on the left column and the bottom row. `False`: on every panel, as before |
 | `TITLE` | `"auto"` | `"auto"`, `None` / `""` (none) or text with `{iter}`, `{nrms}`, `{M}`, `{stat}` |
@@ -790,7 +833,8 @@ components) stretch it, set `NRMS_VMAX` (for the Krafla data 3.0 shows the struc
 | `CBAR_LOCATION`, `CBAR_SHRINK` | `None` (right), `0.8` | colour bar at `"right"` (default), `"left"`, `"top"`, `"bottom"`; its length as a fraction (0 .. 1] of the panels along it |
 | `CBAR_LENGTH`, `CBAR_WIDTH` | `None`, `None` | size of the colour bar in **cm**. `CBAR_LENGTH` = the whole length with the extension triangles (`extend`; the coloured part is shorter by 5 % per triangle); wins over `CBAR_SHRINK`; `None` = `CBAR_SHRINK` x the panels. `CBAR_WIDTH` = the thickness; `None` = 1/20 of the length (matplotlib's). Either alone is fine. A length that the panels cannot hold is reduced to the length of the panels, with a message. See "Size of the colour bar" |
 | `DPI` | `200` | |
-| `SHOW` | `False` | `True`: the figures are also shown in windows after they are saved. If matplotlib's backend cannot open windows (Agg: no GUI toolkit found, or `MPLBACKEND` / matplotlibrc sets it), the script tries `QtAgg`, `TkAgg`, `GTK4Agg`, `GTK3Agg`, `WXAgg`, `MacOSX` before the first figure; if none loads, a note says so and the figures are only saved (no matplotlib warning) |
+| `SHOW` | `False` | `True`: the figures are also shown after they are saved (see "Spyder") |
+| `SHOW_BACKEND` | `None` | backend for `SHOW = True`. `None` = automatic: in IPython (Spyder, Jupyter) `"inline"`, the Plots pane; elsewhere the backend in use if it can show figures, else the first of `QtAgg`, `TkAgg`, `GTK4Agg`, `GTK3Agg`, `WXAgg`, `MacOSX` that loads. Or a name: IPython's (`"inline"`, `"qt"`, `"tk"`, `"macosx"`, `"gtk3"`, `"gtk4"`, `"wx"`) or matplotlib's (`"QtAgg"`, ...). A name that cannot be used gives a warning and the automatic choice |
 | `OUTPUT_DIR`, `OUTPUT_BASENAME`, `OUTPUT_FORMATS` | `"sitemap"`, `"femtic_sitemap"`, `["png"]` | |
 | `NRMS_FILE_TAG` | `"misfit"` | name of the nRMS maps in the file name: `<OUTPUT_BASENAME>_misfit_b00_all_bands.png`. `""` / `None`: no tag (`femtic_sitemap_b00_all_bands.png`, the names before 2026-12-19). Letters, digits and `_ . -`; not the name of another fit measure (`r_mae`, ...). The tables keep `_nrms.csv` and `_n.csv` |
 
@@ -861,6 +905,26 @@ by default, take it out:
   plus what the texts, the gaps and the colour bar need. A tall map gives a narrow figure, a wide
   map a low one.
 
+**Columns.** `PANEL_COLS` is the largest number of columns of a page. A page of fewer panels has fewer
+columns (2 panels with `PANEL_COLS = 3` are 2 columns of one row, with no blank cell). With
+`PANEL_COLS_ADAPT = True` (default) a page of more panels also gets only as many columns as the
+same number of rows needs, so that the last row is not almost empty: the rows are those of
+`PANEL_COLS` columns, `ceil(n / PANEL_COLS)`, the columns `ceil(n / rows)`.
+
+| panels | `PANEL_COLS = 3` | `PANEL_COLS = 4` |
+|---|---|---|
+| 1 to 3 (4) | one row of n | one row of n |
+| 4 | 2 x 2 (was 3 + 1) | 4 |
+| 5 | 3 + 2 | 3 + 2 (was 4 + 1) |
+| 6 | 3 x 2 | 3 x 2 (was 4 + 2) |
+| 7 | 3 + 3 + 1 | 4 + 3 |
+| 9 | 3 x 3 | 3 x 3 (was 4 + 4 + 1) |
+
+A short last row (5 or 7 panels with `PANEL_COLS = 3`) is still short: the panel that has no panel below
+it keeps its longitude labels (see `PANEL_SHARE_AXES`). `PANEL_COLS_ADAPT = False` gives `PANEL_COLS` columns
+as before. A page is one figure of the pages of `PAGE_BY` (`PT_PAGE`, `DIM_PAGE`), so the number of
+columns can differ from page to page.
+
 The titles matter in one case: a panel title that is wider than its map (a tall or narrow map
 with the long second title line) would run into the title of the next panel. The gap between
 such panels is made as wide as the titles need (at least 0.1 inch between them), so for
@@ -875,7 +939,7 @@ figure saved after one pass could have its lowest text (the longitude title) cut
 edge; this was so in the versions before 2026-12-19.
 
 `PANEL_FIT = False` and `PANEL_SHARE_AXES = False` give the earlier geometry (figure =
-`PANEL_SIZE` x panels, every panel labelled), apart from the settled layout. The figure sizes
+`PANEL_SIZE` x panels, every panel labelled; with `PANEL_COLS_ADAPT = False` also the earlier number of columns), apart from the settled layout. The figure sizes
 are then not those of the earlier versions for maps that are not of the shape of `PANEL_SIZE`;
 the file names, the tables and the messages do not change.
 
@@ -1172,13 +1236,193 @@ the box that is drawn, whatever `MAP_EXTENT_MODE` is.
 | `LINE_MARKER`, `LINE_MARKER_SIZE`, `LINE_FILL_ALPHA` | `None`, `4.0`, `0.25` | symbol at every vertex; opacity of a fill |
 | `OVERLAY_CUT_MARGIN_KM` | `1.0` | profiles and lines are cut at the map box made smaller by this [km] on every side; `None` = not cut; see "Cut at the map box" |
 | `MAP_INCLUDE_PROFILES` | `False` | `MAP_EXTENT_MODE = "sites"`: `False` = the box of the map does not depend on the profiles, they are cut at it (`OVERLAY_CUT_MARGIN_KM`); `True` = the box includes the profiles (with the margin) |
-| `OVERLAY_STRICT` | `False` | `True`: a profile or line that cannot be made stops the script |
-| `LEGEND_LOC` | `"upper left"` | legend (icon "no data" and the labelled profiles and lines) in the first panel of a page: a matplotlib `loc` string, `None` = no legend |
+| `OVERLAY_STRICT` | `False` | `True`: a profile, line, group of markers or text that cannot be made stops the script |
+| `LEGEND_LOC` | `"upper left"` | legend (icon "no data" and the labelled profiles, lines and markers that are drawn in the first panel) in the first panel of a page: a matplotlib `loc` string, `None` = no legend |
+| `MARKERS`, `MARKER_*`, `MAP_INCLUDE_MARKERS` | | markers, see "Markers" |
+| `TEXTS`, `TEXT_*` | | texts, see "Texts" |
+| `PROFILE_PANELS`, `LINE_PANELS`, `MARKER_PANELS`, `TEXT_PANELS` | `"all"` | on which panels, see "Panels" |
 
-Command line: `--profile NAME LON1 LAT1 LON2 LAT2` (repeatable; lon / lat) and
-`--line FILE` (repeatable; the label is the file name) are added to `PROFILES`
-and `LINES` of the script; `--no-overlays` ignores both lists (and cannot be
-combined with the two options).
+Command line: `--profile NAME LON1 LAT1 LON2 LAT2` (repeatable; lon / lat),
+`--line FILE` (repeatable; the label is the file name) and `--marker FILE`
+(repeatable; a file of points in lon / lat, the label is the file name) are added to
+`PROFILES`, `LINES` and `MARKERS` of the script; `--no-overlays` ignores these three lists and `TEXTS`
+(and cannot be combined with the three options). Texts have no option: they need a text, a position and a
+style, which belong in `TEXTS`.
+
+---
+
+## Markers
+
+`MARKERS` puts symbols on the maps: boreholes, warm springs, gravity stations, any
+point. It is a list of dicts in the CONFIG block like `PROFILES` and `LINES`; **one dict is
+one group of points** that share a symbol and one legend entry. A group is drawn above the
+sites (`MARKER_ZORDER = 5.5`), the names of its points beside the symbols.
+
+```python
+MARKERS = [
+    dict(label="Boreholes", coords="utm", marker="s", markersize=7,
+         color="black", edgecolor="white",
+         points=[(405.2, 7291.8, "BH-1"), (410.0, 7288.1, "BH-2")]),          # UTM km
+    dict(label="Warm springs", coords="latlon", marker="^", markersize=9,
+         color="orangered", points=[(45.9021, 6.1234, "Source A"),
+                                    (45.8750, 6.2010, "Source B")]),           # lat, lon
+    dict(label="Model points", coords="model", marker="*", markersize=12,
+         color="gold", points=[(12.0, -4.5, "M1")]),                           # model x, y in km
+    dict(label="Wells (file)", file="gis/wells.csv", coords="utm",
+         marker="D", color="cyan", names=False),                               # a b name, in m
+]
+```
+
+| Key | Meaning |
+|---|---|
+| `label` | legend text; without it the group is not in the legend |
+| `points` | `[(a, b), (a, b, "name"), ...]`: the positions, read as `coords` says; the third entry is the name |
+| `file` | instead of `points`: a text / CSV file or GeoJSON (see below) |
+| `coords` | `"lonlat"` (default), `"latlon"`, `"utm"` or `"model"`, exactly as for `PROFILES` and `LINES` (see "Coordinates"): **km** for `"utm"` / `"model"` in `points`, m in a text `file`; GeoJSON is always lon, lat |
+
+Exactly one of `points` and `file`.
+
+**Style keys.** Every key may be left out: the setting of the same meaning is used, so one
+change in the CONFIG block restyles all groups without a key of their own. A value that cannot
+work (colour, symbol, size, opacity, font weight, offset) is refused before anything is read.
+Aliases: `ms` = `markersize`, `mec` = `edgecolor`, `mew` = `edge_lw`, `c` = `color`.
+
+| Key | Setting | Meaning |
+|---|---|---|
+| `marker` | `MARKER_SYMBOL` (`"o"`) | any matplotlib marker: `"o"`, `"s"`, `"^"`, `"v"`, `"D"`, `"*"`, `"P"`, `"X"`, `"x"`, `"+"`, ... A symbol that is not filled (`"x"`, `"+"`, `"1"`, ...) is drawn in `color`, with a line of at least 1.5 pt |
+| `markersize` | `MARKER_SIZE` (`7.0`) | size [pt] |
+| `color` | `MARKER_COLOR` (`"tab:red"`) | fill |
+| `edgecolor`, `edge_lw` | `MARKER_EDGECOLOR` (`"black"`), `MARKER_EDGE_LW` (`0.8`) | outline of the symbol, colour and width [pt] |
+| `alpha` | `MARKER_ALPHA` (`1.0`) | opacity |
+| `zorder` | `MARKER_ZORDER` (`5.5`) | drawing order; the sites are at 5, their names at 6; the names of the markers are 1 above their symbols |
+| `names` | `MARKER_NAMES` (`True`) | write the names of the points (the third entry, the name column of a file) beside the symbols; points without a name get no text |
+| `fontsize`, `fontweight` | `MARKER_FONTSIZE` (`6.0`), `MARKER_FONTWEIGHT` (`"normal"`) | names |
+| `text_color` | `MARKER_TEXT_COLOR` (`None`) | `None` = `color`, or `edgecolor` if the fill is light (e.g. `"gold"`, `"cyan"`, `"white"`) |
+| `text_offset` | `MARKER_TEXT_OFFSET` (`(5.0, 5.0)`) | `(dx, dy)` [pt] of the name from the point; the text is left of / right of / below / above the point as the signs say, centred where one is `0` |
+| `halo`, `halo_color`, `halo_width` | `MARKER_HALO` (`False`), `MARKER_HALO_COLOR` (`"white"`), `MARKER_HALO_WIDTH` (`2.0`) | outline of the names [pt] |
+
+**Files.** Text or CSV: one point per line, `a b [name]` separated by blanks, or
+`a,b,name` separated by commas, semicolons or tabs (further columns are ignored);
+empty lines and lines that start with `#` or `>` are skipped, and so is a header line at
+the top (no numbers in the first two columns). GeoJSON (`.geojson`, `.json`): `Point` and
+`MultiPoint` geometries, in features or not; the name is the property `name`, `label` or
+`id` (all points of a feature have it); other geometries are ignored. A text file is read in
+the `coords` of its entry, in m for `"utm"` / `"model"`; GeoJSON is always lon / lat. Shapefiles
+and KML are not read (`ogr2ogr -f GeoJSON`).
+
+**Model coordinates.** `"model"` (x, y of the FEMTIC model, as `site_x`, `site_y` of the
+results file) needs the sites assigned by position, as for profiles; in the map of the sites
+(`ACTIVATE_SITES`) the frame and the shift come from the first run used. With the site ids
+assigned by number (`SITE_MATCH = "id"`) the group is left out with a warning.
+
+**Check.** `<OUTPUT_BASENAME>_markers.csv` lists every point as it is on the map: `group`,
+`name`, `lon`, `lat` and, where the sites allow it, `easting_m`, `northing_m` (UTM of the
+zone of `site.dat`) and `model_x_m`, `model_y_m`. Giving the same place as `"lonlat"`,
+`"latlon"`, `"utm"` and `"model"` gives the same row (tested to 1e-6 degree).
+
+**Outside the map.** Only the points inside the map box are drawn (no cut margin as for
+lines). A group with points outside is named in a warning with the first five names; a group
+completely outside gets the same message as a line (its range, the map's range, a note if
+`"lonlat"` and `"latlon"` look mixed up). `MAP_INCLUDE_MARKERS = True` makes the box of the
+map large enough for the markers (`MAP_EXTENT_MODE = "sites"`; with `"box"` or `"center"` the
+box is yours and unchanged).
+
+**Errors.** As for profiles and lines: a key that does not exist, both or neither of `points`
+and `file`, a point that is not `(a, b)` or `(a, b, "name")`, numbers that are not finite,
+`"utm"` / `"model"` values that look like metres, or a value that cannot work are a
+`ValueError` from `settings()` (return code 2). A file that cannot be read or has no point, or
+`"model"` without a frame, is a warning and the group is left out (`OVERLAY_STRICT = True`:
+the script stops with return code 1).
+
+---
+
+## Texts
+
+`TEXTS` writes text on the maps: names of places, faults, the lake, rock units, a
+remark. It works like `MARKERS`: a list of dicts in the CONFIG block, coordinates in
+`lonlat` / `latlon` / `utm` / `model`, every property a key of the dict. The text is
+drawn above the markers (`TEXT_ZORDER = 6.6`).
+
+```python
+TEXTS = [
+    dict(text="Lac d'Annecy", at=(6.17, 45.85), coords="lonlat",
+         rotation=60, fontsize=11, fontstyle="italic", color="navy"),       # one text
+    dict(coords="latlon", fontsize=7,
+         points=[(45.8992, 6.1294, "Annecy"), (45.9383, 6.0883, "Epagny", 20)]),   # a group; 20 = its rotation
+    dict(text="Fault of the Vuache", at=(2.0, -3.0), coords="model", rotation=-55,
+         halo=True, panels="first"),                                          # model x, y in km; first map only
+    dict(file="gis/names.txt", coords="utm", fontsize=7, color="dimgray"),    # a b text, in m
+]
+```
+
+| Key | Meaning |
+|---|---|
+| `text`, `at` | one text at one position `at = (a, b)`; `text` must not be empty |
+| `points` | several texts of one style: `[(a, b, "text"), (a, b, "text", rotation), ...]`; the fourth entry is the rotation of that text |
+| `file` | instead of `at` / `points`: a text / CSV / GeoJSON file as for markers (see "Markers"); **the name is the text**, a point without a name is skipped |
+| `coords` | `"lonlat"` (default), `"latlon"`, `"utm"` or `"model"` as for markers: **km** for `"utm"` / `"model"` in the settings, m in a text `file`; GeoJSON is lon, lat |
+
+Exactly one of `at` (with `text`), `points` and `file`; `text` goes only with `at`.
+
+| Key | Setting | Meaning |
+|---|---|---|
+| `rotation` (`rot`) | `TEXT_ROTATION` (`0.0`) | [deg] counter-clockwise **as seen on the figure** (not relative to north), about the position of the text; a rotation in `points` wins |
+| `ha`, `va` | `TEXT_HA`, `TEXT_VA` (`"center"`) | which point of the text lies at the position: `"left"` / `"center"` / `"right"`, `"bottom"` / `"center"` / `"top"` / `"baseline"`. The text turns about this point |
+| `fontsize` (`size`) | `TEXT_FONTSIZE` (`8.0`) | [pt] |
+| `fontweight` (`weight`), `fontstyle` | `TEXT_FONTWEIGHT` (`"normal"`), `TEXT_FONTSTYLE` (`"normal"`) | `fontstyle`: `"normal"`, `"italic"`, `"oblique"` |
+| `color` (`c`), `alpha` | `TEXT_COLOR` (`"black"`), `TEXT_ALPHA` (`1.0`) | |
+| `halo`, `halo_color`, `halo_width` | `TEXT_HALO` (`False`), `TEXT_HALO_COLOR` (`"white"`), `TEXT_HALO_WIDTH` (`2.0`) | outline of the letters [pt], readable on a coloured map |
+| `box_color`, `box_alpha` | `TEXT_BOX_COLOR` (`None`), `TEXT_BOX_ALPHA` (`0.8`) | a box behind the text; `None` = no box |
+| `zorder` | `TEXT_ZORDER` (`6.6`) | drawing order |
+| `panels` | `TEXT_PANELS` (`"all"`) | see "Panels" |
+
+A key that is not given takes the setting of the same meaning; a value that cannot work (colour,
+`ha`, `fontstyle`, ...) is refused before anything is read (return code 2), as for markers.
+
+**Outside the map.** Only the texts whose position is inside the map box are drawn; a text
+partly outside the box is cut at the frame of the map. A group with texts outside is named in a
+warning with the first five of them; an entry completely outside gets the message of a line (its
+range, the map's range, a note if `"lonlat"` and `"latlon"` look mixed up). Texts do not widen the box
+of the map (there is no `MAP_INCLUDE_TEXTS`), and no table is written. A file that cannot be read, or
+that holds no point with a text, leaves the entry out with a warning (`OVERLAY_STRICT = True`: the
+script stops with return code 1).
+
+**Not in the legend.** A text has no legend entry; write it on the map.
+
+---
+
+## Panels
+
+A figure of the maps of results has one panel (map) per selection of the page. Profiles, lines,
+markers and texts are drawn on **every** panel by default. For a figure with six maps of the same
+area it is often enough to show the boreholes, the names and the legend once, in the first map.
+Every entry of `PROFILES`, `LINES`, `MARKERS` and `TEXTS` has the key `panels`; the settings
+`PROFILE_PANELS`, `LINE_PANELS`, `MARKER_PANELS` and `TEXT_PANELS` (default `"all"`) are used
+for an entry without it.
+
+| `panels` | Drawn on |
+|---|---|
+| `"all"` (default) | every panel |
+| `"first"`, `"last"` | the first / the last panel of the figure |
+| `1`, `2`, ... | the panel with this number, counted row by row from 1 |
+| `-1`, `-2`, ... | counted from the end: -1 = last, -2 = last but one |
+| `["first", 3]`, `[1, -1]` | a list of these |
+
+```python
+MARKER_PANELS = "first"                       # all markers in the first map only
+TEXTS = [
+    dict(text="Lac d'Annecy", at=(6.17, 45.85), rotation=60, panels="all"),          # exception: every map
+    dict(text="A", at=(6.10, 45.90), panels=[1, -1]),                                # first and last
+]
+MARKERS = [dict(label="Boreholes", points=[(6.0534, 45.9257, "SV 108")], coords="lonlat",
+                panels="all")]                                                        # exception: every map
+```
+
+A panel number that a figure does not have is not an error (the entry is drawn on the panels
+that exist; a figure of one panel has only panel 1 = first = last); `0`, words other than
+`"all"`, `"first"`, `"last"`, and empty lists are refused (return code 2). **The legend is in the
+first panel and lists what is drawn there**: markers with `panels="last"` are not in it.
+The map of the sites (`ACTIVATE_SITES`) is one panel: `"first"` is that one and `"all"` the same.
 
 ---
 
@@ -1306,6 +1550,69 @@ doi:10.1029/2005RG000183
 
 ---
 
+## Image as basemap
+
+A georeferenced image can be the basemap in place of the shaded relief of the DEM: a geological map,
+an air photo, a scanned map. Set `BASEMAP_IMAGE` (or use `--basemap-image FILE`); the sites, the
+profiles and all other things are drawn on top as before.
+
+```python
+BASEMAP_IMAGE = "annecy_geol50.tif"        # relative to WORK_DIR; None = the DEM relief as before
+BASEMAP_IMAGE_CREDIT = "Geology: BRGM, 1:50 000 harmonised map (SCAN_H_GEOL50)"
+```
+
+The file can be the one that a WMS export makes, e.g. the harmonised 1:50 000 geological map of BRGM
+(`SCAN_H_GEOL50`):
+
+```python
+from osgeo import gdal
+SRC = ("WMS:https://geoservices.brgm.fr/geologie?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap"
+       "&LAYERS=SCAN_H_GEOL50&SRS=EPSG:4326&FORMAT=image/png&BBOX=6.00,45.75,6.35,46.00")
+gdal.Translate("annecy_geol50.tif", SRC, format="GTiff", width=2100, height=1500)
+```
+
+What is read: the first image of a GeoTIFF with grey, palette, RGB or RGBA pixels (8 or 16 bit). The
+georeferencing comes from the GeoTIFF tags of the file itself (pixel size, corner, coordinate system),
+read with `tifffile` (Pillow if `tifffile` is missing or cannot decode the file, e.g. an LZW compression
+without `imagecodecs`): no GDAL and no `rasterio` is needed. The image has to be north-up. A rotated image, one that is
+georeferenced by control points, one without a coordinate system or with a projected system without an
+EPSG code is refused with a message that suggests `gdalwarp`; a one-band image of numbers (an elevation
+model: float or 16 bit integers) is refused with the hint to use it as `DEM_FILE`.
+
+| Coordinate system of the image | What is done |
+|---|---|
+| Geographic (EPSG:4326, 4258, ...: degrees) | used as it is; differences between the datums (about a metre) are ignored |
+| Projected (Lambert-93 EPSG:2154, UTM, ...) | warped to lon / lat, with the resolution of the image (needs `pyproj`) |
+
+Only the part of the image that the map needs (and two pixels more) is used. A part that has more than
+`BASEMAP_IMAGE_MAX_PIXELS` pixels per side is reduced to that (averaged; images with a palette keep the
+colours of the palette), so that the figures stay small: every panel of a PDF carries its own copy of the image.
+The image is read as a whole; for a very large image cut out the area first
+(`gdal_translate -projwin lon_min lat_max lon_max lat_min in.tif out.tif`).
+
+- **The DEM** is not loaded when there is an image (no download, no `DEM_CREDIT`). `BASEMAP_IMAGE_DEM = True`
+  draws the shaded DEM below the image; together with `BASEMAP_IMAGE_ALPHA = 0.6` the relief shows through
+  the geology. `DEM_SOURCE = "none"` with `BASEMAP_IMAGE_DEM = True` is refused.
+- **Transparency**: an alpha band of the image is respected, and so is the area outside the image if the map
+  is larger than the image (left blank). A white background that the server painted (a WMS without
+  `TRANSPARENT=TRUE`) stays white.
+- **Wrong or missing files**: a file that does not exist, or is no `.tif` / `.tiff`, stops the run before anything
+  is drawn (return code 2). A file that cannot be read, a projected image without `pyproj` or an image
+  that does not cover the map gives a warning (with the area the image covers) and the maps are made without
+  basemap; an image that covers only part of the map says how much (below 98 %).
+- **The credit** line is `BASEMAP_IMAGE_CREDIT`; nothing is added automatically: check the terms of the map
+  you use and name the source as they ask.
+
+Use from Python (`read_geotiff_image` and `image_for_map` are in `util`, `load_basemap` is in the script):
+
+```python
+import femtic_plot_sitemap as sm
+cfg = sm.settings("/data/annecy", BASEMAP_IMAGE="annecy_geol50.tif", BASEMAP_IMAGE_ALPHA=0.8)
+sm.run(cfg)
+```
+
+---
+
 ## Output
 
 In `OUTPUT_DIR` (default `WORK_DIR/sitemap`):
@@ -1403,6 +1710,10 @@ all bands       Zdiag        8608  1.167    100  0.825   1.159  1.565           
 - A profile in `"model"` coordinates needs the sites assigned by position; with
   `SITE_MATCH = "id"` use `"lonlat"` or `"utm"`.
 - `modules/topo.py` has its own DEM download (USGS); it is not used here.
+- Image basemap: north-up GeoTIFFs only (no world files, no PNG / JPEG with a `.wld`); the whole image is read
+  into memory before the part of the map is cut out; the datum of a geographic image is not transformed;
+  nodata values of the file are not used (use an alpha band); the relief shading of the DEM below the
+  image is not changed by the image.
 - The Copernicus DEM is a surface model with EGM2008 heights; GLO-30 has no tiles
   over the open ocean and lacks a few countries (use GLO-90 or your own DEM there).
 - Where tiles of different pixel size meet (the latitude zones of GLO-30, or windows

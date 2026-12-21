@@ -4,6 +4,234 @@ Change history of `femtic_plot_sitemap.py` and its readme `femtic_plot_sitemap_r
 Older entries were moved here unchanged from the module docstring and the readme on 2026-12-19;
 both now keep only algorithm, usage and provenance.
 
+## 2026-12-21 (later still)  Claude Sonnet 5.5 (Anthropic) -- PANEL_COLS_ADAPT: fewer columns for pages with few panels
+
+Request: "if there are only less than the entered number of columns, the panels get wrong ... can you adapt the number of columns
+to cases when there are less than PANEL_COLS?"
+
+- Found: a page of fewer panels than `PANEL_COLS` already got fewer columns (`min(PANEL_COLS, n)`), and 1 to 5 panels with
+  `PANEL_COLS = 3` gave correct figures in the tests (equal panels, nothing outside the figure, colour bar clear of the maps; tall and
+  wide map boxes; with and without `PANEL_FIT` / `PANEL_SHARE_AXES`; the geological basemap with faults, markers and texts).
+  What looks wrong is a short last row: 4 panels with 3 columns are 3 + 1, the panel above the lone one has no tick labels while
+  the top right one has, and a blank cell is left. If something else was meant, a screenshot of that figure is needed.
+- New setting `PANEL_COLS_ADAPT` (default `True`) and function `panel_grid(n, cols, adapt)`: the rows are those of `PANEL_COLS`
+  columns, `ceil(n / cols)`; the columns are the fewest that hold n panels in that many rows, `ceil(n / rows)`.
+  4 panels with `PANEL_COLS = 3` are 2 x 2, 6 with 4 are 3 x 2, 9 with 4 are 3 x 3; up to `PANEL_COLS` panels are one row of n, as before.
+  5 and 7 panels with 3 columns stay 3 + 2 and 3 + 3 + 1. `PANEL_COLS_ADAPT = False`: `min(PANEL_COLS, n)` columns as before.
+- Changes figures that had a short last row (the number of columns, hence the figure width); nothing else. The tables and the
+  messages do not change. The sites map has one panel and is not affected (byte-identical to the version before, with a profile).
+AI-generated; review before use.
+
+## 2026-12-21 (later)  Claude Sonnet 5.5 (Anthropic) -- LINES: the Vuache fault and the two range faults as continuous lines
+
+Request: "Back to the digitized maps. Can this be improved? Here we are only interested in the Vuache Fault (striking
+approx. NW-SE) and the two faults north of the mountain ranges, which seem to be broken. The small ones are not relevant here."
+
+- The default `LINES` entry now reads `faults_main.gmt` (new, made by `annecy_faults_trace.py`): the Vuache fault, and the
+  two faults on the NW side of the two green ranges, each one polyline, with the two range faults joined to the Vuache fault.
+  The minor faults are not in it. The earlier file `faults_dashed.gmt` (every dashed line found automatically) stays
+  as a commented alternative. Only the comment above `LINES` and the `LINES` entry changed in the script; the data are in the files,
+  not in the script.
+- `OVERLAY_CUT_MARGIN_KM` (default 1 km) still cuts lines 1 km inside the map box; with `None` they are drawn to the frame.
+AI-generated; review before use.
+
+## 2026-12-21  Claude Sonnet 5.5 (Anthropic) -- TEXTS (rotated text on the maps) and `panels` (overlays on some panels only)
+
+Request: "To make the basemaps (nearly) perfect: (1) add a block for overlaying text (possibly rotated), same scheme as
+markers. (2) allow to optionally add features like markers etc only to the first subplot, not all."
+
+- New setting `TEXTS`, a list of dicts like `MARKERS`: one text (`text` + `at`), a group of texts of one style
+  (`points = [(a, b, "text"), (a, b, "text", rotation)]`) or a `file` (the file readers of the markers; the name is the
+  text). `coords` = `"lonlat"`, `"latlon"`, `"utm"`, `"model"` as for markers (km in the settings for `"utm"` / `"model"`).
+  Style keys, each with a setting `TEXT_*` as default: `rotation` (`rot`; degrees counter-clockwise on the figure, about
+  the position), `ha`, `va`, `fontsize` (`size`), `fontweight` (`weight`), `fontstyle`, `color` (`c`), `alpha`, `zorder`,
+  `halo`, `halo_color`, `halo_width`, `box_color`, `box_alpha`. Texts are drawn above the markers (`TEXT_ZORDER = 6.6`).
+  A text with its anchor outside the map is not drawn and is named in a warning. No `MAP_INCLUDE_TEXTS`, no table, no
+  command line option, no legend entry.
+- New key `panels` for every entry of `PROFILES`, `LINES`, `MARKERS` and `TEXTS`, default from the new settings
+  `PROFILE_PANELS`, `LINE_PANELS`, `MARKER_PANELS`, `TEXT_PANELS` (`"all"`): `"all"`, `"first"`, `"last"`, a number
+  (1 = first, -1 = last), or a list. `draw_overlays()` and `draw_panel()` have the new arguments `panel` (0 = first) and
+  `n_panels` (defaults 0 and 1: nothing changes for a caller that does not pass them); `plot_page()` passes `panel=k`,
+  `n_panels=n`. The legend (first panel) lists only what is drawn in the first panel (`overlay_handles(..., panel, n_panels)`).
+- `MARKER_HALO` is `False` (the user's setting) and the readme says so; `TEXT_HALO` is `False` too.
+- `--no-overlays` also empties `TEXTS`.
+- Tests: same place in four coordinate systems gives the same anchor (2e-6 m); text, CSV file, rotation, `ha` / `va`,
+  halo and box drawn on the sites map; 38 cases of wrong settings and files; `panels` through `plot_page()` with synthetic
+  pages of 3 and 4 panels (markers, texts, profiles, lines; first / last / numbers / lists; per entry and by the PANELS
+  settings; legend); the earlier marker tests; with no markers, texts and lines the sites map and the tables of the new
+  script are byte-identical to the version before.
+- Not tested: the real run with FEMTIC results (`plot_page()` is called there with the two new arguments; it was called
+  directly with synthetic pages instead).
+AI-generated; review before use.
+
+## 2026-12-20 (later)  Claude Sonnet 5.5 (Anthropic) -- MARKERS: the boreholes SV 108 / SV 109 and Epagny
+
+Request: "From the borehole plots collect Epagny, SV 108/109 and add into the Markers section."
+
+- `MARKERS` now holds two groups, taken from `femtic_ens_plot_bh.py` (`MOD_BH`; the same positions are in
+  `femtic_mod_plot_bh.py`, and the Epagny epicentre in the slice scripts): "Boreholes" = SV 108 (lon 6.053423, lat 45.92574)
+  and SV 109 (lon 6.05340119, lat 45.940467), black squares; "Epagny 1996 earthquake (2 +- 1 km deep)" = the epicentre
+  (lon 6.0883, lat 45.9383), gold star. Epagny is an epicentre, not a borehole, so it is its own group.
+- The borehole scripts write these positions as `x=(6.053423, "latlon"), y=(45.92574, "latlon")`; there the tag only says
+  "degrees" and x is the longitude (see their docstring). In `MARKERS`, `"latlon"` means (lat, lon) pairs, so the entries
+  use `coords="lonlat"`. Checked: the values read back from `femtic_ens_plot_bh.py` are the ones in the entries, and they
+  lie west of Annecy in the Vuache area, where lon ~6.05 and lat ~45.93 are right.
+AI-generated; review before use.
+
+## 2026-12-20  Claude Sonnet 5.5 (Anthropic) -- markers (MARKERS): boreholes, warm springs, ...
+
+Request: "add markers (e.g. for boreholes, warm springs), coordinates in model/utm/latlon, marker properties
+configurable (all in dict)." The faults of the Annecy area stay what they were: `LINES` reads
+`faults_dashed.gmt` from a file (no coordinates in the script).
+
+- New setting `MARKERS`: a list of dicts like `PROFILES` / `LINES`, one dict per group of points with one symbol and one
+  legend entry. Keys: `label`, `points` = `[(a, b), (a, b, "name")]` or `file` (text / CSV `a b [name]`, GeoJSON
+  Point / MultiPoint), `coords` = `"lonlat"`, `"latlon"`, `"utm"`, `"model"` (km in the settings for `"utm"` / `"model"`,
+  m in a text file: as for `PROFILES` / `LINES`), and the style: `marker`, `markersize` (`ms`), `color`, `edgecolor`,
+  `edge_lw`, `alpha`, `zorder`, `names`, `fontsize`, `fontweight`, `text_color`, `text_offset`, `halo`, `halo_color`,
+  `halo_width`. A key that is not given takes the setting `MARKER_SYMBOL`, `MARKER_SIZE`, `MARKER_COLOR`,
+  `MARKER_EDGECOLOR`, `MARKER_EDGE_LW`, `MARKER_ALPHA`, `MARKER_ZORDER`, `MARKER_NAMES`, `MARKER_FONTSIZE`,
+  `MARKER_FONTWEIGHT`, `MARKER_TEXT_COLOR`, `MARKER_TEXT_OFFSET`, `MARKER_HALO`, `MARKER_HALO_COLOR`,
+  `MARKER_HALO_WIDTH`. New setting `MAP_INCLUDE_MARKERS` (default `False`): the map box includes the markers.
+- Drawn in every map (`draw_overlays` -> `draw_markers`) above the sites, legend entries after the lines; unfilled
+  symbols (`"x"`, `"+"`) are drawn in `color`; the name of a point beside it (`text_offset`, white halo).
+- Checked in `check_overlay_specs` / `check_appearance` before anything is read (unknown key, both / neither of `points` and
+  `file`, a point that is not `(a, b[, "name"])`, not finite numbers, km that look like metres, colour, symbol, size,
+  opacity, offset); a group that cannot be made is a warning (`OVERLAY_STRICT`: stop). Points outside the map: a warning
+  with the names of up to five (`marker_report`), a group completely outside like a line (`outside_hints`, with the
+  note on exchanged lon / lat).
+- New table `<OUTPUT_BASENAME>_markers.csv` (group, name, lon, lat, easting_m, northing_m, model_x_m, model_y_m) and a
+  line per group in the summary. Command line: `--marker FILE` (lon / lat file, repeatable); `--no-overlays` also empties
+  `MARKERS`.
+- Bug that this showed: in the map of the sites (`ACTIVATE_SITES`) `coords = "model"` never worked (profiles and lines
+  included), because the frame and shift of the assignment of the site ids were not passed on. `read_sites_of_runs`
+  has the new keyword `with_stats` (default `False`: the return value is the same two-tuple as before) and
+  `run_sites` passes the statistics of the first run used to `make_geo`.
+- Test (the script through `main()`, with the readers stubbed and 18 synthetic sites with UTM columns): the same three places
+  given as lonlat, latlon, utm (km) and model (km) give the same row of `_markers.csv` (lon / lat to 1e-6 degree, UTM and
+  model x / y equal); files (text with header, `;`-separated CSV in UTM m, GeoJSON with Point and MultiPoint); 29 cases of
+  errors and warnings; the map on `annecy_geol50.tif` with the faults. Not tested: a run with real FEMTIC results (the
+  edit of that path is the same as that of the map of the sites, but it was not run).
+AI-generated; review before use.
+
+## 2026-12-19  Claude Sonnet 5.5 (Anthropic) -- helpers moved to util and femtic_misfit
+
+Request: "afterwards go through plot_sitemap, and check which reusable helper functions can be taken from/put to modules (probably femtic or util) an imported from there." (carried out for the part of the report `femtic_plot_sitemap_helpers.md` that needs no decision.)
+
+No change in what the script does: the figures, tables and messages of 37 runs are identical to those before
+(pixel for pixel), and the 13 test suites pass (576 checks). The script is 938 lines shorter (7414 to 6476).
+
+- To `util` (new there, see `util_changelog.md`): `read_text_polylines`, `read_geojson_polylines`,
+  `read_kml_polylines`, `read_geometry_file`, `clip_polyline`, `clip_polygon`; the GeoTIFF reader (`read_geotiff_image`,
+  `image_for_map`, `geotiff_georef` and their private parts); `settle_layout`, `layout_pass`, `save_figure`,
+  `wrap_credit`, `missing_fonts`, `nice_length`, `make_norm`, and `add_colorbar` as `add_sized_colorbar` (both with
+  `say=` in place of the script's `_say`).
+- To `femtic_misfit` (new there, see `femtic_misfit_changelog.md`): `find_site_dat`, `spread_colocated`, `assign_sites`,
+  `row_residuals`, `nrms_pooled`, `nrms_per_site`.
+- Replaced by what the modules have: `_case_name` by `femtic_misfit.display_name`; `decade_bands` is now a call of
+  `femtic_misfit.select_bands` (new keyword `label`; the labels stay "100 - 1000 s"); the private
+  `fm._NO_STATION_POSITION` is not used any more.
+- The names are imported into the script (`from util import ...`, `from femtic_misfit import ...`), so
+  `femtic_plot_sitemap.make_norm` and the others still work from outside.
+- Needs the `util.py` and `femtic_misfit.py` of this delivery (`py4mt_sitemap_helpers_2026-12-19.zip`): with the
+  modules of the tarball the import fails.
+- Not moved (they need a decision, see `femtic_plot_sitemap_helpers.md`): the phase tensor functions (dimens has
+  private ones), the UTM functions (util's take scalars only), the site.dat reader, `circular_mean`, `ellipse_polygons`,
+  `anchor` / `resolve_work_dir`.
+AI-generated; review before use.
+
+## 2026-12-19  Claude Sonnet 5.5 (Anthropic) -- a georeferenced GeoTIFF as basemap (BASEMAP_IMAGE)
+
+Request: "as an option, allow this kind of geotiff as basemap." (annecy_geol50.tif, made with gdal.Translate from the
+BRGM WMS layer SCAN_H_GEOL50, EPSG:4326, 2100 x 1500 RGB pixels.)
+
+- New settings: `BASEMAP_IMAGE` (path, `None` = the DEM relief as before), `BASEMAP_IMAGE_ALPHA` (1.0),
+  `BASEMAP_IMAGE_DEM` (False: the DEM below the image), `BASEMAP_IMAGE_MAX_PIXELS` (1600), `BASEMAP_IMAGE_CREDIT`
+  (None); command line `--basemap-image FILE` (`none` replaces a set image). Validated at the start (rc 2): file
+  exists and is a .tif / .tiff, alpha 0 .. 1, the DEM below needs a `DEM_SOURCE`.
+- The image replaces the relief; the DEM is then not loaded (no download, no DEM credit). Credits: the DEM credit
+  (if the DEM is shown) and `BASEMAP_IMAGE_CREDIT`, joined by "; ".
+- Reading: the georeferencing (pixel size, corner, EPSG code, point or area pixels, ModelTransformation without
+  rotation) is read from the GeoTIFF tags with `tifffile`, or Pillow if tifffile is missing or cannot decode the file;
+  no GDAL / rasterio. Grey, palette, RGB, RGBA, 8 and 16 bit, planar, tiled / deflate. A rotated, south-up or
+  control-point image, no or no EPSG coordinate system, and a one-band image of numbers (elevation: points to
+  `DEM_FILE`) are refused with a message.
+- A geographic coordinate system is used as it is; a projected one is warped to lon / lat with pyproj (nearest
+  for palette images, else bilinear weighted by the alpha). Only the part of the map (+ 2 pixels) is used and reduced
+  to at most `BASEMAP_IMAGE_MAX_PIXELS` per side (block mean, then bilinear; palette images keep their colours).
+- Failures do not stop a run: an unreadable image, a missing pyproj or an image that does not cover the map is a
+  warning and the maps have no basemap; a partial cover (< 98 %) is said.
+- Code: `read_geotiff_image`, `geotiff_georef`, `image_for_map`, `load_image_basemap`; `load_basemap` serves the
+  sites map and (new: it replaced the inline copy in the main run) all other maps, with the same messages as before;
+  `draw_panel` draws through the new `_draw_relief`.
+- Tested (`test_image.py`, 154 checks): the user's file (georeferencing, cut-out 1 : 1, the white lake at Lake
+  Annecy), every pixel kind with tifffile and with Pillow, georeferencing variants and refusals, windows and
+  reduction (orientation, alpha, palette), the projected case with a fake pyproj on the script's own UTM (colour of
+  every sampled pixel at its lon / lat), drawing in lat/lon and km, alpha and DEM below, settings, `load_basemap`,
+  whole runs (nRMS and sites maps, km), warnings, the command line; the figures of a run without image are
+  identical to those before this change (pixel for pixel), and so are the DEM warnings and the DEM_STRICT message.
+- Not run: the real pyproj (a fake built on the script's UTM functions was used for the projected case), rasterio,
+  a real WMS download, an image in a projected system from a real file, a very large image.
+- Also delivered: `femtic_plot_sitemap_helpers.md`, a report on which helpers of the script duplicate functions of
+  the modules (import instead) and which could move to a module. No code was moved.
+AI-generated; review before use.
+
+## 2026-12-19  Claude Sonnet 5.5 (Anthropic) -- site names in upper or lower case (SITE_LABEL_CASE)
+
+Request: "add name uppercase/lowercase to read_site_dat options"
+
+- `read_site_dat(path)` has no options (it returns the names as written in site.dat), so this is made an option of
+  the site labels, next to `SITE_LABEL_SUB` and `SITE_LABEL_SLICE`: new setting `SITE_LABEL_CASE`, default `None`
+  (as written), `"upper"` (`ANN01`) or `"lower"` (`ann01`; the word in any case, spaces around are ignored). Other
+  values are refused at the start (ValueError, return code 2).
+- Order: `SITE_LABEL_SUB`, then `SITE_LABEL_SLICE` (so patterns see the name as written), then the case. A label
+  that the first two leave empty keeps the full name, in the case asked for.
+- Like the other label settings it can be set per plot in `LABEL_BY_BLOCK` (`"sites": dict(SITE_LABEL_CASE="upper")`)
+  and wins over the global setting and over the command line; new command line option `--label-case upper|lower|none`
+  (`none` replaces a set `SITE_LABEL_CASE`).
+- Two names that differ only in their case (`Ann01`, `ann01`) get one label; the warning about labels that are no
+  longer unique says so and names `SITE_LABEL_CASE`. Without the option the warnings are worded as before.
+- The labels on the maps only: the tables, the profile tables and every identifier keep the names as written in
+  site.dat. If you meant the names everywhere (tables and matching by name included), that is a change of
+  `read_site_dat`'s result and not made here: say so.
+- Tested (`test_label_case.py`, 36 checks): upper, lower, any case of the word, the order with `SITE_LABEL_SUB` and
+  `SITE_LABEL_SLICE`, the empty label, the warning (once, with and without the option), six wrong values and a wrong
+  value in `LABEL_BY_BLOCK` (rc 2), the sites map, the nRMS maps and the dimensionality maps with different cases per
+  plot, global setting against block, the tables unchanged, the command line (also `none`, and a wrong choice).
+AI-generated; review before use.
+
+## 2026-12-19  Claude Sonnet 5.5 (Anthropic) -- the figures in Spyder (SHOW_BACKEND)
+
+Request: "I would like to see them in spyder" and, a minute later, "all other plot windows are not useful."
+(read as: the figures belong on Spyder's Plots pane, not in separate windows; if only some of the figures were
+meant, say which.)
+
+- In IPython (Spyder, Jupyter) `SHOW = True` now switches the console to the `inline` backend (`%matplotlib
+  inline`) before the first figure, whatever backend it had (also Agg, or a Qt backend with windows). The figures
+  appear on the Plots pane after they are saved. Outside IPython nothing changes from the previous entry (the
+  backend in use, else the GUI backends in turn, else the note).
+- New setting `SHOW_BACKEND`, default `None` = the automatic choice above. `"qt"`, `"tk"`, `"macosx"`, `"gtk3"`,
+  `"gtk4"`, `"wx"` (IPython's names; `%matplotlib <name>`) or a matplotlib name (`"QtAgg"`, ...) for windows;
+  `"inline"` for the Plots pane. A name that cannot be used gives one warning and the automatic choice; a value
+  that is not None or a text is refused at the start (rc 2).
+- The version of the previous entry left Agg behind after a run with `SHOW = False` in the same console
+  (`matplotlib.use("Agg")` stays), so that the next run with `SHOW = True` could find Agg. This is probably what
+  you saw in Spyder. Now `run()` gives the console its backend back after a `SHOW = False` run (IPython only).
+- Figures that were shown in a window backend that does not wait (`SHOW_BACKEND = "qt"` in Spyder) are no longer
+  closed by the script right after `show()`; they stay open (inline destroys its own). In a terminal, where
+  `show()` waits, they are closed as before.
+- The inline backend of IPython sets a transparent figure face while a script runs; the PNG files were then saved
+  with a transparent background (checked with the rc values: corner alpha 0 in the version before, 255 now).
+  `save_figure` now writes a white face when the figure face is transparent and `savefig.facecolor` is "auto";
+  normal runs are unchanged.
+- Tested (`test_spyder.py`, 35 checks) with a fake IPython shell and fake inline and window backends: console
+  with Agg, with a window backend and with inline; `SHOW_BACKEND = "qt"` (windows stay open); an unusable name;
+  `SHOW = False` keeps the backend of the console, a later `SHOW = True` shows; a terminal with a waiting and a
+  non-waiting window backend and with Agg; sites map alone and with the nRMS maps; the transparent face; wrong
+  and good values of `SHOW_BACKEND`. NOT run: real IPython, Spyder, matplotlib's own inline backend (not installed
+  here, no network), or a real window. How the Plots pane shows the figures (size, resolution) is Spyder's setting.
+AI-generated; review before use.
+
 ## 2026-12-19  Claude Sonnet 5.5 (Anthropic) -- SHOW = True without a GUI backend
 
 Request (the console text after a run with `SHOW = True`): "UserWarning: FigureCanvasAgg is non-interactive, and

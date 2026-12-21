@@ -19,6 +19,10 @@ Provides helpers for:
   dual-porosity, RGPZ, Hashin-Shtrikman; brine conductivity via Sen & Goode)
 - Digital elevation models for maps and sections (tiles, download and cache,
   readers, mosaic, shaded relief; Copernicus GLO-30 / GLO-90, Terrain Tiles)
+- Polylines from text, GeoJSON and KML / KMZ files; clipping to a box
+- A georeferenced GeoTIFF as an image (RGB, RGBA, grey, palette), without GDAL
+- Figure helpers of the plot scripts (layout, saving, fonts, colour scale,
+  colour bar of a given size)
 
 Author: Volker Rath (DIAS)
 Created: 2020-11-01
@@ -57,7 +61,7 @@ from pyproj import CRS, database, Transformer
 
 from dataclasses import dataclass
 from types import ModuleType, SimpleNamespace
-from typing import List, Any, Callable, Dict, Optional, Iterable, Sequence, Tuple
+from typing import List, Any, Callable, Dict, Optional, Iterable, Sequence, Tuple, Union
 from pathlib import Path
 
 
@@ -4522,3 +4526,811 @@ def dem_credit(source: str, url_template: Optional[str] = None,
     if source in DEM_PRESETS and not url_template:
         return DEM_PRESETS[source]["credit"]
     return None
+
+
+# ---------------------------------------------------------------------------
+# Polylines from files (text, GeoJSON, KML / KMZ) and clipping to a box
+# (moved from femtic_plot_sitemap.py on 2026-12-19; code unchanged)
+# ---------------------------------------------------------------------------
+
+def read_text_polylines(path: str) -> List[dict]:
+    """
+    Polylines of a text file: two numbers per line (the first two columns; comma,
+    semicolon or white space), segments separated by a line that starts with ">"
+    (GMT multi-segment) or by a blank line; "#" and "%" start a comment, lines
+    that are no numbers are skipped. Returns [dict(xy=(N, 2) array, closed)];
+    closed if the first and the last point are equal (N >= 4). Segments of
+    fewer than 2 points are dropped.
+    """
+    parts: List[dict] = []
+    cur: List[Tuple[float, float]] = []
+
+    def flush() -> None:
+        if len(cur) >= 2:
+            xy = np.array(cur, float)
+            parts.append(dict(xy=xy, closed=bool(len(cur) >= 4 and np.array_equal(xy[0], xy[-1]))))
+        cur.clear()
+
+    with open(path, "r", errors="replace") as fh:
+        for ln in fh:
+            s = ln.strip()
+            if not s or s.startswith(">"):
+                flush()
+                continue
+            if s[0] in "#%":
+                continue
+            tok = s.replace(",", " ").replace(";", " ").split()
+            try:
+                a, b = float(tok[0]), float(tok[1])
+            except (ValueError, IndexError):
+                continue
+            if math.isfinite(a) and math.isfinite(b):
+                cur.append((a, b))
+    flush()
+    return parts
+
+
+def read_geojson_polylines(path: str) -> List[dict]:
+    """
+    Lines and polygon rings of a GeoJSON file (FeatureCollection, Feature, a
+    geometry or a GeometryCollection): LineString, MultiLineString, Polygon,
+    MultiPolygon; points are ignored. Coordinates are lon, lat. Returns
+    [dict(xy, closed)] as read_text_polylines (rings are closed).
+    """
+    import json
+    with open(path, "r", encoding="utf-8", errors="replace") as fh:
+        obj = json.load(fh)
+    parts: List[dict] = []
+
+    def add(coords: Any, closed: bool) -> None:
+        try:
+            xy = np.array([[float(c[0]), float(c[1])] for c in coords], float)
+        except (TypeError, ValueError, IndexError):
+            return
+        if xy.shape[0] >= 2 and np.all(np.isfinite(xy)):
+            parts.append(dict(xy=xy, closed=closed))
+
+    def walk(g: Any) -> None:
+        if not isinstance(g, dict):
+            return
+        t = g.get("type")
+        if t == "FeatureCollection":
+            for f in g.get("features") or []:
+                walk(f)
+        elif t == "Feature":
+            walk(g.get("geometry"))
+        elif t == "GeometryCollection":
+            for h in g.get("geometries") or []:
+                walk(h)
+        elif t == "LineString":
+            add(g.get("coordinates") or [], False)
+        elif t == "MultiLineString":
+            for c in g.get("coordinates") or []:
+                add(c, False)
+        elif t == "Polygon":
+            for r in g.get("coordinates") or []:
+                add(r, True)
+        elif t == "MultiPolygon":
+            for p in g.get("coordinates") or []:
+                for r in p:
+                    add(r, True)
+
+    walk(obj)
+    return parts
+
+
+def read_kml_polylines(path: str) -> List[dict]:
+    """
+    LineString and LinearRing (polygon boundaries; closed) elements of a KML or
+    KMZ file (the first .kml of the archive, doc.kml preferred). Coordinates are
+    lon, lat[, alt]. Returns [dict(xy, closed)] as read_text_polylines.
+    """
+    import xml.etree.ElementTree as ET
+    try:
+        if path.lower().endswith(".kmz"):
+            with zipfile.ZipFile(path) as zf:
+                kml = [n for n in zf.namelist() if n.lower().endswith(".kml")]
+                if not kml:
+                    raise ValueError("no .kml in the archive")
+                data = zf.read("doc.kml" if "doc.kml" in kml else kml[0])
+            root = ET.fromstring(data)
+        else:
+            root = ET.parse(path).getroot()
+    except (ET.ParseError, zipfile.BadZipFile) as exc:
+        raise ValueError(f"not a readable KML / KMZ file: {exc}") from exc
+    parts: List[dict] = []
+    for el in root.iter():
+        tag = el.tag.rsplit("}", 1)[-1] if isinstance(el.tag, str) else ""
+        if tag not in ("LineString", "LinearRing"):
+            continue
+        for c in el:
+            if isinstance(c.tag, str) and c.tag.rsplit("}", 1)[-1] == "coordinates" and c.text:
+                pts = []
+                for tok in c.text.split():
+                    v = tok.split(",")
+                    try:
+                        pts.append((float(v[0]), float(v[1])))
+                    except (ValueError, IndexError):
+                        continue
+                xy = np.array(pts, float)
+                if xy.shape[0] >= 2 and np.all(np.isfinite(xy)):
+                    parts.append(dict(xy=xy, closed=(tag == "LinearRing")))
+    return parts
+
+
+def read_geometry_file(path: str) -> Tuple[List[dict], bool]:
+    """
+    (parts, geographic) of a polyline file by its extension: .geojson / .json,
+    .kml / .kmz (coordinates always lon, lat: geographic = True), anything else is
+    text (GMT multi-segment; the coordinates are those of `coords`). OSError and
+    ValueError for a file that cannot be read.
+    """
+    low = str(path).lower()
+    if low.endswith((".geojson", ".json")):
+        return read_geojson_polylines(path), True
+    if low.endswith((".kml", ".kmz")):
+        return read_kml_polylines(path), True
+    return read_text_polylines(path), False
+
+
+def clip_polyline(x: Any, y: Any, box: Sequence[float], cum: Optional[Any] = None) -> List[dict]:
+    """
+    The parts of the polyline (x, y) inside the rectangle box = (xa, xb, ya, yb)
+    (edges included), as a list of dict(x, y, s0, s1): the vertices of the part
+    and the distance along the polyline (in the units of x and y, or `cum`, the
+    cumulative lengths of the vertices) at its first and last point. A polyline
+    that leaves and enters again gives several parts; a part that touches the
+    rectangle in a point is dropped. Every segment is clipped with the Liang-
+    Barsky algorithm, the clipped segments that follow each other are joined.
+    """
+    xa, xb, ya, yb = (float(v) for v in box)
+    x = np.asarray(x, float)
+    y = np.asarray(y, float)
+    cum = (np.r_[0.0, np.cumsum(np.hypot(np.diff(x), np.diff(y)))] if cum is None
+           else np.asarray(cum, float))
+    done: List[dict] = []
+    cur: Optional[List[Tuple[float, float, float]]] = None
+
+    def close() -> None:
+        if cur is not None and len(cur) >= 2 and cur[-1][2] - cur[0][2] > 1e-9:
+            a = np.array(cur)
+            done.append(dict(x=a[:, 0], y=a[:, 1], s0=float(a[0, 2]), s1=float(a[-1, 2])))
+
+    for i in range(x.size - 1):
+        x0, y0, dx, dy = x[i], y[i], x[i + 1] - x[i], y[i + 1] - y[i]
+        t0, t1, ok = 0.0, 1.0, True
+        for p, q in ((-dx, x0 - xa), (dx, xb - x0), (-dy, y0 - ya), (dy, yb - y0)):
+            if p == 0.0:
+                if q < 0.0:
+                    ok = False
+                    break
+                continue
+            r = q / p
+            if p < 0.0:
+                t0 = max(t0, r)
+            else:
+                t1 = min(t1, r)
+            if t0 > t1:
+                ok = False
+                break
+        if not ok:
+            close()
+            cur = None
+            continue
+        ln = cum[i + 1] - cum[i]
+        a = (x0 + t0 * dx, y0 + t0 * dy, cum[i] + t0 * ln)
+        b = (x0 + t1 * dx, y0 + t1 * dy, cum[i] + t1 * ln)
+        if cur is None or t0 != 0.0:                      # a new part (else: goes on from the vertex)
+            close()
+            cur = [a]
+        if abs(b[2] - cur[-1][2]) > 1e-12:                # no repeated points
+            cur.append(b)
+        if t1 < 1.0:                                      # leaves the rectangle in this segment
+            close()
+            cur = None
+    close()
+    return done
+
+
+def clip_polygon(x: Any, y: Any, box: Sequence[float]) -> Tuple[np.ndarray, np.ndarray]:
+    """The polygon (x, y) cut at the rectangle box = (xa, xb, ya, yb) (Sutherland-Hodgman);
+    empty arrays if nothing is left."""
+    xa, xb, ya, yb = (float(v) for v in box)
+    pts = list(zip(np.asarray(x, float), np.asarray(y, float)))
+    edges = ((lambda p: p[0] >= xa, lambda a, b: (xa, a[1] + (b[1] - a[1]) * (xa - a[0]) / (b[0] - a[0]))),
+             (lambda p: p[0] <= xb, lambda a, b: (xb, a[1] + (b[1] - a[1]) * (xb - a[0]) / (b[0] - a[0]))),
+             (lambda p: p[1] >= ya, lambda a, b: (a[0] + (b[0] - a[0]) * (ya - a[1]) / (b[1] - a[1]), ya)),
+             (lambda p: p[1] <= yb, lambda a, b: (a[0] + (b[0] - a[0]) * (yb - a[1]) / (b[1] - a[1]), yb)))
+    for inside, cross in edges:
+        if not pts:
+            break
+        out = []
+        prev = pts[-1]
+        for cur in pts:
+            if inside(cur):
+                if not inside(prev):
+                    out.append(cross(prev, cur))
+                out.append(cur)
+            elif inside(prev):
+                out.append(cross(prev, cur))
+            prev = cur
+        pts = out
+    if len(pts) < 3:
+        return np.empty(0), np.empty(0)
+    a = np.array(pts, float)
+    return a[:, 0], a[:, 1]
+
+
+# ---------------------------------------------------------------------------
+# A georeferenced GeoTIFF as an image (RGB, RGBA, grey, palette), without GDAL or rasterio
+# (moved from femtic_plot_sitemap.py on 2026-12-19; code unchanged; the private
+# constants have the prefix _TIFF_). read_raster_window / load_dem_file are for elevation.
+# ---------------------------------------------------------------------------
+
+class _ImageFormatError(ValueError):
+    """A file that is read but is not an image the basemap can use (no fallback reader)."""
+
+
+_TIFF_TAG_COLORMAP = 320
+_TIFF_GEO_TAGS = (33550, 33922, 34264, 34735)   # ModelPixelScale, ModelTiepoint, ModelTransformation, GeoKeyDirectory
+_PHOTO_MINISWHITE, _PHOTO_RGB, _PHOTO_PALETTE, _PHOTO_SEPARATED = 0, 2, 3, 5
+
+
+def _geokeys(directory: Sequence[int]) -> Dict[int, int]:
+    """The GeoKeys with a short value of a GeoKeyDirectoryTag: {key: value}."""
+    d = [int(v) for v in directory]
+    n = d[3] if len(d) >= 4 else 0
+    if len(d) < 4 + 4 * n:
+        raise ValueError("the GeoKeyDirectory of the file is truncated")
+    out: Dict[int, int] = {}
+    for i in range(n):
+        key, loc, cnt, val = d[4 + 4 * i: 8 + 4 * i]
+        if loc == 0 and cnt == 1:
+            out[key] = val
+    return out
+
+
+def geotiff_georef(tags: Dict[int, Any], label: str = "the file") -> Dict[str, Any]:
+    """
+    Where a GeoTIFF lies, from its tags {code: value}: dict(x0, y0, dx, dy, geographic, epsg).
+    (x0, y0) is the upper left corner of the upper left pixel, (dx, dy) the pixel size, both > 0
+    (north-up), in degrees if `geographic` (any geographic coordinate system: lon, lat), else in
+    the unit of the projected coordinate system with the EPSG code `epsg`. ValueError if the
+    file is not georeferenced, is rotated or south-up, or has no EPSG coordinate system.
+    """
+    keys = _geokeys(tags[34735]) if tags.get(34735) is not None else {}
+    scale, tie, trans = tags.get(33550), tags.get(33922), tags.get(34264)
+    point = 0.5 if keys.get(1025) == 2 else 0.0           # RasterPixelIsPoint: the tie point is a pixel centre
+    if trans is not None:
+        m = np.asarray(trans, float).reshape(4, 4)
+        if m[0, 1] != 0.0 or m[1, 0] != 0.0:
+            raise ValueError(f"{label}: the image is rotated (not north-up); warp it first "
+                             "(gdalwarp -t_srs EPSG:4326)")
+        dx, dy = float(m[0, 0]), -float(m[1, 1])
+        x0, y0 = float(m[0, 3]) - point * dx, float(m[1, 3]) + point * dy
+    elif scale is not None and tie is not None:
+        if len(tie) != 6:
+            raise ValueError(f"{label}: the image is georeferenced by control points; warp it "
+                             "first (gdalwarp -t_srs EPSG:4326)")
+        dx, dy = float(scale[0]), float(scale[1])
+        i, j, _, x, y, _ = (float(v) for v in tie)
+        x0, y0 = x - (i + point) * dx, y + (j + point) * dy
+    else:
+        raise ValueError(f"{label}: no georeferencing in the file (a GeoTIFF is needed)")
+    if not (dx > 0.0 and dy > 0.0):
+        raise ValueError(f"{label}: the image is not north-up; flip it first (gdalwarp)")
+    model = keys.get(1024)
+    if model == 2:
+        unit = keys.get(2054)
+        if unit not in (None, 9102):
+            raise ValueError(f"{label}: the angular unit of the image is not the degree "
+                             f"(code {unit})")
+        return dict(x0=x0, y0=y0, dx=dx, dy=dy, geographic=True, epsg=keys.get(2048))
+    if model == 1:
+        epsg = keys.get(3072)
+        if epsg is None or int(epsg) in (0, 32767):
+            raise ValueError(f"{label}: the projected coordinate system of the image has no EPSG "
+                             "code; reproject it to EPSG:4326 (gdalwarp -t_srs EPSG:4326)")
+        return dict(x0=x0, y0=y0, dx=dx, dy=dy, geographic=False, epsg=int(epsg))
+    raise ValueError(f"{label}: no coordinate system in the file (GeoKeys missing)")
+
+
+def _rgba_from_array(data: np.ndarray, photometric: int, planar: int,
+                     colormap: Optional[np.ndarray], label: str) -> Tuple[np.ndarray, bool]:
+    """(RGBA uint8, palette?) of the pixels of a TIFF page as tifffile gives them."""
+    a = np.asarray(data)
+    if a.ndim == 3 and planar == 2:                       # PLANARCONFIG_SEPARATE: (samples, rows, columns)
+        a = np.moveaxis(a, 0, -1)
+    if a.ndim not in (2, 3):
+        raise _ImageFormatError(f"{label}: an image of {a.ndim} dimensions")
+    n = 1 if a.ndim == 2 else a.shape[2]
+    if photometric == _PHOTO_PALETTE:
+        if colormap is None:
+            raise _ImageFormatError(f"{label}: a palette image without a colour map")
+        cm = np.asarray(colormap).reshape(3, -1)
+        idx = a if a.ndim == 2 else a[..., 0]
+        if idx.max() >= cm.shape[1]:
+            raise _ImageFormatError(f"{label}: palette index beyond the colour map")
+        rgb = np.moveaxis((cm[:, idx].astype(np.uint32) * 255 + 32767) // 65535, 0, -1)
+        out = np.empty(idx.shape + (4,), np.uint8)
+        out[..., :3], out[..., 3] = rgb, 255
+        return out, True
+    if photometric == _PHOTO_SEPARATED:
+        raise _ImageFormatError(f"{label}: a CMYK image is not supported; convert it to RGB")
+    if a.dtype == np.uint16:
+        a = ((a.astype(np.uint32) * 255 + 32767) // 65535).astype(np.uint8)
+    elif a.dtype == np.bool_:
+        a = a.astype(np.uint8) * 255
+    elif a.dtype != np.uint8:
+        raise _ImageFormatError(f"{label}: pixels of type {a.dtype} are no colours: if this is an "
+                                "elevation model, use DEM_SOURCE = \"file\" and DEM_FILE")
+    if n == 1:
+        g = a if a.ndim == 2 else a[..., 0]
+        if photometric == _PHOTO_MINISWHITE:
+            g = 255 - g
+        out = np.empty(g.shape + (4,), np.uint8)
+        out[..., :3], out[..., 3] = g[..., None], 255
+        return out, False
+    if n == 2:
+        out = np.empty(a.shape[:2] + (4,), np.uint8)
+        out[..., :3], out[..., 3] = a[..., :1], a[..., 1]
+        return out, False
+    if n == 3:
+        out = np.empty(a.shape[:2] + (4,), np.uint8)
+        out[..., :3], out[..., 3] = a, 255
+        return out, False
+    if n == 4:
+        return np.ascontiguousarray(a), False
+    raise _ImageFormatError(f"{label}: {n} bands; an image with 1 (grey or palette), 3 (RGB) or "
+                            "4 (RGBA) bands is needed")
+
+
+def _read_pixels_tifffile(path: str) -> Tuple[np.ndarray, bool, Dict[int, Any]]:
+    """(RGBA uint8, palette?, tags) of the first page of a TIFF, read with tifffile."""
+    import tifffile
+    with tifffile.TiffFile(path) as tf:
+        page = tf.pages[0]
+        tags = {}
+        for code in _TIFF_GEO_TAGS + (_TIFF_TAG_COLORMAP,):
+            tag = page.tags.get(code)
+            if tag is not None:
+                tags[code] = tag.value
+        data = page.asarray()
+        photometric, planar = int(page.photometric), int(page.planarconfig)
+    rgba, palette = _rgba_from_array(data, photometric, planar, tags.get(_TIFF_TAG_COLORMAP), path)
+    return rgba, palette, tags
+
+
+def _read_pixels_pillow(path: str) -> Tuple[np.ndarray, bool, Dict[int, Any]]:
+    """(RGBA uint8, palette?, tags) of a TIFF, read with Pillow (always there with matplotlib)."""
+    from PIL import Image
+    with Image.open(path) as im:
+        tags = {}
+        for code in _TIFF_GEO_TAGS:
+            if code in im.tag_v2:
+                tags[code] = im.tag_v2[code]
+        if im.mode[0] in ("I", "F") or im.mode in ("RGB;16",):
+            raise _ImageFormatError(f"{path}: pixels of mode {im.mode} are no colours: if this is "
+                                    "an elevation model, use DEM_SOURCE = \"file\" and DEM_FILE")
+        if im.mode == "CMYK":
+            raise _ImageFormatError(f"{path}: a CMYK image is not supported; convert it to RGB")
+        palette = im.mode == "P"
+        rgba = np.asarray(im.convert("RGBA")).copy()
+    return rgba, palette, tags
+
+
+def read_geotiff_image(path: str) -> Dict[str, Any]:
+    """
+    A georeferenced colour image from a GeoTIFF (north-up, grey, palette, RGB or RGBA, 8 or 16
+    bit; the whole first image is read): dict(rgba (rows, columns, 4) uint8, palette,
+    width, height, path) and the keys of geotiff_georef. tifffile reads it, Pillow if tifffile
+    is missing or cannot decode the file (e.g. a compression without imagecodecs). ValueError
+    (a message to show) if the file is no usable georeferenced image.
+    """
+    problems: List[str] = []
+    got = None
+    for name, reader in (("tifffile", _read_pixels_tifffile), ("Pillow", _read_pixels_pillow)):
+        try:
+            got = reader(path)
+            break
+        except _ImageFormatError:
+            raise
+        except ImportError:
+            problems.append(f"{name} is not installed")
+        except Exception as exc:                      # a reader that cannot decode: try the other
+            problems.append(f"{name}: {exc}")
+    if got is None:
+        raise ValueError(f"{path}: cannot read the image ({'; '.join(problems)})")
+    rgba, palette, tags = got
+    geo = geotiff_georef(tags, path)
+    return dict(rgba=rgba, palette=palette, width=int(rgba.shape[1]), height=int(rgba.shape[0]),
+                path=path, **geo)
+
+
+def _block_mean_rgba(a: np.ndarray, s: int) -> np.ndarray:
+    """The mean of s x s pixel blocks of an RGBA uint8 image (weighted by the alpha; the rest at
+    the lower and right edge that does not fill a block is dropped)."""
+    nb_r, nb_c = a.shape[0] // s, a.shape[1] // s
+    out = np.empty((nb_r, nb_c, 4), np.uint8)
+    per = max(1, 3_000_000 // max(1, a.shape[1] * s * 4))      # block rows per chunk (memory)
+    for k in range(0, nb_r, per):
+        k1 = min(k + per, nb_r)
+        b = a[k * s:k1 * s, :nb_c * s].astype(np.float32).reshape(k1 - k, s, nb_c, s, 4)
+        alpha = b[..., 3] / 255.0
+        wsum = alpha.sum(axis=(1, 3))
+        rgb = (b[..., :3] * alpha[..., None]).sum(axis=(1, 3)) / np.maximum(wsum, 1e-12)[..., None]
+        out[k:k1, :, :3] = np.rint(rgb)
+        out[k:k1, :, 3] = np.rint(255.0 * wsum / (s * s))
+    return out
+
+
+def _resample_rgba(src: np.ndarray, rows: np.ndarray, cols: np.ndarray, nearest: bool) -> np.ndarray:
+    """
+    RGBA uint8 of `src` (rows, columns, 4) at the fractional positions (rows, cols) (arrays of the
+    shape of the result; pixel centres lie at integer values). Outside the image the result is
+    transparent. nearest: the pixel that contains the position (palette images, no new colours);
+    else bilinear, with the alpha as weight, and after a block mean if a result pixel covers
+    two or more pixels of `src` (so that reduced images do not alias).
+    """
+    h, w = src.shape[:2]
+    rows = np.asarray(rows, float)
+    cols = np.asarray(cols, float)
+    with np.errstate(invalid="ignore"):
+        ok = ((rows > -0.5) & (rows < h - 0.5) & (cols > -0.5) & (cols < w - 0.5))
+    out = np.zeros(rows.shape + (4,), np.uint8)
+    if not ok.any():
+        return out
+    s = 1
+    if not nearest and rows.ndim == 2 and rows.shape[0] > 1 and rows.shape[1] > 1:
+        with np.errstate(invalid="ignore"):
+            g = np.concatenate([np.hypot(np.diff(rows, axis=0), np.diff(cols, axis=0)).ravel(),
+                                np.hypot(np.diff(rows, axis=1), np.diff(cols, axis=1)).ravel()])
+        g = g[np.isfinite(g)]
+        if g.size:
+            s = max(1, int(np.floor(float(np.median(g)) + 1e-9)))
+    if s >= 2:
+        r_lo = max(int(np.floor(rows[ok].min())) - s, 0)
+        r_hi = min(int(np.ceil(rows[ok].max())) + s + 1, h)
+        c_lo = max(int(np.floor(cols[ok].min())) - s, 0)
+        c_hi = min(int(np.ceil(cols[ok].max())) + s + 1, w)
+        src = _block_mean_rgba(src[r_lo:r_hi, c_lo:c_hi], s)
+        rows = (rows - r_lo - 0.5 * (s - 1)) / s       # the centre of block k is at k * s + (s - 1) / 2
+        cols = (cols - c_lo - 0.5 * (s - 1)) / s
+        h, w = src.shape[:2]
+    rr, cc = rows[ok], cols[ok]
+    if nearest:
+        out[ok] = src[np.clip(np.floor(rr + 0.5).astype(int), 0, h - 1),
+                      np.clip(np.floor(cc + 0.5).astype(int), 0, w - 1)]
+        return out
+    r0, c0 = np.floor(rr).astype(int), np.floor(cc).astype(int)
+    fr, fc = rr - r0, cc - c0
+    r1, c1 = np.clip(r0 + 1, 0, h - 1), np.clip(c0 + 1, 0, w - 1)
+    r0, c0 = np.clip(r0, 0, h - 1), np.clip(c0, 0, w - 1)
+    if not (fr.any() or fc.any()):                      # pixel for pixel: a copy
+        out[ok] = src[r0, c0]
+        return out
+    acc = np.zeros((rr.size, 4))
+    for ri, ci, wt in ((r0, c0, (1 - fr) * (1 - fc)), (r0, c1, (1 - fr) * fc),
+                       (r1, c0, fr * (1 - fc)), (r1, c1, fr * fc)):
+        px = src[ri, ci].astype(np.float64)
+        wa = wt * px[:, 3] / 255.0
+        acc[:, :3] += wa[:, None] * px[:, :3]
+        acc[:, 3] += wa
+    rgb = acc[:, :3] / np.maximum(acc[:, 3], 1e-12)[:, None]
+    out[ok, :3] = np.clip(np.rint(rgb), 0, 255)
+    out[ok, 3] = np.clip(np.rint(255.0 * acc[:, 3]), 0, 255)
+    return out
+
+
+def image_for_map(raster: Dict[str, Any], bbox: Sequence[float], max_pixels: int) -> Optional[dict]:
+    """
+    The part of a raster of read_geotiff_image that the map `bbox` = (lon_min, lon_max, lat_min,
+    lat_max) needs (a margin of two pixels), as dict(img (rows, columns, 4) uint8, extent) with
+    extent = (lon_west, lon_east, lat_south, lat_north) of the pixel edges; row 0 is north. At
+    most `max_pixels` per side (a larger part is reduced). An image in a projected coordinate
+    system is warped to lon / lat (needs pyproj). None if the image does not cover the map.
+    """
+    lon_min, lon_max, lat_min, lat_max = (float(v) for v in bbox)
+    x0, y0, dx, dy = raster["x0"], raster["y0"], raster["dx"], raster["dy"]
+    w, h = raster["width"], raster["height"]
+    src = raster["rgba"]
+    nearest = bool(raster["palette"])
+    max_pixels = max(int(max_pixels), 2)
+    if raster["geographic"]:
+        if lon_max <= x0 or lon_min >= x0 + w * dx or lat_max <= y0 - h * dy or lat_min >= y0:
+            return None
+        c0 = max(int(math.floor((lon_min - x0) / dx)) - 2, 0)
+        c1 = min(int(math.ceil((lon_max - x0) / dx)) + 2, w)
+        r0 = max(int(math.floor((y0 - lat_max) / dy)) - 2, 0)
+        r1 = min(int(math.ceil((y0 - lat_min) / dy)) + 2, h)
+        ncol, nrow = c1 - c0, r1 - r0
+        scale = max(ncol, nrow) / float(max_pixels)
+        tx, ty = ((int(math.ceil(ncol / scale)), int(math.ceil(nrow / scale))) if scale > 1.0
+                  else (ncol, nrow))
+        cols = c0 + (np.arange(tx) + 0.5) * (ncol / tx) - 0.5
+        rows = r0 + (np.arange(ty) + 0.5) * (nrow / ty) - 0.5
+        cg, rg = np.meshgrid(cols, rows)
+        img = _resample_rgba(src, rg, cg, nearest)
+        return dict(img=img, extent=(x0 + c0 * dx, x0 + c1 * dx, y0 - r1 * dy, y0 - r0 * dy))
+    try:
+        from pyproj import CRS, Transformer
+    except ImportError as exc:
+        raise ImportError("an image in a projected coordinate system needs pyproj (or warp it to "
+                          "EPSG:4326 with gdalwarp)") from exc
+    crs = CRS.from_epsg(int(raster["epsg"]))
+    to_ll = Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
+    from_ll = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
+    t = np.linspace(0.0, 1.0, 41)
+    xs = np.concatenate([x0 + t * w * dx, x0 + t * w * dx, np.full(t.size, x0),
+                         np.full(t.size, x0 + w * dx)])
+    ys = np.concatenate([np.full(t.size, y0), np.full(t.size, y0 - h * dy), y0 - t * h * dy,
+                         y0 - t * h * dy])
+    flon, flat = (np.asarray(v, float) for v in to_ll.transform(xs, ys))
+    fin = np.isfinite(flon) & np.isfinite(flat)
+    if not fin.any():
+        raise ValueError(f"{raster['path']}: the image cannot be placed on the earth (EPSG:{raster['epsg']})")
+    f_w, f_e, f_s, f_n = flon[fin].min(), flon[fin].max(), flat[fin].min(), flat[fin].max()
+    cx, cy = x0 + 0.5 * w * dx, y0 - 0.5 * h * dy
+    lon_p, lat_p = (np.asarray(v, float) for v in to_ll.transform([cx, cx + dx, cx], [cy, cy, cy + dy]))
+    px_lon, px_lat = abs(lon_p[1] - lon_p[0]), abs(lat_p[2] - lat_p[0])
+    if not (px_lon > 0.0 and px_lat > 0.0):
+        raise ValueError(f"{raster['path']}: the pixel size of the image cannot be converted to degrees")
+    west, east = max(lon_min - 2 * px_lon, f_w), min(lon_max + 2 * px_lon, f_e)
+    south, north = max(lat_min - 2 * px_lat, f_s), min(lat_max + 2 * px_lat, f_n)
+    if lon_max <= f_w or lon_min >= f_e or lat_max <= f_s or lat_min >= f_n or not (west < east and south < north):
+        return None
+    tx, ty = int(math.ceil((east - west) / px_lon)), int(math.ceil((north - south) / px_lat))
+    scale = max(tx, ty) / float(max_pixels)
+    if scale > 1.0:
+        tx, ty = int(math.ceil(tx / scale)), int(math.ceil(ty / scale))
+    tx, ty = max(tx, 2), max(ty, 2)
+    dlon, dlat = (east - west) / tx, (north - south) / ty
+    lon_c = west + (np.arange(tx) + 0.5) * dlon
+    lat_c = north - (np.arange(ty) + 0.5) * dlat
+    lg, ag = np.meshgrid(lon_c, lat_c)
+    xg, yg = from_ll.transform(lg.ravel(), ag.ravel())
+    xg = np.asarray(xg, float).reshape(lg.shape)
+    yg = np.asarray(yg, float).reshape(lg.shape)
+    img = _resample_rgba(src, (y0 - yg) / dy - 0.5, (xg - x0) / dx - 0.5, nearest)
+    return dict(img=img, extent=(west, east, north - ty * dlat, north))
+
+
+# ---------------------------------------------------------------------------
+# Figure helpers of the plot scripts: layout, saving, fonts, colour scale, colour bar of a given size
+# (moved from femtic_plot_sitemap.py on 2026-12-19; _nice_length is nice_length, add_colorbar is
+# add_sized_colorbar (femtic_viz has an add_colorbar of its own); make_norm and add_sized_colorbar
+# take `say` instead of the script's _say)
+# ---------------------------------------------------------------------------
+
+_GENERIC_FAMILIES = ("serif", "sans-serif", "sans", "sans serif", "cursive", "fantasy",
+                     "monospace")
+_CBAR_ASPECT = 20.0                # matplotlib's default: length / width of a colour bar
+_CBAR_TOL = 0.01                   # the colour bar has the asked size within 1 %
+
+
+def layout_pass(fig) -> None:
+    """One layout pass of the figure without drawing it (the positions are then final)."""
+    eng = fig.get_layout_engine() if hasattr(fig, "get_layout_engine") else None
+    if eng is not None and hasattr(eng, "execute"):
+        eng.execute(fig)
+    else:                                          # older matplotlib: layout happens at draw time
+        fig.canvas.draw()
+
+
+def settle_layout(fig, passes: int = 4) -> None:
+    """
+    Run the layout of `fig` until the positions of its axes no longer change (at most `passes`
+    times). With maps of fixed aspect ratio and a colour bar one pass of the constrained layout
+    is not final: saved after one pass, a text at the edge (the longitude title) can be cut.
+    """
+    if not hasattr(fig, "get_layout_engine"):      # older matplotlib: the layout happens at draw time
+        layout_pass(fig)
+        return
+    if fig.get_layout_engine() is None:
+        return
+    last = None
+    for _ in range(max(int(passes), 1)):
+        layout_pass(fig)
+        for ax in fig.axes:
+            ax.apply_aspect()
+        now = [tuple(ax.get_position().bounds) for ax in fig.axes]
+        if last is not None and len(now) == len(last) and max(
+                abs(a - b) for p, q in zip(last, now) for a, b in zip(p, q)) < 1e-4:
+            return
+        last = now
+
+
+def save_figure(fig, stem: str, formats: Sequence[str], dpi: int) -> List[str]:
+    """Write `fig` to stem.<fmt> for every format; returns the file names."""
+    settle_layout(fig)                             # one layout pass can leave a text over the edge
+    import matplotlib
+    from matplotlib.colors import to_rgba
+    kw: Dict[str, Any] = {}
+    if to_rgba(fig.get_facecolor())[3] < 1.0 and str(matplotlib.rcParams["savefig.facecolor"]) == "auto":
+        kw["facecolor"] = "white"                  # the inline backend of IPython has a transparent face
+    out = []
+    for fmt in ([formats] if isinstance(formats, str) else formats):
+        p = f"{stem}.{str(fmt).lstrip('.')}"
+        fig.savefig(p, dpi=int(dpi), **kw)
+        out.append(p)
+    return out
+
+
+def wrap_credit(text: str, width_in: float, fontsize: float) -> str:
+    """`text` broken into lines that fit (about) `width_in` inch at `fontsize` pt."""
+    import textwrap
+    n = max(20, int(0.9 * float(width_in) * 72.0 / (0.55 * float(fontsize))))
+    return "\n".join(textwrap.wrap(str(text), width=n)) if len(str(text)) > n else str(text)
+
+
+def missing_fonts(family: Union[None, str, Sequence[str]]) -> List[str]:
+    """The names in `family` that are no generic family and no font matplotlib can find."""
+    if not family:
+        return []
+    from matplotlib import font_manager
+    out = []
+    for name in ([family] if isinstance(family, str) else family):
+        if str(name).lower() in _GENERIC_FAMILIES:
+            continue
+        try:
+            font_manager.findfont(font_manager.FontProperties(family=[str(name)]),
+                                  fallback_to_default=False)
+        except ValueError:
+            out.append(str(name))
+    return out
+
+
+def nice_length(target: float) -> float:
+    """Largest of 1, 2, 5 x 10^k that is <= target."""
+    if not target > 0:
+        return 1.0
+    mag = 10.0 ** math.floor(math.log10(target))
+    for f in (5.0, 2.0, 1.0):
+        if f * mag <= target * (1.0 + 1e-12):
+            return f * mag
+    return mag
+
+
+def make_norm(values: np.ndarray, *, vmin: Optional[float], vmax: Optional[float],
+              reference: Optional[float], floor: Optional[float] = 0.0,
+              name: str = "NRMS_REFERENCE", say: Say = print):
+    """
+    (norm, extend) of a colour scale (default: nRMS). With a `reference`, a two-slope
+    scale centred on it (limits from the data, symmetric around the reference but not
+    below `floor` (None = no limit), unless given); without, a linear one. `extend` =
+    "min", "max", "both" or "neither" for values beyond the limits (colour bar
+    arrows). `name` = the setting named in the warning.
+    `say` = the function that prints a warning.
+    """
+    from matplotlib.colors import Normalize, TwoSlopeNorm
+    v = np.asarray(values, float)
+    v = v[np.isfinite(v)]
+    vlo = float(v.min()) if v.size else 0.0
+    vhi = float(v.max()) if v.size else 1.0
+    if reference is None:
+        lo = vlo if vmin is None else float(vmin)
+        hi = vhi if vmax is None else float(vmax)
+        if not hi > lo:
+            hi = lo + 1.0
+        norm = Normalize(vmin=lo, vmax=hi)
+    else:
+        ref = float(reference)
+        spread = max(abs(vhi - ref), abs(ref - vlo), 0.1)
+        if vmin is None:
+            lo = ref - spread if floor is None else max(ref - spread, floor)
+        else:
+            lo = float(vmin)
+        hi = ref + spread if vmax is None else float(vmax)
+        if lo < ref < hi:
+            norm = TwoSlopeNorm(vcenter=ref, vmin=lo, vmax=hi)
+        else:
+            say(f"WARNING: {name} = {ref:g} is not between the colour limits "
+                 f"{lo:g} and {hi:g}; linear colour scale.")
+            if not hi > lo:
+                hi = lo + 1.0
+            norm = Normalize(vmin=lo, vmax=hi)
+    below = bool(v.size and vlo < lo)
+    above = bool(v.size and vhi > hi)
+    extend = "both" if below and above else "min" if below else "max" if above else "neither"
+    return norm, extend
+
+
+def _cbar_size_in(cb, vertical: bool) -> Tuple[float, float]:
+    """
+    (length, width) in inch of the colour bar as it is drawn, after a layout pass.
+    The length is that of the whole bar with its extension triangles (`extend`);
+    the axes of the bar itself (the coloured rectangle) are shorter by that, which
+    matplotlib's locator of the bar applies at draw time, so it is applied here.
+    """
+    ax = cb.ax
+    full = ax.get_position(original=True)          # the slot: the bar with its extensions
+    loc = ax.get_axes_locator()
+    pos = full
+    if loc is not None:
+        try:
+            renderer = ax.figure.canvas.get_renderer()
+        except Exception:                          # a canvas without get_renderer
+            renderer = None
+        pos = loc(ax, renderer)
+    ax.apply_aspect(pos)
+    body = ax.get_position()
+    fw, fh = ax.figure.get_size_inches()
+    if vertical:
+        ext = full.height / pos.height if pos.height > 0.0 else 1.0
+        return body.height * ext * fh, body.width * fw
+    ext = full.width / pos.width if pos.width > 0.0 else 1.0
+    return body.width * ext * fw, body.height * fh
+
+
+def add_sized_colorbar(fig, mappable, axes, *, location: str, shrink: float, extend: str,
+                 label: str, length_cm: Optional[float] = None,
+                 width_cm: Optional[float] = None, label_fontsize: Optional[float] = None,
+                 tick_fontsize: Optional[float] = None,
+                 ticks: Optional[Tuple[Sequence[float], Sequence[str]]] = None,
+                       say: Say = print, say_once: Optional[Say] = None):
+    """
+    The colour bar of the panels `axes`. Without `length_cm` and `width_cm` it is
+    matplotlib's: the length is `shrink` x the length of the panels along the bar
+    and the width 1/20 of its length. `length_cm` / `width_cm` [cm] fix the size
+    that is drawn (the length with the extension triangles of `extend`, the width of
+    the coloured bar): the figure is laid out (without drawing) and the bar made again
+    with the length (`shrink`) and the width (`aspect` = length / width) that this
+    pass shows are needed, repeated (up to 6 passes) until it is within 1 %. `width_cm` alone keeps the
+    length, `length_cm` alone the proportions (1/20). A length that the panels
+    cannot hold is reduced to the length of the panels, with a message. The size
+    holds for the layout as it is when this is called (set the figure title first).
+    `label_fontsize`, `tick_fontsize` [pt]: None = matplotlib's. `ticks` =
+    (positions, texts) of a bar of classes; None = numbers. `say`, `say_once` = the functions that print a
+    message (`say_once`: for one that should be said once per run; default = `say`).
+    """
+    kw = dict(location=location, extend=extend)
+
+    def make(**size):
+        bar = fig.colorbar(mappable, ax=axes, **size, **kw)
+        bar.set_label(label, **({} if label_fontsize is None else {"fontsize": label_fontsize}))
+        if ticks is not None:
+            bar.set_ticks(list(ticks[0]), labels=list(ticks[1]))
+            bar.ax.tick_params(which="both", length=0)
+            if location in ("top", "bottom"):          # side by side the names would overlap
+                for t in bar.ax.get_xticklabels():
+                    t.set(rotation=45, rotation_mode="anchor",
+                          ha="right" if location == "bottom" else "left")
+        if tick_fontsize is not None:
+            bar.ax.tick_params(labelsize=tick_fontsize)
+        return bar
+
+    cb = make(shrink=shrink)
+    if length_cm is None and width_cm is None:
+        return cb
+    vertical = location in ("right", "left")
+    want_l = None if length_cm is None else float(length_cm) / 2.54
+    want_w = None if width_cm is None else float(width_cm) / 2.54
+    aspect = _CBAR_ASPECT
+    frac = 0.5 if want_w is not None else 0.15      # the width may be more than 15 % of the panels
+    clipped = False
+    keep_l = None                                   # no CBAR_LENGTH: the length of the plain bar
+    for it in range(6):
+        settle_layout(fig)                          # the layout as it is saved, not after one pass
+        have_l, have_w = _cbar_size_in(cb, vertical)
+        if want_l is None and keep_l is None:
+            keep_l = have_l
+        goal_l = have_l if clipped else (keep_l if want_l is None else want_l)
+        goal_w = want_w if want_w is not None else goal_l / aspect
+        if abs(have_l - goal_l) <= _CBAR_TOL * goal_l and abs(have_w - goal_w) <= _CBAR_TOL * goal_w:
+            break
+        new_shrink = shrink * goal_l / have_l
+        if new_shrink > 1.0:                        # longer than the panels: all of their length
+            new_shrink, clipped = 1.0, True
+        if want_w is not None:
+            aspect = have_l * new_shrink / shrink / want_w
+        shrink = new_shrink
+        cb.remove()
+        cb = make(shrink=shrink, aspect=aspect, fraction=frac)
+    else:
+        say(f"the colour bar has {have_l * 2.54:.2f} x {have_w * 2.54:.2f} cm, not the asked "
+             f"size (CBAR_LENGTH, CBAR_WIDTH).")
+    if clipped:
+        msg = (f"CBAR_LENGTH = {length_cm:g} cm is longer than the panels "
+               f"({have_l * 2.54:.1f} cm): the colour bar is as long as the panels.")
+        (say_once or say)(msg)
+    return cb

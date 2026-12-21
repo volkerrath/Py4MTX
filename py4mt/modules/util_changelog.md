@@ -4,6 +4,33 @@ Change history of `util.py` and its readme `util_readme.md`.
 Older entries were moved here unchanged from the module docstring and the readme on 2026-12-19;
 both now keep only algorithm, usage and provenance.
 
+## 2026-12-19  Claude Sonnet 5.5 (Anthropic) -- helpers moved in from femtic_plot_sitemap.py
+
+Request: "afterwards go through plot_sitemap, and check which reusable helper functions can be taken from/put to modules (probably femtic or util) an imported from there." (carried out for the part of the report `femtic_plot_sitemap_helpers.md` that needs no decision.)
+
+Added to the end of `util.py` (new functions only; no existing function was changed; `Union` added to the typing import):
+
+- Polylines and clipping: `read_text_polylines`, `read_geojson_polylines`, `read_kml_polylines` (also KMZ),
+  `read_geometry_file`, `clip_polyline`, `clip_polygon`.
+- A GeoTIFF as an image: `read_geotiff_image(path)`, `image_for_map(raster, bbox, max_pixels)`, `geotiff_georef`,
+  and the private `_geokeys`, `_rgba_from_array`, `_read_pixels_tifffile`, `_read_pixels_pillow`, `_block_mean_rgba`,
+  `_resample_rgba`, `_ImageFormatError`. tifffile or Pillow read the pixels, the georeferencing is read from the
+  GeoTIFF tags; a projected image is warped to lon / lat with pyproj. The private constants are `_TIFF_GEO_TAGS`,
+  `_TIFF_TAG_COLORMAP` and `_PHOTO_*` (they were `_GEO_TAGS` and `_TAG_COLORMAP` in the script).
+- Figures: `settle_layout`, `layout_pass` (was `_layout_pass`), `save_figure`, `wrap_credit`, `missing_fonts`,
+  `nice_length` (was `_nice_length`), `make_norm(..., say=print)` (two-slope colour scale with `extend`),
+  `add_sized_colorbar(..., say=print, say_once=None)` (was `add_colorbar`: the colour bar has a length and a width in
+  cm; femtic_viz has an `add_colorbar` of its own, which sizes the bar in one step).
+- The code is the code of the script: the only changes are the names above and `say` / `say_once` in place of the
+  script's `_say` / `_say_once`.
+- Tested: the script that imports these functions gives the same figures (pixel for pixel), tables and messages as
+  before in 37 runs (nRMS maps with bands, colour scales, colour bars in cm, fonts, site labels, text / GeoJSON /
+  KML / KMZ lines with cutting, profiles, GeoTIFF basemaps, sites maps) and passes its 13 test suites (576 checks;
+  the GeoTIFF suite of 154 checks with the functions in util).
+- Not run: pyproj itself (the projected-image branch was tested with a stand-in built on the script's UTM functions),
+  rasterio, a real WMS download; `femtic_viz` and the other users of `util` were not changed.
+AI-generated; review before use.
+
 ## 2026-12-19  Claude Sonnet 5.5 (Anthropic)
 
 Change history split out of the readme and the module docstring into this file. They now keep only algorithm,
