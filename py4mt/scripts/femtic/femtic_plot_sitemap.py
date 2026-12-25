@@ -706,7 +706,7 @@ ENS_STAT: str = "median"              # per site over the members: "mean", "medi
 MEMBER_NRMS_MAX: Optional[float] = None   # members with a larger nRMS of the iteration are left out
 
 # --- nRMS selections ---
-BANDS: Union[str, Sequence[Any]] = ["all"]   # "all", "decades", or ["all", (lo, hi), ...]
+BANDS: Union[str, Sequence[Any]] = "decades"    # "all", "decades", or ["all", (lo, hi), ...]
 BAND_AXIS: str = "period"             # "period" [s] or "frequency" [Hz]
 BAND_PER_DECADE: int = 1              # for "decades"
 BAND_MIN_N: int = 20                  # bands with fewer data rows are dropped
@@ -749,11 +749,13 @@ DISTORTION_FILE: Optional[str] = "distortion_iter{iter}.dat"
 #   "ellipt"  median ellipticity of the phase tensor
 #   "swift"   median Swift skew
 #   "bahr"    median Bahr phase-sensitive skew
-DIM_SOURCE: Union[str, Sequence[str]] = "results"   # "results": the observed impedances of
+# DIM_SOURCE: Union[str, Sequence[str]] = "results"
+DIM_SOURCE: Union[str, Sequence[str]] = "/media/vrath/LargeBack/Ensembles/annecy2026/edi_files/"   
+                                      # "results": the observed impedances of
                                       # the (first used) results file; else EDI directory,
                                       # EDI file or .npz collection, or a list of these
                                       # (relative to WORK_DIR; names = site names of site.dat)
-DIM_PAGE: str = "all"                 # one figure per measure with a panel per band ("all"),
+DIM_PAGE: str = "band"                 # one figure per measure with a panel per band ("all"),
                                       # or one figure per measure and band ("band")
 DIM_ERROR_PERCENT: Optional[float] = None   # percent errors per element instead of the data errors
 DIM_MISSING_ERROR_PERCENT: Optional[float] = 5.0   # DIM_SOURCE files without errors; None = stop
@@ -1168,12 +1170,12 @@ TITLE: Optional[str] = ""             # "auto", None / "" (none) or text with {i
 # shown; {nrms} is the global nRMS), \n for a new line and format codes such as {nrms:.2f}:
 #   PANEL_TITLE = "{head}"                    only the first line (the long second line is dropped)
 #   PANEL_TITLE = "{band} | {comp}, {nrms:.2f}"
-PANEL_TITLE: Optional[str] = ""
+PANEL_TITLE: Optional[str] = "auto" #""
 CBAR_LOCATION: Optional[str] = None   # None / "right", "left", "top", "bottom"
 CBAR_SHRINK: float = 0.7              # length of the colour bar: fraction (0 .. 1] of the panels along it
 CBAR_LENGTH: Optional[float] = None   # [cm] length of the colour bar; None = CBAR_SHRINK x the panels
 CBAR_WIDTH: Optional[float] = None    # [cm] width (thickness); None = 1/20 of the length
-DPI: int = 400
+DPI: int = 600
 SHOW: bool = True                     # True: show the figures after saving them (Spyder: Plots pane or windows)
 # The backend for SHOW = True. None = automatic: in IPython (Spyder, Jupyter) "inline", the Plots pane, no
 # extra windows; elsewhere the backend in use if it can show figures, else the first GUI backend that loads

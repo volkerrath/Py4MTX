@@ -376,7 +376,7 @@ ITER_FALLBACK = True
 #: members: all are used. The rows drawn are stored in the .npz
 #: (<P>_subsample_idx, indices into the accepted members in scan order), so a
 #: draw with ENS_SUBSAMPLE_SEED = None can be reproduced afterwards.
-ENS_SUBSAMPLE_N = 64
+ENS_SUBSAMPLE_N = 100
 
 # if ENS_SUBSAMPLE_N is None:
 #     ENS_SUBSAMPLE_N = 999
@@ -385,7 +385,7 @@ ENS_SUBSAMPLE_N = 64
 #: so that the .npz, nRMS table and keys of the subsample never overwrite
 #: those of the full ensemble. May contain {n} (= ENS_SUBSAMPLE_N) and {seed}
 #: (= ENS_SUBSAMPLE_SEED), e.g. "_sub{n}_s{seed}".
-ENS_SUBSAMPLE_SUFFIX = "_sub{n}c"
+ENS_SUBSAMPLE_SUFFIX = "_sub{n}a"
 #: Seed of the draw. None = fresh OS entropy (a different draw each run); an
 #: int = reproducible draw.
 ENS_SUBSAMPLE_SEED = None
