@@ -1,0 +1,52 @@
+# py4mtx - all packages (core and optional). Versions unpinned, not tested.
+# Generated 2026-12-25 by Claude (Anthropic); AI-generated, review before use.
+# Python 3.12;  pip install -r requirements.txt
+
+# --- Core
+numpy
+scipy
+pandas
+matplotlib
+h5py
+pyproj
+joblib
+scikit-learn
+numba                   # ModEM, jac_proc.py
+netCDF4                 # ModEM
+
+# --- Plots, maps, export
+pyvista                 # 3D plots
+rasterio                # DEM, GeoTIFF
+requests
+elevation               # DEM download; also needs make and GDAL tools
+xarray                  # NetCDF export
+simplekml               # KMZ
+pillow
+pymupdf                 # PDF helpers
+matspy                  # sparsity plots
+ipython
+
+# --- Ensembles, solvers
+gstools
+scikit-sparse           # pip: needs SuiteSparse installed first
+pyamg
+threadpoolctl
+
+# --- 1-D inversion, VTK, wavelets
+pymc
+arviz
+pyevtk
+PyWavelets
+
+# --- Fault tracing
+opencv-python
+scikit-image
+tifffile
+
+# --- Fortran kernel (f2py)
+# gfortran: compiler: install with the system package manager
+meson
+ninja
+
+# --- Fractional derivatives (inverse.py)
+differint
