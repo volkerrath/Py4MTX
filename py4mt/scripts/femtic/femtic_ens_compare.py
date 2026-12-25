@@ -65,18 +65,18 @@ WORK_DIR = r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/"
 # "template" optional block file for the region structure
 # "prefix"   optional key prefix inside the .npz (None = detect)
 ENSEMBLES: List[Dict[str, Any]] = [
-    dict(label="50-1",
+    dict(label="N=64",
          file=WORK_DIR + "ann_rto_orig-err/results/annecy_rto_orig-err_sub64_results.npz"),
-    dict(label="50-2",
+    dict(label="N=128",
          file=WORK_DIR + "ann_rto_orig-err/results/annecy_rto_orig-err_sub128_results.npz"),
-    dict(label="50-3",
+    dict(label="N=256",
          file=WORK_DIR + "ann_rto_orig-err/results/annecy_rto_orig-err_sub256_results.npz"),
     # dict(label="dual",
     #      file=WORK_DIR + "ann_rto_dual/results/ann_rto_dual_results.npz"),
 ]
 
 # --- common input ------------------------------------------------------------
-MESH = WORK_DIR + "ann_rto_orig-err/templates/mesh.dat"
+MESH = WORK_DIR + "/ann_rto_orig-err/templates/mesh.dat"
 MESH_SWAP_XY = True          # mesh.dat holds x = northing, y = easting
 SITE_DAT: Optional[str] = WORK_DIR + "ann_rto_orig-err/templates/site.dat"
 OCEAN = None                 # None = infer, True / False
@@ -85,7 +85,7 @@ UTM_ZONE_OVERRIDE = None
 ORIGIN_METHOD = "box"        # midpoint of the sites of SITE_DAT
 
 # --- output ------------------------------------------------------------------
-OUT_DIR = WORK_DIR + "/results/compare_size/"
+OUT_DIR = WORK_DIR + "/ann_rto_orig-err/results/compare_size/"
 OUT_NAME = "ann_compare"
 PLOT_FORMATS = ["pdf",]
 DPI = 300
@@ -134,9 +134,9 @@ PLOT_BOREHOLES = True
 # what ("med", "avg", "sigma1", "sigma2", "heatmap", "ensemble", "best")
 BOREHOLES: List[Dict[str, Any]] = [
     dict(name="SV 108", x=(6.053423, "latlon"), y=(45.92574, "latlon"),
-         z_bot=2.0, dz=0.05, what=[ "med", "sigma1"], xlim=[10., 10000.],),
+         z_bot=2.0, dz=0.05, what=[ "med", "sigma1"], xlim=[1., 10000.],),
     dict(name="SV 109", x=(6.05340119, "latlon"), y=(45.940467, "latlon"),
-         z_bot=2.0, dz=0.05, what=[ "med", "sigma1"], xlim=[10., 10000.],),
+         z_bot=2.0, dz=0.05, what=[ "med", "sigma1"], xlim=[1., 10000.],),
     dict(name="Epagny1996",
          x=(6.0883, "latlon"), y=(45.9383, "latlon"),
          # z_top="surface", 
@@ -144,7 +144,7 @@ BOREHOLES: List[Dict[str, Any]] = [
          dz=0.05,   # km: regular depth sampling (linear depth axis)
          what=[ "med", "sigma1"],   # add "sigma2" for the 2-sigma pair
          #alpha=0.4, 
-         xlim=[10., 10000.],),
+         xlim=[1., 10000.],),
          #alpha=0.4, xlim=[10., 10000.],),
 ]
 BH_XLIM = [1.0, 1.0e4]       # [Ohm.m], common to all ensembles

@@ -162,7 +162,7 @@ Set the same N_SAMPLES / ENS_LIST / ENSEMBLE_NAME as in the generating
 run. With the RANDOM_SEED of that run (and the same VIZ_N_SAMPLES) the
 same members are plotted; with RANDOM_SEED = None a new random subset.
 """
-PLOT_ONLY = True
+PLOT_ONLY = False
 # Plot switches. All of them (and VIZ_N_SAMPLES) are defined here, outside the
 # conditional config block below, so that the rest of the script runs with any
 # combination, including all four False.
@@ -171,7 +171,7 @@ PLOT_MODEL = False #True
 #: perturbed prior = the member's referencemodel.dat; the initial model = the
 #: member's MOD_ITER0_FILE (the perturbed initial model with MOD_PERTURB_ITER0,
 #: MOD_START_FROM_PERTURBED or MOD_ITER0_HOMOGENEOUS, else the shared template).
-PLOT_SLICES_COMPARE = True
+PLOT_SLICES_COMPARE = False
 
 """
 Base setup.
@@ -186,8 +186,10 @@ N_SAMPLES = 128
 # ENSEMBLE_NAME = "ann_rto_reset-err_"
 # ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_orig-err/"
 # ENSEMBLE_NAME = "ann_rto_orig-err_"
-ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/krafla2026/krafla_fine/krafla_ens_fine_paired_1.0/"
-ENSEMBLE_NAME = "kra_"
+# ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/krafla2026/krafla_fine/krafla_ens_fine_paired_1.0/"
+# ENSEMBLE_NAME = "kra_"
+ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/annecy2026//RTO/ann_rto_dual/"
+ENSEMBLE_NAME = "ann_rto_dual"
 
 
 TEMPLATES = ENSEMBLE_DIR + "/templates/"
@@ -213,7 +215,7 @@ ENS_LIST accepts two forms:
   None              — process all members 0 … N_SAMPLES-1 (default)
   [i, j, k, …]     — explicit list of member indices to process
 """
-ENS_LIST = np.arange(50)
+ENS_LIST = np.arange(50, 100)
 
 
 """
@@ -715,7 +717,7 @@ if PLOT_ANY:
     MOD_DEPTH_KM      = True
     MOD_HORIZ_KM      = True
     MOD_NROWS         = 4   # None = auto (1 row)
-    MOD_NCOLS         = 3   # None = auto (len(MOD_SLICES) cols)
+    MOD_NCOLS         = 3   # None = a5uto (len(MOD_SLICES) cols)
     MOD_PANEL_HEIGHT  = 16.0   # cm
     MOD_PANEL_WIDTH   = None   # cm; None = auto from aspect ratio
     MOD_FIGSIZE       = None   # [w, h] cm; overrides auto when set
@@ -787,18 +789,18 @@ if PLOT_ANY:
     #: an optional "title" names the row.
     COMPARE_SLICES     = [
         dict(kind="map", z0=1.0),   # depth km below model z = 0
+        dict(kind="map", z0=2.0),
         dict(kind="map", z0=3.0),
-        dict(kind="map", z0=5.0),
-        dict(kind="ew",  y0=(65.71588, "latlon"),   # W-E through IDDP1
-             title="W-E section through IDDP1"),
+        # dict(kind="ew",  y0=(65.71588, "latlon"),   # W-E through IDDP1
+        #      title="W-E section through IDDP1"),
     ]
     #: Markers of the compare figure only (added to MOD_MAP_MARKERS; same keys).
     #: depth [km] places the marker on the section; -0.75 is just above ground
     #: (it points at the well position, not at a drilled depth). [] = none.
     COMPARE_MARKERS    = [
-        dict(latlon=[65.71588, -16.76452], name="IDDP1", marker="v",
-             color="white", markeredgecolor="black", ms=10,
-             kinds=["map", "ew"], depth=-0.75),
+        # dict(latlon=[65.71588, -16.76452], name="IDDP1", marker="v",
+        #      color="white", markeredgecolor="black", ms=10,
+        #      kinds=["map", "ew"], depth=-0.75),
     ]
     #: Members to draw: None = the VIZ_SAMPLES of the other per-member plots, or a
     #: list of member numbers, e.g. [0, 5, 17].
