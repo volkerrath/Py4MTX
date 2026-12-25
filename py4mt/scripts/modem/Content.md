@@ -41,7 +41,7 @@ workflow scripts.  All scripts live in `scripts/modem/`.
 | `modem_data_split.py` | Split ModEM data files into separate files by period band for band-by-band inversion or data quality inspection. |
 | `modem_generate_alphas.py` | Compute depth-dependent smoothing alpha parameters that vary linearly with depth between user-specified bounds, for ModEM regularisation. |
 | `modem_generate_sites_synthetic.py` | Create a rectangular grid of synthetic MT station locations and write one EDI file per site from a template, for forward-modelling studies. |
-| `modem_data_misfit.py` | Data-misfit diagnostics for ModEM observed/calculated data pairs: crossplots, normalised-residual histograms and Q-Q plots in frequency bands, optional per-site response curves; single run or ensemble. ModEM counterpart of `femtic_data_misfit.py`. |
+| `modem_data_misfit.py` | Data-misfit diagnostics for ModEM observed/calculated data pairs: crossplots, normalised-residual histograms and Q-Q plots in frequency bands, optional per-site response curves; single run or ensemble. ModEM counterpart of `femtic_mod_misfit.py` / `femtic_ens_misfit.py`. |
 | `modem_plot_rms.py` | Parse ModEM `.log` files to extract nRMS at each iteration and plot all convergence curves on a single figure; writes per-run `.csv` files. |
 | `modem_plot_slices.py` | Read a ModEM model and prepare horizontal and vertical cross-sections for visualisation. *(Work-in-progress stub — model loading works; slice plotting not yet implemented.)* |
 
@@ -58,4 +58,4 @@ workflow scripts.  All scripts live in `scripts/modem/`.
 
 ---
 
-*Generated 2026-06-26 from README files in `scripts/modem/`; updated 2026-10-11 (added `modem_nss.py`, `modem_data_misfit.py`).*
+*Generated 2026-06-26 from README files in `scripts/modem/`; updated 2026-10-11 (added `modem_nss.py`, `modem_data_misfit.py`).; 2026-12-25 (cross-reference to the FEMTIC misfit scripts; Claude Sonnet 5.6 (Anthropic); AI-generated, review before use).*

@@ -16,9 +16,9 @@ FEMTIC is a 3-D finite-element MT inversion code (Yoshiya Usui).
 
 **Two script families.** The **ens** scripts are the standard scripts for
 quality control and ensemble summary plots (`femtic_ens_post`,
-`femtic_ens_plot_slices`, `femtic_ens_plot_bh`, `femtic_data_misfit`); the
+`femtic_ens_plot_slices`, `femtic_ens_plot_bh`, `femtic_ens_misfit`); the
 **mod** scripts plot single models (`femtic_mod_plot_slice`,
-`femtic_mod_plot_bh`, `femtic_mod_plot_3d`, with `femtic_mod_math` /
+`femtic_mod_plot_bh`, `femtic_mod_plot_3d`, `femtic_mod_misfit`, with `femtic_mod_math` /
 `femtic_mod_edit` for model arithmetic). The mod scripts also take a list, a
 glob or run directories (one figure per model).
 
@@ -34,6 +34,22 @@ glob or run directories (one figure per model).
 
 ---
 
+### Site maps
+
+Shared code: `modules/sitemap.py`.
+
+| Script | Purpose |
+|--------|---------|
+| `femtic/femtic_plot_sitemap_sites.py` | Site map: positions of the sites (FEMTIC runs, EDI files or a collection). |
+| `femtic/femtic_plot_sitemap_fit.py` | Site map: nRMS and other data-fit measures per band and component. |
+| `femtic/femtic_plot_sitemap_dist.py` | Site map: strength of the galvanic distortion, abs(C - I). |
+| `femtic/femtic_plot_sitemap_dim.py` | Site map: dimensionality of the observed impedances. |
+| `femtic/femtic_plot_sitemap_pt.py` | Site map: phase tensor ellipses. |
+| `femtic/femtic_plot_sitemap_strike.py` | Geoelectric strike without mtpy (phase tensor, invariant, tipper): maps, rose diagrams, site catalogue. |
+| `femtic/femtic_plot_sitemap.py` | **Superseded** (2026-12-25) by the scripts above. |
+
+---
+
 ### Model manipulation
 
 | Script | Purpose |
@@ -43,14 +59,17 @@ glob or run directories (one figure per model).
 
 ---
 
-### Diagnostics and L-curve
+### Diagnostics, L-curve and starting model
 
 | Script | Purpose |
 |--------|---------|
 | `femtic/femtic_convergence_plot.py` | Plot misfit, nRMS, or roughness vs. iteration from one or more `femtic.cnv` files. |
 | `femtic/femtic_plot_conv.py` | Plot any `femtic.cnv` field(s) vs. iteration, overlaid across run directories. |
-| `femtic/femtic_data_misfit.py` | Quality control: crossplots, normalised-residual histograms and Q-Q plots (and optional response curves) from `results_iter<N>.h5`, single run or ensemble; plus the nRMS histogram of all ensemble members from the results `.npz` (method `"nrms"`). |
+| `femtic/femtic_ens_misfit.py` | Data-misfit diagnostics of an ensemble from `results_iter<N>.h5`: crossplots, normalised-residual histograms (RMS1; RMS2 on request), Q-Q plots, optional response curves and outlier sites; nRMS histogram of all members from the results `.npz` (method `"nrms"`). |
+| `femtic/femtic_mod_misfit.py` | The same diagnostics for single runs, one set of figures and tables per run (no RMS2, no `"nrms"`). |
 | `femtic/femtic_lcurve_plot.py` | Plot L-curve (roughness vs. nRMS / misfit) across multiple α runs; auto-detects distortion column layout. |
+| `femtic/femtic_lcurve_prep.py` / `femtic_lcurve_post.py` | Set up the L-curve runs; plot the curve and estimate its corner. |
+| `femtic/femtic_initial_prep.py` / `femtic_initial_post.py` | Set up and evaluate a starting-model study. |
 
 ---
 
@@ -62,7 +81,7 @@ glob or run directories (one figure per model).
 | `femtic/femtic_rto_prior.py` | Build prior covariance proxy from roughness matrix. |
 | `femtic/femtic_rto_prep.py` | Generate full RTO ensemble (perturb data + draw prior model perturbations). |
 
-**RTO workflow:** `rto_rough` → `rto_prior` → `rto_prep` → *(run FEMTIC)* → `ens_post` → `ens_plot_slices` / `ens_plot_bh` / `data_misfit` (method `"nrms"`)
+**RTO workflow:** `rto_rough` → `rto_prior` → `rto_prep` → *(run FEMTIC)* → `ens_post` → `ens_plot_slices` / `ens_plot_bh` / `ens_misfit` (method `"nrms"`)
 
 ---
 
@@ -80,9 +99,11 @@ glob or run directories (one figure per model).
 |--------|---------|
 | `femtic/femtic_ens_post.py` | Algorithm-agnostic ensemble postprocessing (calculation only): nRMS filter, statistics, sensitivity, covariance, optional random subsample of N members; writes the results `.npz`. Replaces the former `femtic_rto_post.py`. |
 | `femtic/femtic_ens_plot_slices.py` | Slice figures (best member, statistics panels) from the results `.npz`. |
+| `femtic/femtic_ens_plot_slices_map.py` / `..._profile.py` | Settings variants of the slice script: map slices / vertical sections. |
 | `femtic/femtic_ens_plot_bh.py` | Borehole profiles and heat maps from the results `.npz`. |
-| `femtic/femtic_ens_plot.py` | **Superseded** (2026-11-08) by the scripts above, `femtic_data_misfit.py` (nRMS histogram) and the batch option of `femtic_mod_plot_slice.py` / `femtic_mod_plot_bh.py` (per-member figures, catalog); can be deleted. |
 | `femtic/femtic_ens_repair.py` | Convergence diagnostic for all ensemble directories; restart directories for non-converged members. |
+| `femtic/femtic_ens_compare.py` | Compare up to four ensembles from their `femtic_ens_post.py` results `.npz`: slice figures (one column per ensemble, one colour scale) and a borehole figure. |
+| `femtic/femtic_distort_stat.py` | Statistics and histograms of the distortion matrices of an ensemble. |
 | `femtic/femtic_ens_decomp.py` | PCA / ICA decomposition of a filtered ensemble matrix. |
 | `femtic/femtic_ens_eof.py` | EOFs via SVD on a demeaned ensemble matrix. |
 | `femtic/femtic_ens_from_covar.py` | Draw samples from posterior covariance via Cholesky decomposition. |
@@ -110,6 +131,9 @@ glob or run directories (one figure per model).
 | Script | Purpose |
 |--------|---------|
 | `femtic/femtic_archive_run.py` | Clean and archive FEMTIC iteration directories; keep selected iterations, protect specified files, compress. |
+| `femtic/femtic_clean.py` | Delete all files of run directories except protected patterns (dry run by default). |
+| `femtic/femtic_distcorr.py` | Apply the distortion result of a run to `observe.dat`. |
+| `femtic/femtic_add_dummy_vtf.py` | Add dummy VTF stations to `observe.dat`. |
 | `femtic/femtic_summarize_model.py` | Print problem size (regions, free distortion parameters, Jacobian columns) and model size for one or more `resistivity_block_iter*.dat` files; tetrahedral and hexahedral (also deformed) meshes; optional cell volume statistics. |
 | `femtic/femtic_summarize_observe_dat.py` | Print data content (sites, frequencies, types: MT/VTF/PT) for one or more `observe.dat` files. |
 
@@ -155,7 +179,7 @@ ModEM is a 3-D MT inversion code based on non-linear conjugate gradients.
 | `modem/modem_data_split.py` | Split ModEM data files by period band. |
 | `modem/modem_generate_alphas.py` | Compute depth-dependent smoothing alpha parameters. |
 | `modem/modem_generate_sites_synthetic.py` | Create a rectangular grid of synthetic MT station locations. |
-| `modem/modem_data_misfit.py` | Crossplots, normalised-residual histograms and Q-Q plots for ModEM observed/calculated data (counterpart of `femtic_data_misfit.py`). |
+| `modem/modem_data_misfit.py` | Crossplots, normalised-residual histograms and Q-Q plots for ModEM observed/calculated data (counterpart of the FEMTIC misfit scripts). |
 | `modem/modem_plot_rms.py` | Parse ModEM `.log` files and plot all nRMS convergence curves. |
 | `modem/modem_plot_slices.py` | ModEM model slice visualisation. *(Work-in-progress.)* |
 
@@ -172,8 +196,9 @@ Scripts applicable across inversion codes or for data pre/post-processing.
 | `general/mt_data_processor.py` | Batch-process `.edi` files: compute PT/invariants/ρ_a/phase, set/estimate errors, interpolate, rotate, export. |
 | `general/mt_get_averages.py` | Compute Z_ssq, Z_det, and Z_avg = √(Z_xy·Z_yx) log-averages across a site collection with spread estimates and plots. |
 | `general/mt_make_sitelist.py` | Read `.edi` files and write site list in WALDIM, FEMTIC, CSV, or tab-separated UTM-km (`femticpy`) format; one common UTM zone for the whole survey, also across zone boundaries (2026-11-20); `femticpy` added (2026-11-22). |
-| `general/mt_calc_ptdim.py` | Phase-tensor dimensionality classification (1-D/2-D/3-D) per station and frequency. |
+| `general/mt_dimensionality.py` | WAL and phase tensor dimensionality, Swift and Bahr skews, per frequency and band. |
 | `general/mt_kmz_waldim.py` | Export WALDIM dimensionality classification as a KMZ file for Google Earth. |
+| `general/mt_kmz_sites.py` | Export site positions of EDI files as KMZ. |
 
 ---
 
@@ -234,8 +259,11 @@ These have no `Content.md` of their own.
 | Path | Contents |
 |------|----------|
 | `utils/inspect_hdf5.py` | Recursively list the groups, datasets (shape, dtype, layout, compression) and attributes of an HDF5 file without loading the data. |
+| `utils/kp_plot.py` | Retrieve and plot the planetary Kp index (GFZ Potsdam). |
+| `utils/py4mt_bundle.py` | Pack a script together with the py4mt modules it needs (zip / tar). |
+| `special/annecy_faults_trace.py` | Trace chosen fault lines of the BRGM 1:50 000 map (GeoTIFF) as georeferenced polylines, from `annecy_faults_main_waypoints.txt`. |
 | `utils/femtic_modem_trans.py` | Volume-weighted interpolation between a ModEM `.rho` model and a FEMTIC mesh + resistivity block, in both directions (`modem2femtic`, `femtic2modem`). Readme: `utils/femtic_modem_trans_readme.md`. |
-| `special/seismt/` | Tacna (southern Peru) imaging pipeline for seismic tomography (Vp, Vs, Vp/Vs) and ModEM resistivity: `precompute.py`, `interpolate.py`, `cluster.py`, `plot_seis.py`, `plot_modem*.py`, `plot_joint.py`, `plotpy.py`, `modem.py` (local copy of ModEM I/O), `make_cpts.py`. See `special/seismt/README*.md`. |
+| `special/seismt/` | Joint imaging pipeline (Tacna / Sabancaya) for seismic tomography (Vp, Vs, Vp/Vs, density) and MT resistivity. Preprocessing and gridding: `precompute.py`, `interpolate.py` (`interpolate_tacna_air_mask.py`), `remapping.py`, `poisson_seismic.py`; analysis: `cluster.py`, `cluster_remap.py`, `structure.py`, `crossplots.py`; plotting: `plot_interp.py` (`_tacna`), `plot_joint.py`, `plot_seis.py`, `plot_modem.py`, `plot_modem_image.py`, `plot_modem_mesh.py`, `plot_femtic_mesh.py`, `make_cpts.py` (`_tacna`); shared: `tomomt.py`, `modem.py` (local copy). See `special/seismt/README*.md`. |
 | `py2ipynb` | Shell helper: converts `MT*.py` scripts to notebooks with `jupytext`. |
 
 ---
@@ -244,27 +272,28 @@ These have no `Content.md` of their own.
 
 | Group | Scripts |
 |-------|---------|
-| FEMTIC — model visualisation | 5 |
-| FEMTIC — model manipulation | 2 |
-| FEMTIC — diagnostics / L-curve | 4 |
-| FEMTIC — RTO uncertainty | 3 |
-| FEMTIC — GST uncertainty | 1 |
-| FEMTIC — ensemble analysis | 6 |
-| FEMTIC — jackknife | 1 |
-| FEMTIC — nullspace shuttle | 1 |
-| FEMTIC — utilities | 3 |
+| FEMTIC: Model visualisation | 5 |
+| FEMTIC: Site maps | 6 |
+| FEMTIC: Model manipulation | 2 |
+| FEMTIC: Diagnostics, L-curve and starting model | 9 |
+| FEMTIC: UQ: Randomize-Then-Optimize (RTO) | 3 |
+| FEMTIC: UQ: Geostatistical (GST) | 1 |
+| FEMTIC: UQ: Ensemble analysis | 11 |
+| FEMTIC: UQ: Jackknife | 1 |
+| FEMTIC: Nullspace shuttle | 1 |
+| FEMTIC: Utilities | 6 |
 | ModEM — model manipulation | 9 |
 | ModEM — Jacobian analysis | 6 |
 | ModEM — data / inversion utilities | 6 |
-| General MT — data processing | 5 |
+| General MT — data processing | 6 |
 | General MT — plotting | 2 |
 | General MT — anisotropic 1-D | 4 |
 | General MT — transdimensional 1-D | 3 |
 | Joint inversion | 11 |
-| **Total** | **72** |
+| **Total** | **92** |
 
 (`utils/` and `special/` are not counted.)
 
 ---
 
-*Generated 2026-06-26 from README files in `scripts.zip`; updated 2026-10-11.*
+*Generated 2026-06-26 from README files in `scripts.zip`; updated 2026-10-11; 2026-12-25 (site map split and current directory contents; Claude Sonnet 5.6 (Anthropic); AI-generated, review before use).*

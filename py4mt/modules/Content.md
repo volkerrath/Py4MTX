@@ -39,6 +39,35 @@ the data (`detect_ft_convention`).
 
 ---
 
+### `data_edit.py` -- Editing data files
+
+Delete sites, frequencies or periods, bands and data types from a FEMTIC
+`observe.dat` or a ModEM data file; add or remove the dummy VTF stations of a
+FEMTIC file. The input is never changed.
+
+| Function | Description |
+|----------|-------------|
+| `filter_data_file` | One call for both formats (auto-detected) |
+| `filter_femtic_observe`, `filter_modem_data` | Format-specific filters |
+| `edit_femtic_dummy_vtf` | Add / remove dummy VTF stations |
+| `format_report` | Plain-ASCII summary of what was removed |
+
+---
+
+### `dimens.py` -- Dimensionality of the impedance tensor
+
+WAL rotational invariants (Python port of WALDIM 1.2), phase tensor, Swift and
+Bahr skews. Used by `mt_dimensionality.py` and `femtic_plot_sitemap_dim.py`.
+
+| Function | Description |
+|----------|-------------|
+| `classify_dimensionality` | Class, strike, twist, shear, phase tensor and skews per frequency, optionally per band |
+| `summarise_band` | Summary of one site over a set of frequencies |
+| `write_results`, `write_summary` | WALDIM-style and summary tables |
+| `site_parameters` | All parameters of one site as a flat dict |
+
+---
+
 ## Visualisation
 
 ### `data_viz.py` — Matplotlib helpers for MT transfer-function plots
@@ -266,6 +295,32 @@ Plot flags on the instance: `_plotLowestMisfitModels`, `_plotMisfits`
 ---
 
 ## FEMTIC interface
+
+### `femtic_misfit.py` -- Data-misfit diagnostics of FEMTIC results
+
+Shared code of `femtic_mod_misfit.py` and `femtic_ens_misfit.py`: crossplots,
+residual histograms (Baba 2023), Q-Q plots, response curves, nRMS histogram and
+outlier sites from `results_iter<N>.h5`. Also provides the run reader, site
+assignment and nRMS per site used by `sitemap.py`.
+
+---
+
+### `sitemap.py` -- Site maps
+
+Shared code of the `femtic_plot_sitemap_{sites,fit,dist,dim,pt,strike}.py` scripts
+(split from `femtic_plot_sitemap.py`, 2026-12-25).
+
+| Group | Key functions |
+|---|---|
+| Settings | `settings`, `check_settings`, `DEFAULTS` |
+| Pipeline | `guarded`, `load_runs`, `run_maps`, `run_sites`, `arg_parser` |
+| Values per site | `compute_nrms`, `distortion_selection`, `dim_selections`, `pt_selections` |
+| Overlays and basemap | `setup_overlays`, `setup_basemap`, `draw_overlays` |
+| Figures and tables | `plot_page`, `plot_value_maps`, `draw_sites_map`, `write_site_tables` |
+
+See `sitemap_readme.md`.
+
+---
 
 ### `femtic.py` — FEMTIC-specific I/O, model conversion, and format utilities
 
@@ -496,28 +551,6 @@ header output.
 
 ---
 
-### `test_data_proc.py` — Pytest test suite for `data_proc.py`
-
-Self-contained pytest tests for `data_proc`.  Generates small synthetic
-EDI-like files (classical table style and Phoenix `>SPECTRA` style) in a
-temporary folder and validates:
-
-| Test area | What is checked |
-|-----------|-----------------|
-| Block parsing | Fortran `D` exponents, inline comments |
-| Classical EDI round-trip | `load_edi` → `save_edi` → `load_edi` lossless |
-| Phoenix SPECTRA parsing | Z/T reconstruction from `>SPECTRA` blocks |
-| Phase tensor | Computation with / without uncertainty propagation |
-| DataFrame conversion | `dataframe_from_edi` output shape and dtypes |
-| EMTF-XML round-trip | `read_emtf_xml` / `write_emtf_xml` and `edi_to_emtf` / `emtf_to_edi` |
-
-Run from the `modules/` directory:
-```bash
-python -m pytest -q
-```
-
----
-
 ## Module dependency graph
 
 ```
@@ -535,6 +568,9 @@ femtic_viz ──► femtic   (mesh, model and NPZ I/O)
 viz ──► ensembles       (check_sparse_matrix in plot_sparsity_pattern)
 
 data_proc ──► data_viz
+data_proc ──► dimens ──► (mt_dimensionality, sitemap)
+femtic ──► data_edit
+femtic, misfit_measures ──► femtic_misfit ──► sitemap
 modem ──► jac_proc (via modem scripts)
 
 util  ◄── (imported by all scripts and most modules)
@@ -546,16 +582,15 @@ util  ◄── (imported by all scripts and most modules)
 
 | Group | Modules |
 |---|---|
-| Data I/O and processing | 1 |
-| Visualisation | 4 |
+| Data I/O and processing | 3 |
+| Visualisation | 3 |
 | Forward models | 2 |
-| Inversion | 4 |
-| FEMTIC interface | 3 |
+| Inversion | 5 |
+| FEMTIC interface | 5 |
 | ModEM interface | 2 |
 | General utilities | 5 |
-| Test suite | 1 |
-| **Total** | **22** |
+| **Total** | **25** |
 
 ---
 
-*Generated 2026-06-26 from README files in `modules.zip`; missing READMEs synthesised from source. FEMTIC/ensembles/viz sections updated 2026-10-11. `dem.py` and `misfit_measures.py` added 2026-11-27 (Claude Sonnet 5.5, Anthropic). `dem.py` merged into `util.py` 2026-11-29 (Claude Sonnet 5.5, Anthropic; AI-generated, review before use).*
+*Generated 2026-06-26 from README files in `modules.zip`; missing READMEs synthesised from source. FEMTIC/ensembles/viz sections updated 2026-10-11. `dem.py` and `misfit_measures.py` added 2026-11-27 (Claude Sonnet 5.5, Anthropic). `dem.py` merged into `util.py` 2026-11-29 (Claude Sonnet 5.5, Anthropic; AI-generated, review before use). `data_edit`, `dimens`, `femtic_misfit`, `sitemap` added and `test_data_proc.py` removed 2026-12-25 (Claude Sonnet 5.6 (Anthropic); AI-generated, review before use).*
