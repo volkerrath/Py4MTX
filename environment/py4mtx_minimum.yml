@@ -1,0 +1,15 @@
+name: py4mtx
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - numpy
+  - scipy
+  - pandas
+  - matplotlib
+  - h5py
+  - pyproj
+  - joblib
+  - scikit-learn   # cluster.py, femtic_ens_post.py, femtic_ens_decomp.py
+  - numba          # ModEM, jac_proc.py
+  - netcdf4        # ModEM
