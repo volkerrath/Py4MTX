@@ -606,7 +606,7 @@ MOD_ROI_ZLIM = [-1.0, 5.0]
 
 MOD_DPI = 400  # figure DPI, used by both MOD_QC and MOD_STATS
 MOD_CMAP = "jet_r"
-MOD_CLIM = [-.5, 3.5]  # [log10_min, log10_max] Ω·m; None = auto
+MOD_CLIM = [0., 3.5]  # [log10_min, log10_max] Ω·m; None = auto
 MOD_OCEAN_COLOR = "lightgrey"  # flat colour for ocean cells; None = colormap
 MOD_AIR_COLOR = "whitesmoke"
 MOD_AIR_BGCOLOR = None  # axes facecolor for air; None = figure default
@@ -745,7 +745,7 @@ MOD_HORIZ_KM = True
 #: Adjust to len(MOD_SLICES) if you change the number of panels; None/None
 #: falls back to a single row of len(MOD_SLICES) columns.
 MOD_NROWS = 3  # None = auto (1 row)
-MOD_NCOLS = 1  # None = auto (len(MOD_SLICES) cols)
+MOD_NCOLS = 2  # None = auto (len(MOD_SLICES) cols)
 MOD_PANEL_HEIGHT = 20.0  # cm
 #: None = auto per-column width from each panel's own aspect ratio (needs
 #: MOD_EQUAL_ASPECT=True and real xlim/ylim/zlim -- supplied automatically
