@@ -130,11 +130,11 @@ print(titstrng + "\n\n")
 # #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
 # ENSEMBLE_PREFIX = "krafla_rto_ref"
 
-# ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_dual/"
-# ENSEMBLE_NAME = "ann_rto_dual"
-# #: Prefix used for .npz output keys and default file/figure names.
-# #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
-# ENSEMBLE_PREFIX = "ann_rto_dual"
+ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_dual/"
+ENSEMBLE_NAME = "ann_rto_dual"
+#: Prefix used for .npz output keys and default file/figure names.
+#: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
+ENSEMBLE_PREFIX = "ann_rto_dual"
 
 # ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_hom/"
 # ENSEMBLE_NAME = "ann_rto_hom"
@@ -148,12 +148,12 @@ print(titstrng + "\n\n")
 # #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
 # ENSEMBLE_PREFIX = "sab_rto"
 
-ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/krafla2026/krafla_fine/krafla_ens_fine_paired/"
-ENSEMBLE_NAME = "kra_rto_"
-#: Prefix of femtic_ens_post.py's ENSEMBLE_PREFIX (including the suffix it adds
-#: for ENS_MODEL_SOURCE = "perturbed" or for a random subsample). It names the
-#: results file and the figures.
-ENSEMBLE_PREFIX = "kra_rto"
+# ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/krafla2026/krafla_fine/krafla_ens_fine_paired/"
+# ENSEMBLE_NAME = "kra_rto_"
+# #: Prefix of femtic_ens_post.py's ENSEMBLE_PREFIX (including the suffix it adds
+# #: for ENS_MODEL_SOURCE = "perturbed" or for a random subsample). It names the
+# #: results file and the figures.
+# ENSEMBLE_PREFIX = "kra_rto"
 
 
 

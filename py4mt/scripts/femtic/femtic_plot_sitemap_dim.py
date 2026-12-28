@@ -127,7 +127,7 @@ MEMBER_NRMS_MAX: Optional[float] = None   # members with a larger nRMS of the it
 # --- nRMS selections ---
 BANDS: Union[str, Sequence[Any]] = "decades"    # "all", "decades", or ["all", (lo, hi), ...]
 BAND_AXIS: str = "period"             # "period" [s] or "frequency" [Hz]
-BAND_PER_DECADE: int = 1              # for "decades"
+BAND_PER_DECADE: int = 2              # for "decades"
 BAND_MIN_N: int = 20                  # bands with fewer data rows are dropped
 # COMPONENTS: Sequence[str] = ["all", "Zoff", "Zdiag", "T"]
 # COMPONENTS: Sequence[str] = ["all"] # ["Z", "T"] 
@@ -165,10 +165,11 @@ DIM_SOURCE: Union[str, Sequence[str]] = "/media/vrath/LargeBack/Ensembles/annecy
                                       # (relative to WORK_DIR; names = site names of site.dat)
 DIM_PAGE: str = "band"                 # one figure per measure with a panel per band ("all"),
                                       # or one figure per measure and band ("band")
-DIM_ERROR_PERCENT: Optional[float] = None   # percent errors per element instead of the data errors
+DIM_ERROR_PERCENT: Optional[float] = 10.   # percent errors per element instead of the data errors
 DIM_MISSING_ERROR_PERCENT: Optional[float] = 5.0   # DIM_SOURCE files without errors; None = stop
-DIM_THRESHOLD: float = 0.15           # WAL invariants I3 - I7
-DIM_Q_THRESHOLD: float = 0.10         # WAL invariant Q
+DIM_THRESHOLD: float = 0.1           # WAL invariants I3 - I7
+DIM_Q_THRESHOLD: float = 0.1         # WAL invariant Q
+
 DIM_PT_BETA_THRESHOLD: float = 3.0    # [deg] phase tensor: |beta| above it = 3D
 DIM_PT_ELLIPTICITY_THRESHOLD: float = 0.1   # phase tensor: ellipticity above it = 2D, else 1D
 DIM_OPTIONS: Dict[str, Any] = {}      # further keywords of dimens.classify_dimensionality, e.g.
@@ -462,6 +463,8 @@ TEXTS: Sequence[dict] = [
           fontstyle="italic", color="navy"),
     dict(text="Montagne de Mandallaz", at=(6.073, 45.97), coords="lonlat", rotation=50, fontsize=5,
           fontstyle="italic", color="navy"),
+    dict(text="Vuache fault", at=(6.085, 45.925), coords="lonlat", rotation=-42, fontsize=6,
+      fontstyle="italic", color="navy"),
 ]
 TEXT_FONTSIZE: float = 8.0            # [pt]
 TEXT_FONTWEIGHT: str = "normal"
@@ -541,7 +544,7 @@ PANEL_FIT: bool = True                # cut the figure to the maps: a map keeps 
                                       # the map does not fill its panel is cut (False: PANEL_SIZE as given)
 PANEL_SHARE_AXES: bool = True         # several panels: tick labels and axis titles only on the left
                                       # column and the bottom row (False: on every panel)
-TITLE: Optional[str] = ""             # "auto", None / "" (none) or text with {iter}, {nrms}, {M}, {stat}
+TITLE: Optional[str] = "auto" #""             # "auto", None / "" (none) or text with {iter}, {nrms}, {M}, {stat}
 # The title of each panel (size: PANEL_TITLE_FONTSIZE). "auto" = two lines as before: "<band> | <comp>"
 # and the global value of the measure ("global nRMS = 1.18 (median, M = 3), n = 1440"). None / "" = no
 # panel titles. Or a text with the fields {band}, {comp}, {head} (the first line of "auto"), {sub} (the
@@ -562,7 +565,7 @@ SHOW: bool = True                     # True: show the figures after saving them
 # "gtk4", "wx") or matplotlib's ("QtAgg", "TkAgg", ...). A name that cannot be used gives a warning (then
 # the automatic choice is used).
 SHOW_BACKEND: Optional[str] = None
-OUTPUT_DIR: str = "sitemap_geol"           # relative to WORK_DIR
+OUTPUT_DIR: str = "sitemap_dims"           # relative to WORK_DIR
 OUTPUT_BASENAME: str = "femtic_sitemap"
 # Name of the nRMS maps in the file name: <OUTPUT_BASENAME>_<NRMS_FILE_TAG>_<page>.<fmt>, e.g.
 # femtic_sitemap_misfit_b00_all_bands.png (page b00 = the band with the number 0, see PAGE_BY). The

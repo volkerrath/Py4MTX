@@ -349,6 +349,7 @@ MARKERS: Sequence[dict] = [
     dict(label="Epagny 1996 earthquake", coords="lonlat", marker="*", markersize=14,
          color="gold", edgecolor="black", points=[(6.0883, 45.9383, "Epagny")]),
 ]
+
 MARKER_SYMBOL: str = "o"            # key marker: symbol of the points
 MARKER_SIZE: float = 7.0              # [pt] key markersize
 MARKER_COLOR: str = "tab:red"         # fill of the symbols
@@ -391,6 +392,8 @@ TEXTS: Sequence[dict] = [
           fontstyle="italic", color="navy"),
     dict(text="Montagne de Mandallaz", at=(6.073, 45.97), coords="lonlat", rotation=50, fontsize=5,
           fontstyle="italic", color="navy"),
+    dict(text="Vuache fault", at=(6.085, 45.925), coords="lonlat", rotation=-42, fontsize=6,
+      fontstyle="italic", color="navy"),
 ]
 TEXT_FONTSIZE: float = 8.0            # [pt]
 TEXT_FONTWEIGHT: str = "normal"

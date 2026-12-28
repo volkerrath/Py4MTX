@@ -95,11 +95,11 @@ print(titstrng + "\n\n")
 # #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
 # ENSEMBLE_PREFIX = "ann_rto_hom"
 
-# ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_dual/"
-# ENSEMBLE_NAME = "ann_rto_dual"
-# #: Prefix used for .npz output keys and default file/figure names.
-# #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
-# ENSEMBLE_PREFIX = "ann_rto_dual"
+ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_dual/"
+ENSEMBLE_NAME = "ann_rto_dual"
+#: Prefix used for .npz output keys and default file/figure names.
+#: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
+ENSEMBLE_PREFIX = "ann_rto_dual"
 
 # ENSEMBLE_DIR =  r"/media/vrath/LargeBack/Ensembles/sabancaya2026/saba_rto/"
 # ENSEMBLE_NAME = "sab_rto_"
@@ -107,11 +107,11 @@ print(titstrng + "\n\n")
 # #: e.g. "rto" → keys rto_ens, rto_avg, …  and file RTO_results.npz.
 # ENSEMBLE_PREFIX = "sab_rto"
 
-ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/krafla2026/krafla_fine/krafla_ens_fine_paired/"
-#: Prefix of femtic_ens_post.py's ENSEMBLE_PREFIX (including the suffix it adds
-#: for ENS_MODEL_SOURCE = "perturbed" or for a random subsample). It names the
-#: results file and the figures.
-ENSEMBLE_PREFIX = "kra_rto"
+# ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/krafla2026/krafla_fine/krafla_ens_fine_paired/"
+# #: Prefix of femtic_ens_post.py's ENSEMBLE_PREFIX (including the suffix it adds
+# #: for ENS_MODEL_SOURCE = "perturbed" or for a random subsample). It names the
+# #: results file and the figures.
+# ENSEMBLE_PREFIX = "kra_rto"
 #: Where femtic_ens_post.py wrote its results, and where the figures and the
 #: panels' block files go (MOD_STATS_DIR below).
 RESULTS_DIR = os.path.join(ENSEMBLE_DIR, "results") + os.sep
@@ -177,7 +177,7 @@ MOD_OCEAN_RHO = 0.25  # Ω·m  (region 1 when treated as ocean)
 #: Raster formats (png/jpg/tif/webp) are rendered at MOD_DPI; vector
 #: formats (pdf/svg/eps) are resolution-independent and MOD_DPI is ignored
 #: except for any embedded raster elements (e.g. rasterized markers).
-MOD_PLOT_FORMAT = ["pdf", "png", "jpg"] # "jpg"]
+MOD_PLOT_FORMAT = ["pdf"] #, "jpg"]
 
 #: Normalised to a list regardless of whether a bare string or a list was
 #: set above.
@@ -375,9 +375,9 @@ MOD_MAP_MARKERS = [
     # star on every map; on a section through it (or within max_dist) at 2 km
     # depth with a bar from 1 to 3 km. The Vuache fault plane (panel=True
     # below) passes ~0.2 km from it at 2 km depth, so it shows on that panel.
-    dict(latlon=[65.71588, -16.76452], marker="*", color="black",
-         markerfacecolor="white", markeredgecolor="black", ms=24, mew=1.0,
-         zorder=14, name="IDDP1 well"),
+    # dict(latlon=[65.71588, -16.76452], marker="*", color="black",
+    #      markerfacecolor="white", markeredgecolor="black", ms=24, mew=1.0,
+    #      zorder=14, name="IDDP1 well"),
     # # Model centre (model-local x = y = 0): a black cross on the maps and, at
     # depth 0, on the sections that pass within max_dist of it. Without this
     # entry the centre is the default yellow star on the maps only.
@@ -419,10 +419,10 @@ MOD_SLICES = [
     # dict(kind="map", z0=-0.25),  # km
     # dict(kind="map", z0=-2.0),  # km
     # dict(kind="map", z0=0.5),  # km
-    # dict(kind="map", z0=0.),  # km
-    # dict(kind="map", z0=1.0),  # km
-    # dict(kind="map", z0=2.),  # km
-    # dict(kind="map", z0=3.),  # km
+    dict(kind="map", z0=0.),  # km
+    dict(kind="map", z0=1.0),  # km
+    dict(kind="map", z0=2.),  # km
+    dict(kind="map", z0=3.),  # km
     # dict(kind="map", z0=4.),  # km
     # dict(kind="map", z0=5.0),  # km
     # dict(kind="map", z0=7.5),  # km    
@@ -483,16 +483,16 @@ MOD_SLICES = [
     #: MOD_ALPHA_MODE="fade" does for cells; 0 = abrupt step. All three also
     #: act on the fault panel (panel=True, the part outside is faded towards
     #: white).
-    dict(kind="profile",
-          p1=([423977/1000, 7287716/1000], "utm"),     
-          p2=([413169/1000, 7291956/1000], "utm"),
-          dip=90.0,                 # = 70 deg to the NE (p1 -> p2 runs NW -> SE; dip < 90
-                         # would dip to its right, i.e. SW). Third point of the
-                         # same plane: (6.079571, 45.941367) at 2 km depth.
-         z_top=-1.0, z_bot=10.0,
-         overlay=dict(color="k", linewidth=1.5), title="AA'",
-    #      limit_km=0.0, alpha_outside=0.25, fade_km=2.0,     # see above
-        panel=True)
+    # dict(kind="profile",
+    #       p1=([423977/1000, 7287716/1000], "utm"),     
+    #       p2=([413169/1000, 7291956/1000], "utm"),
+    #       dip=90.0,                 # = 70 deg to the NE (p1 -> p2 runs NW -> SE; dip < 90
+    #                      # would dip to its right, i.e. SW). Third point of the
+    #                      # same plane: (6.079571, 45.941367) at 2 km depth.
+    #      z_top=-1.0, z_bot=10.0,
+    #      overlay=dict(color="k", linewidth=1.5), title="AA'",
+    # #      limit_km=0.0, alpha_outside=0.25, fade_km=2.0,     # see above
+    #     panel=True)
     # dict(kind="ns",  x0=(-71.40723, 'latlon')),    # km
     # dict(kind="ew",  y0=(-16.299593, 'latlon')),    # km
     #: Sections through the MOD_MAP_MARKERS examples (uncomment): the Epagny
@@ -597,7 +597,7 @@ MOD_ZLIM = None  # [zmin, zmax] model-local km; None = auto
 #: is identical between prep-time and post-time figures.
 MOD_ROI_AUTO = True
 MOD_ROI_PAD_XY = 1.  # km of padding around the site bbox
-MOD_ROI_ZLIM = [-1.0, 50.0]
+MOD_ROI_ZLIM = [-1.0, 5.0]
 #: depth range (km, positive-down) for ns/ew/plane panels; None = leave MOD_ZLIM as-is
 #: Lower bound is negative (above the z=0 datum) to give ~1 km of headroom
 #: so topography (mesh cells with z < 0) is not clipped out of the ns/ew/
@@ -709,7 +709,7 @@ MOD_STATS_STYLE["abs_diff_prior"] = dict(
 # MOD_ALPHA_FADE_WIDTH = 0.05
 # MOD_ALPHA_EXCLUDE = ("sens_", "simrc_", "diff_prior", "abs_diff_prior")
 
-MOD_ALPHA_SOURCE = "sens_median_vn > -4."
+MOD_ALPHA_SOURCE = "sens_median_vn > -5."
 #: "blank" -- failing cells are removed (hard cut).
 #: "fade"  -- failing cells fade linearly from opaque at the threshold to
 #:            fully transparent MOD_ALPHA_FADE_WIDTH beyond it (same units

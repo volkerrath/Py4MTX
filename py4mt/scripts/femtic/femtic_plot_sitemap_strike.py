@@ -431,12 +431,14 @@ MAP_INCLUDE_MARKERS: bool = False     # MAP_EXTENT_MODE "sites": True = the map 
 #     dict(text="Fault of the Vuache", at=(2.0, -3.0), coords="model", rotation=-55, halo=True, panels="first"),
 # ]
 TEXTS: Sequence[dict] = [
-    dict(text="Montagne d'Age", at=(6.04, 45.92), coords="lonlat", rotation=70, fontsize=5,
+    dict(text="Montagne d'Age", at=(6.04, 45.92), coords="lonlat", rotation=70, fontsize=6,
           fontstyle="italic", color="navy"),
-    dict(text="Montagne de Mandallaz", at=(6.073, 45.97), coords="lonlat", rotation=50, fontsize=5,
+    dict(text="Montagne de Mandallaz", at=(6.073, 45.97), coords="lonlat", rotation=50, fontsize=6,
           fontstyle="italic", color="navy"),
+    dict(text="Vuache fault", at=(6.085, 45.925), coords="lonlat", rotation=-42, fontsize=6,
+      fontstyle="italic", color="navy"),
 ]
-TEXT_FONTSIZE: float = 8.0            # [pt]
+TEXT_FONTSIZE: float = 9.0            # [pt]
 TEXT_FONTWEIGHT: str = "normal"
 TEXT_FONTSTYLE: str = "normal"        # "normal", "italic", "oblique"
 TEXT_COLOR: str = "black"
@@ -514,7 +516,7 @@ PANEL_FIT: bool = True                # cut the figure to the maps: a map keeps 
                                       # the map does not fill its panel is cut (False: PANEL_SIZE as given)
 PANEL_SHARE_AXES: bool = True         # several panels: tick labels and axis titles only on the left
                                       # column and the bottom row (False: on every panel)
-TITLE: Optional[str] = ""             # "auto", None / "" (none) or text with {iter}, {nrms}, {M}, {stat}
+TITLE: Optional[str] = "auto" #""             # "auto", None / "" (none) or text with {iter}, {nrms}, {M}, {stat}
 # The title of each panel (size: PANEL_TITLE_FONTSIZE). "auto" = two lines as before: "<band> | <comp>"
 # and the global value of the measure ("global nRMS = 1.18 (median, M = 3), n = 1440"). None / "" = no
 # panel titles. Or a text with the fields {band}, {comp}, {head} (the first line of "auto"), {sub} (the

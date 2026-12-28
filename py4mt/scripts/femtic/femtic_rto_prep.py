@@ -162,7 +162,7 @@ Set the same N_SAMPLES / ENS_LIST / ENSEMBLE_NAME as in the generating
 run. With the RANDOM_SEED of that run (and the same VIZ_N_SAMPLES) the
 same members are plotted; with RANDOM_SEED = None a new random subset.
 """
-PLOT_ONLY = False
+PLOT_ONLY = True
 # Plot switches. All of them (and VIZ_N_SAMPLES) are defined here, outside the
 # conditional config block below, so that the rest of the script runs with any
 # combination, including all four False.

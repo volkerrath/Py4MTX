@@ -6265,7 +6265,7 @@ def plot_model_slices(
         # other map-panel artist (site markers included) so it is always
         # unambiguous regardless of colormap or marker clutter underneath.
         _mc_marker = (dict(_centre_pm["style"]) if _centre_pm is not None
-                      else dict(marker="*", markerfacecolor="yellow",
+                      else dict(marker="+", markerfacecolor="yellow",
                                 markeredgecolor="black", ms=14, mew=1.2,
                                 zorder=15))
     # Panel kinds that show the model centre: maps only unless the
