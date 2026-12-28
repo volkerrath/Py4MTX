@@ -5,18 +5,19 @@
 \contentsline {section}{\numberline {1.4}Preparation}{4}{section.1.4}%
 \contentsline {subsection}{\numberline {1.4.1}Site list: site.dat (required)}{4}{subsection.1.4.1}%
 \contentsline {subsection}{\numberline {1.4.2}Templates}{5}{subsection.1.4.2}%
-\contentsline {subsection}{\numberline {1.4.3}Roughness matrix}{5}{subsection.1.4.3}%
-\contentsline {subsection}{\numberline {1.4.4}Generating the members}{6}{subsection.1.4.4}%
-\contentsline {paragraph}{Cautions.}{6}{section*.3}%
-\contentsline {subsection}{\numberline {1.4.5}Initial models}{6}{subsection.1.4.5}%
-\contentsline {subsubsection}{(a) Reference model as initial model}{7}{section*.4}%
-\contentsline {subsubsection}{(b) Homogeneous initial model}{7}{section*.5}%
-\contentsline {subsubsection}{(c) Initial and reference model perturbed independently}{8}{section*.6}%
-\contentsline {subsubsection}{Files and checks}{8}{section*.7}%
-\contentsline {subsection}{\numberline {1.4.6}Running the inversions}{8}{subsection.1.4.6}%
-\contentsline {section}{\numberline {1.5}Postprocessing}{9}{section.1.5}%
-\contentsline {subsection}{\numberline {1.5.1}Convergence and restarts}{9}{subsection.1.5.1}%
-\contentsline {subsection}{\numberline {1.5.2}Statistics}{9}{subsection.1.5.2}%
-\contentsline {subsection}{\numberline {1.5.3}Data fit}{10}{subsection.1.5.3}%
-\contentsline {subsection}{\numberline {1.5.4}Figures}{10}{subsection.1.5.4}%
-\contentsline {section}{\numberline {1.6}Checklist}{11}{section.1.6}%
+\contentsline {subsection}{\numberline {1.4.3}Reference model by smoothing (optional)}{5}{subsection.1.4.3}%
+\contentsline {subsection}{\numberline {1.4.4}Roughness matrix}{7}{subsection.1.4.4}%
+\contentsline {subsection}{\numberline {1.4.5}Generating the members}{7}{subsection.1.4.5}%
+\contentsline {paragraph}{Cautions.}{8}{section*.3}%
+\contentsline {subsection}{\numberline {1.4.6}Initial models}{8}{subsection.1.4.6}%
+\contentsline {subsubsection}{(a) Reference model as initial model}{8}{section*.4}%
+\contentsline {subsubsection}{(b) Homogeneous initial model}{9}{section*.5}%
+\contentsline {subsubsection}{(c) Initial and reference model perturbed independently}{9}{section*.6}%
+\contentsline {subsubsection}{Files and checks}{10}{section*.7}%
+\contentsline {subsection}{\numberline {1.4.7}Running the inversions}{10}{subsection.1.4.7}%
+\contentsline {section}{\numberline {1.5}Postprocessing}{10}{section.1.5}%
+\contentsline {subsection}{\numberline {1.5.1}Convergence and restarts}{10}{subsection.1.5.1}%
+\contentsline {subsection}{\numberline {1.5.2}Statistics}{11}{subsection.1.5.2}%
+\contentsline {subsection}{\numberline {1.5.3}Data fit}{11}{subsection.1.5.3}%
+\contentsline {subsection}{\numberline {1.5.4}Figures}{12}{subsection.1.5.4}%
+\contentsline {section}{\numberline {1.6}Checklist}{12}{section.1.6}%

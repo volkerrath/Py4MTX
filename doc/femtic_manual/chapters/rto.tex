@@ -28,6 +28,7 @@ Step & Script & Result \\
 \midrule
 0 & \code{mt_make_sitelist.py} & \code{site.dat} (required) \\
 1 & (by hand) & \code{templates/} directory \\
+1a & \code{femtic_mod_math.py} & smoothed reference model (optional) \\
 2 & \code{femtic_rto_rough.py} & \code{templates/R_coo.npz} \\
 3 & \code{femtic_rto_prep.py} & member directories \code{<NAME>0}, \code{<NAME>1}, \dots \\
 4 & FEMTIC (your run script) & \code{femtic.cnv}, model blocks, results h5 \\
@@ -107,6 +108,81 @@ Check that \code{control.dat} makes the inversion regularise against
 \code{referencemodel.dat}, with one fixed trade-off value and no cooling or
 search over it. FEMTIC must have written \code{roughening_matrix.out} for this
 mesh.
+
+\subsection{Reference model by smoothing (optional)}
+\label{sec:rto:smooth}
+Smoothing is a preparation step: it produces the reference model
+\code{templates/referencemodel.dat} of a new ensemble from earlier inversion
+results on the same mesh.
+
+\code{femtic_mod_math.py} reads the block files of several members (or a
+list), takes mean and median in $\log_{10}\rho$, and smooths the
+\emph{median}. The preferred kernel is \code{knn_gauss}. For each free region
+$i$, over its $K$ nearest region centroids $j$ (itself included),
+\begin{align}
+  m^\mathrm{s}_i &= \frac{\sum_j w_{ij}\, m_j}{\sum_j w_{ij}}, &
+  w_{ij} &= \exp\!\left(-\frac{d_{ij}^2}{2\sigma_i^2}\right), &
+  \sigma_i &= f\, d_{iK},
+\end{align}
+where $d_{ij}$ is the centroid distance, $d_{iK}$ the distance to the $K$-th
+neighbour and $f$ is \code{SMOOTH_KNN_SIGMA_FRAC}. The smoothing length
+follows the mesh: short where the mesh is fine, long where it is coarse. Air,
+ocean and fixed regions are not changed.
+
+Settings for both kinds of input:
+
+\begin{tabularx}{\linewidth}{@{}llL@{}}
+\toprule
+Setting & Value & Note \\
+\midrule
+\code{ENSEMBLE_DIR} & source ensemble & trailing \code{/}; also used for mesh, output and \code{site.dat} \\
+\code{MESH_FILE} & \code{templates/mesh.dat} & \\
+\code{OUT_DIR} & \code{math_members/} & \\
+\code{SMOOTH_MODE} & \code{"knn_gauss"} & default is \code{"physical"} \\
+\code{SMOOTH_K} & 100 & neighbours; more gives a smoother model \\
+\code{SMOOTH_KNN_SIGMA_FRAC} & 0.5 & larger gives a smoother model \\
+\code{SUBSET_LIST} & \code{None} & or positions in the file list \\
+\bottomrule
+\end{tabularx}
+
+Block list:
+\begin{lstlisting}
+BLOCK_FILES = [
+    "/path/to/<NAME>0/resistivity_block_iter12.dat",
+    "/path/to/<NAME>7/resistivity_block_iter15.dat",
+]
+NRMS_MAX = np.inf       # use exactly the listed files
+\end{lstlisting}
+With a single file in the list, the median is that model, so this smooths one
+model.
+
+Ensemble (directory scan):
+\begin{lstlisting}
+BLOCK_FILES   = None
+ENSEMBLE_NAME = "<NAME>*"   # default "rto_*"
+NRMS_MAX      = 2.0         # default 1.4
+\end{lstlisting}
+Run \code{python femtic_mod_math.py}. In \code{OUT_DIR} it writes
+\code{resistivity_block_avg.dat} (mean, \emph{not} smoothed) and
+\code{resistivity_block_smooth_median.dat}, plus figures if
+\code{PLOT = True}. The file of the lowest-nRMS member serves as the format
+template.
+
+The scan takes nRMS and iteration from the \emph{last} row of
+\code{femtic.cnv}.
+
+Then, \emph{before} the members are generated, install the result:
+\begin{lstlisting}
+cp <source>/math_members/resistivity_block_smooth_median.dat \
+   <ENSEMBLE_DIR>/templates/referencemodel.dat
+\end{lstlisting}
+All members are then perturbed around this model (\code{PERTURB_MOD = True}).
+For initial model case a2 (Section~\ref{sec:rto:initial}), copy it to
+\code{resistivity_block_iter0.dat} as well.
+
+If the source models were fitted to the same data as the new ensemble, the
+reference is no longer independent of the data, and the spread may understate
+the uncertainty. State this with the results.
 
 \subsection{Roughness matrix}
 In \code{femtic_rto_rough.py} set \code{WORK_DIR} to the templates directory
@@ -362,6 +438,7 @@ starting model.
 \renewcommand{\labelitemi}{$\square$}
 \item \code{site.dat} made and copied to \code{templates/}
 \item templates complete, \code{R_coo.npz} built from the same mesh
+\item smoothed reference model, if used, copied to \code{templates/} before generation
 \item initial model case chosen; at most one switch \code{True}
 \item \code{control.dat}: fixed $\alpha$, \code{referencemodel.dat} used
 \item \code{MOD_ALPHA} equals that $\alpha$
