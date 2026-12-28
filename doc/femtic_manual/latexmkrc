@@ -1,0 +1,2 @@
+# latexmk settings
+$pdf_mode = 1;

@@ -1,0 +1,50 @@
+% Shared preamble for all chapters.
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+% \usepackage[margin=25mm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx}
+\usepackage{listings}
+\usepackage[round,authoryear]{natbib}
+% \usepackage[hidelinks]{hyperref}
+
+\lstset{basicstyle=\ttfamily\small, columns=fullflexible, keepspaces=true,
+        frame=single, xleftmargin=4pt, xrightmargin=4pt,
+        aboveskip=8pt, belowskip=8pt}
+        
+ \usepackage{color}
+\usepackage[urlcolor=blue,citecolor=black,linkcolor=black]{hyperref}
+
+% define "struts", as suggested by Claudio Beccari in
+% a piece in TeX and TUG News, Vol. 2, 1993.
+\newcommand\Tstrut{\rule{0pt}{2.6ex}} % = `top' strut
+\newcommand\Bstrut{\rule[-0.9ex]{0pt}{0pt}} % = `bottom' strut
+
+
+\setlength{\paperwidth}{210mm}
+\setlength{\paperheight}{297mm}% fixed.
+\usepackage[pass]{geometry}
+\usepackage{draftwatermark}
+\DraftwatermarkOptions{ color={[gray]{0.8}},
+                       text={Draft\\ \today},
+                       fontsize=60pt}
+
+
+\usepackage{amsmath,amsfonts,amssymb}
+\DeclareMathOperator{\diag}{diag}
+
+\usepackage{graphicx}
+\usepackage{natbib}
+
+\usepackage[section]{placeins}
+
+
+% \code{NAME_WITH_UNDERSCORES}: typewriter, no escaping needed
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+% ragged-right stretch column
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\emergencystretch=3em
+\sloppy
