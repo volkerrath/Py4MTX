@@ -44,7 +44,6 @@ Changelog: femtic_lcurve_prep_changelog.md
 
 import os
 import sys
-import re
 import stat
 import hashlib
 from pathlib import Path
@@ -59,8 +58,7 @@ for _base in [PY4MTX_ROOT + "/py4mt/modules/"]:
         if _p.is_dir() and str(_p) not in sys.path:
             sys.path.insert(0, str(_p))
 
-# femtic must be imported before ensembles (the two import each other); fem
-# itself is not used in this script.
+# femtic must be imported before ensembles (the two import each other).
 import femtic as fem
 import ensembles as ens
 import util as utl
@@ -89,6 +87,18 @@ TEMPLATES = ENSEMBLE_DIR + "templates/"
 #: are written into control.dat with up to 10 significant digits and the
 #: directory name uses 6 (duplicates at that precision are refused).
 TRADE_OFF_LIST = [ 0.03, 0.1, 0.2, 0.3, 0.5, 1.0, 2.,  3., 5.,10.]
+
+# --- distortion weight (beta) ------------------------------------------------
+#: None    : beta of the template control.dat is left as it is.
+#: sequence: every alpha is combined with every beta, e.g. [0.01, 0.1, 1., 10.]
+#: "func"  : one beta per alpha, beta = dist_weight(alpha) (see below)
+#: Needs DISTORTION 1 and WEIGHT_OF_DISTORTION in control.dat (FEMTIC-DABIC).  Directory names get the suffix _b<beta>.
+DIST_WEIGHT_LIST = None
+
+
+def dist_weight(alpha):
+    """Relation between alpha and the distortion weight: DUMMY, replace it."""
+    return alpha
 
 #: Keyword(s) of the trade-off parameter in control.dat; the first one found
 #: is used.  TRADE_OFF_PARAMETER = FEMTIC-DABIC v2.7.1, TRADE_OFF_PARAM =
@@ -123,90 +133,13 @@ CNV_FILE = ["femtic.cnv", "FEMTIC-DABIC.cnv"]
 # =============================================================================
 
 
-_TOKEN = re.compile(r"\S+")
-
-
-def _active_tokens(lines):
-    """Tokens of a FEMTIC control file as the program reads them.
-
-    Whole-line '#' comments are skipped, reading stops after END.
-    Returns a list of (line_index, start, end, token).
-    """
-    toks = []
-    for i, line in enumerate(lines):
-        if line.lstrip().startswith("#"):
-            continue
-        for m in _TOKEN.finditer(line):
-            toks.append((i, m.start(), m.end(), m.group(0)))
-            if m.group(0) == "END":
-                return toks
-    return toks
-
-
-def _value_index(toks, key):
-    """Index in toks of the first value token after keyword key.
-
-    None if the keyword is absent; ValueError if it appears more than once
-    or has no value.
-    """
-    hits = [k for k, t in enumerate(toks) if t[3] == key]
-    if not hits:
-        return None
-    if len(hits) > 1:
-        raise ValueError("keyword %s appears %d times (each keyword may "
-                         "appear once)" % (key, len(hits)))
-    k = hits[0] + 1
-    if k >= len(toks) or toks[k][3] == "END":
-        raise ValueError("keyword %s has no value" % key)
-    return k
-
-
 def _value_of(lines, key):
-    """First value token after key as a string, or None (absent/invalid)."""
-    toks = _active_tokens(lines)
-    try:
-        k = _value_index(toks, key)
-    except ValueError:
+    """First value token after key as a string, or None."""
+    toks = fem._control_tokens(lines)
+    hits = [k for k, t in enumerate(toks) if t[3] == key]
+    if len(hits) != 1 or hits[0] + 1 >= len(toks):
         return None
-    return None if k is None else toks[k][3]
-
-
-def locate_trade_off(lines, keys):
-    """Find the trade-off value token.
-
-    Returns (key, line_index, start, end, old_value_string).
-    Raises ValueError if no key is found, a key is ambiguous, or the value
-    is not a number.
-    """
-    toks = _active_tokens(lines)
-    for key in keys:
-        k = _value_index(toks, key)
-        if k is None:
-            continue
-        i, a, b, old = toks[k]
-        try:
-            float(old)
-        except ValueError:
-            raise ValueError("value after %s is %r, not a number" % (key, old))
-        return key, i, a, b, old
-    raise ValueError("none of the keywords %s found" % list(keys))
-
-
-def set_trade_off(path, value, keys):
-    """Replace the trade-off value in control file path (in place).
-
-    Only the first value token is replaced; the rest of the file, line
-    endings included, is written back unchanged.
-    Returns (key, old_string, new_string, line_number).
-    """
-    with open(path, "r", newline="") as f:
-        lines = f.read().split("\n")
-    key, i, a, b, old = locate_trade_off(lines, keys)
-    new = format(float(value), ".10g")
-    lines[i] = lines[i][:a] + new + lines[i][b:]
-    with open(path, "w", newline="") as f:
-        f.write("\n".join(lines))
-    return key, old, new, i + 1
+    return toks[hits[0] + 1][3]
 
 
 def _sha256(path):
@@ -253,15 +186,45 @@ if dups:
     sys.exit(" TRADE_OFF_LIST has values that give the same directory "
              "name: %s" % dups)
 
+# --- distortion weights -------------------------------------------------------
+def _betas(alpha):
+    """List of beta values for one alpha; [None] = leave control.dat alone."""
+    if DIST_WEIGHT_LIST is None:
+        return [None]
+    if isinstance(DIST_WEIGHT_LIST, str):
+        if DIST_WEIGHT_LIST != "func":
+            sys.exit(" DIST_WEIGHT_LIST must be None, a sequence or 'func'.")
+        vals = [float(dist_weight(alpha))]
+    else:
+        vals = np.asarray(DIST_WEIGHT_LIST, dtype=float).ravel().tolist()
+    if not vals or not all(np.isfinite(v) and v >= 0.0 for v in vals):
+        sys.exit(" distortion weights must be finite and >= 0, got %s" % vals)
+    if len({format(v, "g") for v in vals}) != len(vals):
+        sys.exit(" distortion weights give duplicate directory names: %s" % vals)
+    if 0.0 in vals:
+        print("WARNING: beta = 0 makes the roughening matrix singular in a "
+              "data-space inversion; use a small value there.\n")
+    return vals
+
+# one (alpha, beta, tag) per run
+grid = []
+for _a, _t in zip(tr_values, tags):
+    for _bv in _betas(_a):
+        grid.append((_a, _bv, _t if _bv is None else "%s_b%g" % (_t, _bv)))
+
 ctl_tpl = tpl_dir + CONTROL_FILE
 with open(ctl_tpl, "r", newline="") as _fh:
     tpl_lines = _fh.read().split("\n")
 try:
-    _key, _i, _a, _b, _old = locate_trade_off(tpl_lines, TRADE_OFF_KEYS)
+    _found = fem.locate_control_weights(
+        tpl_lines, need_beta=DIST_WEIGHT_LIST is not None, keys=TRADE_OFF_KEYS)
 except ValueError as exc:
     sys.exit(" %s: %s" % (ctl_tpl, exc))
-print("Template %s: %s = %s (line %d); set per run from TRADE_OFF_LIST.\n"
-      % (CONTROL_FILE, _key, _old, _i + 1))
+for _name, _tok in _found.items():
+    if _tok is not None:
+        print("Template %s: %s = %s (line %d); set per run."
+              % (CONTROL_FILE, _name, _tok[3], _tok[0] + 1))
+print("%d runs.\n" % len(grid))
 
 _inv = _value_of(tpl_lines, "INV_METHOD")
 _typ = _value_of(tpl_lines, "TYPE_OF_TRADE_OFF_PARAMETER")
@@ -278,11 +241,11 @@ if (_inv is not None and _inv != "1") or (_typ is not None and _typ != "0"):
 tpl_hash = _sha256(ctl_tpl)
 
 runs = []
-for value, tag in zip(tr_values, tags):
+for value, beta, tag in grid:
     directory = "%s%s%s/" % (ens_dir, ENSEMBLE_NAME, tag)
 
     if SKIP_FINISHED and _has_results(directory):
-        runs.append((value, directory, "skipped"))
+        runs.append((value, beta, directory, "skipped"))
         continue
 
     os.makedirs(directory, exist_ok=True)
@@ -301,8 +264,8 @@ for value, tag in zip(tr_values, tags):
     ctl = directory + CONTROL_FILE
     if os.path.islink(ctl):
         sys.exit(" %s is a link; refusing to edit it." % ctl)
-    _key, _old, _new, _line = set_trade_off(ctl, value, TRADE_OFF_KEYS)
-    runs.append((value, directory, "%s -> %s" % (_old, _new)))
+    fem.set_control_weights(ctl, alpha=value, beta=beta, keys=TRADE_OFF_KEYS)
+    runs.append((value, beta, directory, "written"))
 
 if _sha256(ctl_tpl) != tpl_hash:
     sys.exit(" The template %s was changed -- this must not happen!" % ctl_tpl)
@@ -311,12 +274,14 @@ if _sha256(ctl_tpl) != tpl_hash:
 # Summary
 # =============================================================================
 print("=" * 78)
-print("%4s  %-14s  %-18s  %s" % ("run", "alpha", "control.dat", "directory"))
+print("%4s  %-12s  %-12s  %-8s  %s" % ("run", "alpha", "beta", "status", "directory"))
 print("-" * 78)
-for n, (value, directory, status) in enumerate(runs):
-    print("%4d  %-14s  %-18s  %s" % (n, format(value, "g"), status, directory))
+for n, (value, beta, directory, status) in enumerate(runs):
+    print("%4d  %-12s  %-12s  %-8s  %s"
+          % (n, format(value, "g"), "template" if beta is None else format(beta, "g"),
+             status, directory))
 print("=" * 78)
-n_new = sum(1 for r in runs if r[2] != "skipped")
+n_new = sum(1 for r in runs if r[3] != "skipped")
 print("%d run directories written, %d skipped (finished)." %
       (n_new, len(runs) - n_new))
 print("Template %s unchanged." % ctl_tpl)

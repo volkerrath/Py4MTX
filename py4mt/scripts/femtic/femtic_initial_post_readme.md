@@ -100,3 +100,7 @@ Needs the environment variable `PY4MTX_ROOT`.
 
 Created 2026-11-23 (Claude Sonnet 5.5 (Anthropic)). AI-generated; review before use.
 Change history: [femtic_initial_post_changelog.md](femtic_initial_post_changelog.md)
+
+## Distortion weight (beta)
+
+New `DIST_WEIGHT` to select the runs of one beta; names with `_b<beta>` are understood.

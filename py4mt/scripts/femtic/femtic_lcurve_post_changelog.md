@@ -4,6 +4,11 @@ Change history of `femtic_lcurve_post.py` and its readme `femtic_lcurve_post_rea
 Older entries were moved here unchanged from the module docstring and the readme on 2026-12-19;
 both now keep only algorithm, usage and provenance.
 
+## 2026-12-29  Claude Sonnet 5.6 (Anthropic)
+
+New `DIST_WEIGHT` to select the L-curve of one beta; output names get `_b<beta>`.
+AI-generated; review before use.
+
 ## 2026-12-19  Claude Sonnet 5.5 (Anthropic)
 
 Change history split out of the readme and the module docstring into this file. They now keep only algorithm,

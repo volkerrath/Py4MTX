@@ -69,6 +69,7 @@ Shared code: `modules/sitemap.py`.
 | `femtic/femtic_mod_misfit.py` | The same diagnostics for single runs, one set of figures and tables per run (no RMS2, no `"nrms"`). |
 | `femtic/femtic_lcurve_plot.py` | Plot L-curve (roughness vs. nRMS / misfit) across multiple α runs; auto-detects distortion column layout. |
 | `femtic/femtic_lcurve_prep.py` / `femtic_lcurve_post.py` | Set up the L-curve runs; plot the curve and estimate its corner. |
+| `femtic/femtic_dist_post.py` | Role of the distortion weight: fit, roughness and distortion vs. beta. |
 | `femtic/femtic_initial_prep.py` / `femtic_initial_post.py` | Set up and evaluate a starting-model study. |
 
 ---

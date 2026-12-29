@@ -97,6 +97,18 @@ RHO_LIST =  np.logspace(0., 2., 11)
 # RHO_LIST = [10., 30., 100., 300., 1000.]
 RHO_LOG10 = False      # True: RHO_LIST is in log10(Ohm.m), e.g. [1., 2., 3.]
 
+# --- distortion weight (beta) ------------------------------------------------
+#: None    : beta of the template control.dat is left as it is.
+#: sequence: every starting resistivity is combined with every beta, e.g. [0.01, 0.1, 1., 10.]
+#: "func"  : one beta, dist_weight(alpha of the template control.dat)
+#: Needs DISTORTION 1 and WEIGHT_OF_DISTORTION in control.dat (FEMTIC-DABIC).  Directory names get the suffix _b<beta>.
+DIST_WEIGHT_LIST = None
+
+
+def dist_weight(alpha):
+    """Relation between alpha and the distortion weight: DUMMY, replace it."""
+    return alpha
+
 #: The starting model that is filled.  It is written in every run directory,
 #: so it must be in neither COPY_LIST nor LINK_LIST.
 MODEL_FILE = "resistivity_block_iter0.dat"
@@ -229,6 +241,44 @@ if dups:
     sys.exit(" RHO_LIST has values that give the same directory name: %s"
              % dups)
 
+# --- distortion weights -------------------------------------------------------
+def _betas(alpha):
+    """List of beta values for one alpha; [None] = leave control.dat alone."""
+    if DIST_WEIGHT_LIST is None:
+        return [None]
+    if isinstance(DIST_WEIGHT_LIST, str):
+        if DIST_WEIGHT_LIST != "func":
+            sys.exit(" DIST_WEIGHT_LIST must be None, a sequence or 'func'.")
+        vals = [float(dist_weight(alpha))]
+    else:
+        vals = np.asarray(DIST_WEIGHT_LIST, dtype=float).ravel().tolist()
+    if not vals or not all(np.isfinite(v) and v >= 0.0 for v in vals):
+        sys.exit(" distortion weights must be finite and >= 0, got %s" % vals)
+    if len({format(v, "g") for v in vals}) != len(vals):
+        sys.exit(" distortion weights give duplicate directory names: %s" % vals)
+    if 0.0 in vals:
+        print("WARNING: beta = 0 makes the roughening matrix singular in a "
+              "data-space inversion; use a small value there.\n")
+    return vals
+
+betas = [None]
+if DIST_WEIGHT_LIST is not None:
+    # control.dat is edited per run: it has to be a copy, not a link
+    link_list = [f for f in link_list if f != "control.dat"]
+    COPY_LIST = [f for f in COPY_LIST if f != "control.dat"] + ["control.dat"]
+    ctl_tpl = tpl_dir + "control.dat"
+    if not os.path.isfile(ctl_tpl):
+        sys.exit(" %s does not exist." % ctl_tpl)
+    with open(ctl_tpl, "r", newline="") as _fh:
+        _lines = _fh.read().split("\n")
+    try:
+        _found = fem.locate_control_weights(_lines, need_beta=True)
+    except ValueError as exc:
+        sys.exit(" %s: %s" % (ctl_tpl, exc))
+    betas = _betas(float(_found["alpha"][3]))
+    print("control.dat: alpha = %s, template beta = %s, runs use beta = %s\n"
+          % (_found["alpha"][3], _found["beta"][3], betas))
+
 # --- the template starting model --------------------------------------------
 tpl_blk = fem.read_resistivity_block(tpl_model)
 free = _free_regions(tpl_blk)
@@ -295,16 +345,27 @@ else:
 tpl_hash = _sha256(tpl_model)
 
 runs = []
-for value, tag in zip(rho_values, tags):
+grid = [(v, b, t if b is None else "%s_b%g" % (t, b))
+        for v, t in zip(rho_values, tags) for b in betas]
+for value, beta, tag in grid:
     directory = "%s%s%s/" % (ens_dir, ENSEMBLE_NAME, tag)
 
     if SKIP_FINISHED and _has_results(directory):
-        runs.append((value, directory, "skipped"))
+        runs.append((value, beta, directory, "skipped"))
         continue
 
     os.makedirs(directory, exist_ok=True)
+    for _f in COPY_LIST:
+        # a link left from an earlier setup must not be written through
+        if os.path.islink(directory + _f):
+            os.remove(directory + _f)
     ens.put_files(COPY_LIST, link_list, directory, tpl_dir,
                   relative_links=RELATIVE_LINKS)
+
+    if beta is not None:
+        ctl = directory + "control.dat"
+        os.chmod(ctl, os.stat(ctl).st_mode | 0o200)
+        fem.set_control_weights(ctl, beta=beta)
 
     model = directory + MODEL_FILE
     # a link (or a file) left from an earlier setup must not be written through
@@ -324,7 +385,7 @@ for value, tag in zip(rho_values, tags):
             sys.exit(" %s: read-back check failed:\n   %s"
                      % (model, "\n   ".join(problems)))
         status = "written, verified"
-    runs.append((value, directory, status))
+    runs.append((value, beta, directory, status))
 
 if _sha256(tpl_model) != tpl_hash:
     sys.exit(" The template %s was changed -- this must not happen!" % tpl_model)
@@ -333,13 +394,14 @@ if _sha256(tpl_model) != tpl_hash:
 # Summary
 # =============================================================================
 print("=" * 78)
-print("%4s  %-12s  %-8s  %-18s  %s" % ("run", "rho [Ohm.m]", "log10", "model", "directory"))
+print("%4s  %-12s  %-12s  %-18s  %s" % ("run", "rho [Ohm.m]", "beta", "model", "directory"))
 print("-" * 78)
-for n, (value, directory, status) in enumerate(runs):
-    print("%4d  %-12s  %8.4f  %-18s  %s"
-          % (n, format(value, "g"), np.log10(value), status, directory))
+for n, (value, beta, directory, status) in enumerate(runs):
+    print("%4d  %-12s  %-12s  %-18s  %s"
+          % (n, format(value, "g"), "template" if beta is None else format(beta, "g"),
+             status, directory))
 print("=" * 78)
-n_new = sum(1 for r in runs if r[2] != "skipped")
+n_new = sum(1 for r in runs if r[3] != "skipped")
 print("%d run directories written, %d skipped (finished)." %
       (n_new, len(runs) - n_new))
 print("Template %s unchanged." % tpl_model)

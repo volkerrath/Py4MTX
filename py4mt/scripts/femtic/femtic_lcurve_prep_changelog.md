@@ -4,6 +4,16 @@ Change history of `femtic_lcurve_prep.py` and its readme `femtic_lcurve_prep_rea
 Older entries were moved here unchanged from the module docstring and the readme on 2026-12-19;
 both now keep only algorithm, usage and provenance.
 
+## 2026-12-29  Claude Sonnet 5.6 (Anthropic)
+
+`locate_control_weights` follows FEMTIC-DABIC: beta is the value of `WEIGHT_OF_DISTORTION`;
+the original FEMTIC layout (beta after alpha) is kept as a comment. The earlier version of this day would
+have overwritten the second value of `TRADE_OFF_PARAMETER` (target RMS in DABIC).
+New `DIST_WEIGHT_LIST` (None, sequence or "func") and dummy `dist_weight(alpha)`: alpha x beta grid or
+beta tied to alpha; directories `lc_<alpha>_b<beta>`. control.dat editing moved to `femtic.set_control_weights`.
+Default None: behaviour as before.
+AI-generated; review before use.
+
 ## 2026-12-19  Claude Sonnet 5.5 (Anthropic)
 
 Change history split out of the readme and the module docstring into this file. They now keep only algorithm,

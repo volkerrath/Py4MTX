@@ -225,3 +225,7 @@ DOIs confirmed by web search.
 
 Created 2026-11-17 (Claude Sonnet 5.5 (Anthropic)). AI-generated; review before use.
 Change history: [femtic_lcurve_post_changelog.md](femtic_lcurve_post_changelog.md)
+
+## Distortion weight (beta)
+
+New `DIST_WEIGHT` to select the L-curve of one beta; output names get `_b<beta>`.

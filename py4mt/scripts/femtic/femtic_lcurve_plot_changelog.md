@@ -4,6 +4,11 @@ Change history of `femtic_lcurve_plot.py` and its readme `femtic_lcurve_plot_rea
 Older entries were moved here unchanged from the module docstring and the readme on 2026-12-19;
 both now keep only algorithm, usage and provenance.
 
+## 2026-12-29  Claude Sonnet 5.6 (Anthropic)
+
+One curve per beta if the runs form an alpha x beta grid; `beta` added to LC_dat.npz.
+AI-generated; review before use.
+
 ## 2026-12-19  Claude Sonnet 5.5 (Anthropic)
 
 Change history split out of the readme and the module docstring into this file. They now keep only algorithm,

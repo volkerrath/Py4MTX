@@ -137,6 +137,116 @@ def read_distortion_file(path=None):
     # print(type(c))
     return c, c_dash
 
+# ---------------------------------------------------------------------------
+# control.dat: trade-off parameter (alpha) and distortion weight (beta)
+# AI-generated: Claude (Anthropic), 2026-12-29; review before production use.
+# ---------------------------------------------------------------------------
+CONTROL_TRADE_OFF_KEYS = ("TRADE_OFF_PARAMETER", "TRADE_OFF_PARAM")
+
+
+def _control_tokens(lines):
+    """Active tokens (line, start, end, token) of control.dat, up to END."""
+    toks = []
+    for i, line in enumerate(lines):
+        if line.lstrip().startswith("#"):
+            continue
+        for m in re.finditer(r"\S+", line):
+            toks.append((i, m.start(), m.end(), m.group(0)))
+            if m.group(0) == "END":
+                return toks
+    return toks
+
+
+def _control_key(toks, key):
+    """Token index of keyword ``key`` (None if absent, ValueError if twice)."""
+    hits = [k for k, t in enumerate(toks) if t[3] == key]
+    if len(hits) > 1:
+        raise ValueError("keyword %s appears %d times" % (key, len(hits)))
+    return hits[0] if hits else None
+
+
+def locate_control_weights(lines, *, need_beta=False,
+                           keys=CONTROL_TRADE_OFF_KEYS):
+    """Find alpha and, on request, the distortion weight beta in control.dat.
+
+    Layout as read by FEMTIC-DABIC (src/control/AnalysisControl.cpp)::
+
+        DISTORTION
+        1
+        WEIGHT_OF_DISTORTION
+        <beta>
+        TRADE_OFF_PARAMETER
+        <alpha> [target RMS, depending on TYPE_OF_TRADE_OFF_PARAMETER]
+
+    Only the first value after the trade-off keyword is alpha; the second one
+    is never touched. The layout of the original FEMTIC (beta after alpha) is
+    kept as a comment at the end of this function.
+
+    Returns a dict ``{"alpha": token, "beta": token or None}``, a token being
+    ``(line, start, end, string)``. Raises ValueError if alpha is missing or,
+    with ``need_beta``, if DISTORTION is not 1 or WEIGHT_OF_DISTORTION has no
+    numeric value.
+    """
+    toks = _control_tokens(lines)
+
+    def number(k, what):
+        if k >= len(toks):
+            raise ValueError("%s is missing" % what)
+        try:
+            float(toks[k][3])
+        except ValueError:
+            raise ValueError("%s: found %r, not a number" % (what, toks[k][3]))
+        return toks[k]
+
+    for key in keys:
+        k = _control_key(toks, key)
+        if k is not None:
+            break
+    else:
+        raise ValueError("none of the keywords %s found" % list(keys))
+    out = {"alpha": number(k + 1, "alpha after %s" % key), "beta": None}
+    if need_beta:
+        d = _control_key(toks, "DISTORTION")
+        kind = None if d is None or d + 1 >= len(toks) else toks[d + 1][3]
+        if kind != "1":
+            raise ValueError("a distortion weight needs DISTORTION 1, "
+                             "found %s" % kind)
+        w = _control_key(toks, "WEIGHT_OF_DISTORTION")
+        if w is None:
+            raise ValueError("keyword WEIGHT_OF_DISTORTION not found")
+        out["beta"] = number(w + 1, "value after WEIGHT_OF_DISTORTION")
+        # --- original FEMTIC (yoshiya-usui/femtic): there is no
+        # --- WEIGHT_OF_DISTORTION, beta follows alpha after the trade-off
+        # --- keyword (after two more weights with ANISOTROPY). To use it,
+        # --- replace the four lines above by:
+        # offset = 4 if _control_key(toks, "ANISOTROPY") is not None else 2
+        # out["beta"] = number(k + offset,
+        #                      "distortion weight (beta) after %s" % key)
+    return out
+
+
+def set_control_weights(path, *, alpha=None, beta=None,
+                        keys=CONTROL_TRADE_OFF_KEYS):
+    """Replace alpha and / or beta in control.dat, keeping all other bytes.
+
+    ``None`` leaves a value as it is. Returns ``{name: (old, new)}``.
+    """
+    with open(path, "r", newline="") as f:
+        lines = f.read().split("\n")
+    found = locate_control_weights(lines, need_beta=beta is not None, keys=keys)
+    jobs = [(found[name], name, format(float(v), ".10g"))
+            for name, v in (("alpha", alpha), ("beta", beta)) if v is not None]
+    changed = {}
+    # right to left, so that positions on a shared line stay valid
+    for (i, a, b, old), name, new in sorted(jobs, key=lambda j: j[0][:2],
+                                            reverse=True):
+        lines[i] = lines[i][:a] + new + lines[i][b:]
+        changed[name] = (old, new)
+    with open(path, "w", newline="") as f:
+        f.write("\n".join(lines))
+    return changed
+
+
 #: Canonical femtic.cnv column names, matched against each header token
 #: via a case-insensitive **substring** test rather than an exact string
 #: match. FEMTIC's own header spelling/casing is not guaranteed to stay

@@ -64,6 +64,7 @@ The shared code is in `modules/sitemap.py` (description: `modules/sitemap_readme
 | `femtic_lcurve_plot.py` | Harvest final-iteration α / roughness / nRMS from multiple directories and plot the L-curve; annotates each point with its α value. Column positions read from each `femtic.cnv`'s own header row via `fem.read_cnv()`. |
 | `femtic_lcurve_prep.py` | Create one `lc_<alpha>/` run directory per trade-off parameter. |
 | `femtic_lcurve_post.py` | Plot the L-curve of those runs and estimate its corner. |
+| `femtic_dist_post.py` | nRMS, roughness and distortion term vs. distortion weight beta. |
 | `femtic_initial_prep.py` | Create one `ini_<rho>/` run directory per homogeneous starting resistivity. |
 | `femtic_initial_post.py` | Best nRMS of each of those runs vs. log10 starting resistivity. |
 
@@ -166,14 +167,14 @@ femtic_ens_misfit.py →  nRMS histogram from that .npz (method "nrms")
 | Model visualisation | 5 |
 | Site maps | 6 |
 | Model manipulation | 2 |
-| Diagnostics, L-curve and starting model | 9 |
+| Diagnostics, L-curve and starting model | 10 |
 | UQ: Randomize-Then-Optimize (RTO) | 3 |
 | UQ: Geostatistical (GST) | 1 |
 | UQ: Ensemble analysis | 11 |
 | UQ: Jackknife | 1 |
 | Nullspace shuttle | 1 |
 | Utilities | 6 |
-| **Total** | **45** |
+| **Total** | **46** |
 
 (Superseded scripts are not counted.)
 

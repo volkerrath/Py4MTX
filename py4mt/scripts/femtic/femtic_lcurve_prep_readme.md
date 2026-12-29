@@ -116,3 +116,13 @@ Needs the environment variable `PY4MTX_ROOT`.
 
 Created 2026-11-17 (Claude Sonnet 5.5 (Anthropic)). AI-generated; review before use.
 Change history: [femtic_lcurve_prep_changelog.md](femtic_lcurve_prep_changelog.md)
+
+## Distortion weight (beta)
+
+New `DIST_WEIGHT_LIST` (None, sequence or "func") and dummy `dist_weight(alpha)`: alpha x beta grid or
+beta tied to alpha; directories `lc_<alpha>_b<beta>`. control.dat editing moved to `femtic.set_control_weights`.
+Default None: behaviour as before.
+
+FEMTIC-DABIC: needs `DISTORTION 1` and `WEIGHT_OF_DISTORTION <beta>` in control.dat; beta is written there.
+`TRADE_OFF_PARAMETER` is only changed in its first value (alpha).
+<!-- original FEMTIC: `TRADE_OFF_PARAM` followed by `alpha beta` (with ANISOTROPY `alpha a1 a2 beta`) -->

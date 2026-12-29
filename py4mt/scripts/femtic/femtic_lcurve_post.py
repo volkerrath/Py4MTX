@@ -131,6 +131,11 @@ ENSEMBLE_NAME = "lc_"
 #: or a list of candidates (first existing wins).
 CNV_FILE = ["femtic.cnv", "FEMTIC-DABIC.cnv"]
 
+#: Distortion weight (beta, "Beta" column of the .cnv file) of the L-curve to
+#: analyse; needed if the runs hold a grid of alphas and betas.  None = use
+#: all runs (one beta, or beta tied to alpha).
+DIST_WEIGHT = None
+
 # --- corner estimate ---------------------------------------------------------
 #: "menger" = inverse.calc_lc_corner, i.e. lc.py (default); "spline" =
 #: cubic-spline curvature (option, finds alpha between the runs).  Both are
@@ -304,6 +309,8 @@ SCALE_X = _check_scale("SCALE_X", SCALE_X)
 SCALE_Y = _check_scale("SCALE_Y", SCALE_Y)
 
 plot_nrms = "nrms" in str(PLOT_WHAT).lower()
+if DIST_WEIGHT is not None:
+    PLOT_NAME = "%s_b%g" % (PLOT_NAME, DIST_WEIGHT)
 
 # =============================================================================
 # Read the final convergence values of every run
@@ -322,6 +329,9 @@ for directory in sorted(glob.glob(ens_dir + ENSEMBLE_NAME + "*")):
         print(directory, "does not contain a valid .cnv file, skipped")
         continue
     last = rows[-1]
+    if DIST_WEIGHT is not None and not np.isclose(
+            float(last.get("Beta", np.nan)), DIST_WEIGHT, rtol=1.0e-5, atol=0.0):
+        continue
     run = dict(dir=directory,
                alpha=float(last["Alpha"]),
                rough=float(last["Roughness"]),
@@ -352,7 +362,8 @@ n = len(alpha)
 _same = ["%s = %s" % (os.path.basename(dirs[k - 1]), os.path.basename(dirs[k]))
          for k in range(1, n) if alpha[k] == alpha[k - 1]]
 if _same:
-    sys.exit(" Runs with the same alpha: %s; remove or rename one of each "
+    sys.exit(" Runs with the same alpha: %s.\n If they differ in the "
+             "distortion weight, set DIST_WEIGHT; else remove one of each "
              "pair." % ", ".join(_same))
 
 ydata = nrms if plot_nrms else misfit

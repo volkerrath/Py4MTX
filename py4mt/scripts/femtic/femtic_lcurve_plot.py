@@ -114,9 +114,11 @@ for directory in dir_list:
     nrmse = float(_last["RMS"])
     objfc = float(_last["ObjFunc"])
 
-    l_curve.append([alpha, rough, misft, nrmse, objfc])
+    beta = float(_last.get("Beta", np.nan))
 
-lc = np.array(l_curve).reshape((-1, 5))
+    l_curve.append([alpha, rough, misft, nrmse, objfc, beta])
+
+lc = np.array(l_curve).reshape((-1, 6))
 ind = np.argsort(lc[:, 0])
 lc_sorted = lc[ind]
 
@@ -125,6 +127,7 @@ r = lc_sorted[:, 1]
 m = lc_sorted[:, 2]
 n = lc_sorted[:, 3]
 o = lc_sorted[:, 4]
+bt = lc_sorted[:, 5]
 
 print("alpha", a)
 print("rough", r)
@@ -132,7 +135,7 @@ print("misfit", m)
 print("nrmse", n)
 print("objfc", o)
 
-lcurve = dict(alpha=a, rough=r, misfit=m, nrmse=n, objfc=o) 
+lcurve = dict(alpha=a, rough=r, misfit=m, nrmse=n, objfc=o, beta=bt)
 np.savez_compressed(WORK_DIR + "LC_dat.npz", **lcurve)
 
 # =============================================================================
@@ -191,7 +194,18 @@ fig, ax = plt.subplots(figsize=(8.5*cm, 8.5*cm))
 # fig, ax = plt.subplots()
 
 
-plt.plot(r, ydata, **plot_kwargs)
+# one curve per distortion weight if the runs form a grid; a single curve if
+# there is one beta, or beta changes with alpha
+_key = np.array(["" if np.isnan(v) else format(v, ".6g") for v in bt])
+_groups, _count = np.unique(_key, return_counts=True)
+if len(_groups) > 1 and np.all(_count > 1):
+    for _i, _g in enumerate(sorted(_groups, key=float)):
+        _sel = _key == _g
+        plt.plot(r[_sel], ydata[_sel], label=r"$\beta$ = " + _g,
+                 **{**plot_kwargs, "color": "C%d" % _i})
+    ax.legend(fontsize=FONTSIZE - 1, frameon=False)
+else:
+    plt.plot(r, ydata, **plot_kwargs)
 
 if PLOT_LOG_X:
     ax.set_xscale("log")

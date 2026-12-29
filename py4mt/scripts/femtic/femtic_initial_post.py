@@ -90,6 +90,11 @@ ENSEMBLE_NAME = "ini_"
 #: or a list of candidates (first existing wins).
 CNV_FILE = ["femtic.cnv", "FEMTIC-DABIC.cnv"]
 
+#: Distortion weight (beta, "Beta" column of the .cnv file) of the runs that
+#: are used; needed if the runs hold a grid of starting values and betas.
+#: None = use all runs.
+DIST_WEIGHT = None
+
 # --- fill value --------------------------------------------------------------
 #: The starting model of the run directories (MODEL_FILE of
 #: femtic_initial_prep.py).
@@ -144,7 +149,7 @@ def _name_value(directory):
     """Fill value (Ohm.m) from the directory name, or None if it has none."""
     base = os.path.basename(os.path.normpath(directory))
     try:
-        v = float(base[len(ENSEMBLE_NAME):])
+        v = float(base[len(ENSEMBLE_NAME):].split("_b")[0])
     except ValueError:
         return None
     return v if np.isfinite(v) and v > 0.0 else None
@@ -175,6 +180,9 @@ FILL_SOURCE = str(FILL_SOURCE).lower()
 if FILL_SOURCE not in ("model", "name"):
     sys.exit(" FILL_SOURCE must be 'model' or 'name', got %r" % FILL_SOURCE)
 
+if DIST_WEIGHT is not None:
+    PLOT_NAME = "%s_b%g" % (PLOT_NAME, DIST_WEIGHT)
+
 # =============================================================================
 # Read the runs
 # =============================================================================
@@ -191,6 +199,10 @@ for directory in sorted(glob.glob(ens_dir + ENSEMBLE_NAME + "*")):
         rows = []
     if not rows:
         print(base, "does not contain a valid .cnv file, skipped")
+        continue
+    beta = float(rows[-1].get("Beta", np.nan))
+    if DIST_WEIGHT is not None and not np.isclose(beta, DIST_WEIGHT,
+                                                  rtol=1.0e-5, atol=0.0):
         continue
     nrms_all = np.array([r["RMS"] for r in rows], dtype=float)
     if not np.all(np.isfinite(nrms_all)) or np.any(nrms_all <= 0.0):
@@ -249,8 +261,9 @@ n = len(fill)
 _same = ["%s = %s" % (os.path.basename(dirs[k - 1]), os.path.basename(dirs[k]))
          for k in range(1, n) if abs(logf[k] - logf[k - 1]) < 1.0e-9]
 if _same:
-    sys.exit(" Runs with the same fill value: %s; remove or rename one of "
-             "each pair." % ", ".join(_same))
+    sys.exit(" Runs with the same fill value: %s.\n If they differ in the "
+             "distortion weight, set DIST_WEIGHT; else remove one of each "
+             "pair." % ", ".join(_same))
 
 # =============================================================================
 # Best run

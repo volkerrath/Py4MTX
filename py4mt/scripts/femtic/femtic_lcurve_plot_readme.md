@@ -142,3 +142,7 @@ offset tuple `ann_offset` in the script if crowding still occurs.
 
 Created 2025 (vrath).
 Change history: [femtic_lcurve_plot_changelog.md](femtic_lcurve_plot_changelog.md)
+
+## Distortion weight (beta)
+
+One curve per beta if the runs form an alpha x beta grid; `beta` added to LC_dat.npz.
