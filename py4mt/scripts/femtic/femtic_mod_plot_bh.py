@@ -136,6 +136,7 @@ Provenance
     MOD_CLIM [0, 4], MOD_BH_XLIM None, panel size, font sizes, MOD_DPI 400,
     no annotations. No change of the code. Tested on synthetic files only.
     AI-generated; review before production use.
+@modified: 2027-01-02  Claude Sonnet 5.6 (Anthropic) -- depth below sea level or surface.
 Changelog: femtic_mod_plot_bh_changelog.md
 """
 
@@ -272,6 +273,13 @@ MOD_ZLIM = None
 MOD_CLIM = [0.0, 4.0]
 MOD_DPI = 400
 MOD_DEPTH_KM = True        # depth axis in km (False: m)
+#: Zero of the depth axis:
+#:   "sea"      depth below sea level (the model datum; negative = above)
+#:   "surface"  depth below the ground surface at each borehole (offshore:
+#:              the sea surface)
+#: Only the axis and the marker depths change: "z_top", "z_bot", MOD_ZLIM and
+#: the .npz depths stay relative to sea level.
+MOD_BH_DEPTH_REF = "sea"
 #: Points. Panel titles use MOD_TICK_FONTSIZE - 2, the legend - 4.
 MOD_TICK_FONTSIZE = 16
 MOD_LABEL_FONTSIZE = 16
@@ -561,6 +569,7 @@ def _plot_model(model, work_dir, *, meshes, stem=None, catalog=None,
         legend_loc=MOD_BH_LEGEND_LOC,
         panel_titles=bool(MOD_PANEL_TITLES),
         depth_km=MOD_DEPTH_KM,
+        depth_ref=MOD_BH_DEPTH_REF,
         tick_fontsize=MOD_TICK_FONTSIZE,
         label_fontsize=MOD_LABEL_FONTSIZE,
         title_fontsize=MOD_TITLE_FONTSIZE,

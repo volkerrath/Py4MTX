@@ -4,6 +4,12 @@ Change history of `femtic_mod_plot_bh.py` and its readme `femtic_mod_plot_bh_rea
 Older entries were moved here unchanged from the module docstring and the readme on 2026-12-19;
 both now keep only algorithm, usage and provenance.
 
+## 2027-01-02  Claude Sonnet 5.6 (Anthropic)
+
+New setting MOD_BH_DEPTH_REF ("sea" default, or "surface").
+Needs femtic.py and femtic_viz.py of the same date.
+AI-generated; review before use.
+
 ## 2026-12-19  Claude Sonnet 5.5 (Anthropic)
 
 Change history split out of the readme and the module docstring into this file. They now keep only algorithm,

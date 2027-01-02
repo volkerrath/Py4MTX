@@ -237,3 +237,9 @@ two), `numpy`, `matplotlib`; `scipy` for the mesh search.
 
 Created 2026-05-16 (vrath / Claude Sonnet 4.6). AI-generated; review before use.
 Change history: [femtic_mod_plot_bh_changelog.md](femtic_mod_plot_bh_changelog.md)
+
+## Depth reference (2027-01-02, Claude Sonnet 5.6 (Anthropic))
+
+New setting MOD_BH_DEPTH_REF ("sea" default, or "surface").
+Needs femtic.py and femtic_viz.py of the same date.
+AI-generated; review before use.

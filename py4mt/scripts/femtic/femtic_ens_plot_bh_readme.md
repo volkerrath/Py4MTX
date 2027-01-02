@@ -509,3 +509,9 @@ perturbed one under the name `MOD_BH_FILE + ENS_PERTURBED_SUFFIX`).
 ## Provenance
 
 Change history: [femtic_ens_plot_bh_changelog.md](femtic_ens_plot_bh_changelog.md)
+
+## Depth reference (2027-01-02, Claude Sonnet 5.6 (Anthropic))
+
+New setting MOD_BH_DEPTH_REF ("sea" default, or "surface").
+Needs femtic.py and femtic_viz.py of the same date.
+AI-generated; review before use.

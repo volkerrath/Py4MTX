@@ -1401,3 +1401,10 @@ Author: Volker Rath (DIAS)
 
 Created 2025-12-23 (vrath).
 Change history: [femtic_viz_changelog.md](femtic_viz_changelog.md)
+
+## Depth reference (2027-01-02, Claude Sonnet 5.6 (Anthropic))
+
+Depth axis of the borehole figures below sea level or below surface:
+BoreholeFigureOptions.depth_ref and plot_borehole_logs(depth_ref=...), default "sea"; new
+surface_depth_view(). Axis label now says "depth below sea level". Needs femtic.py of the same date.
+AI-generated; review before use.

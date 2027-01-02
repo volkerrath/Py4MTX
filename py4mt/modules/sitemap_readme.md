@@ -12,6 +12,22 @@ Each script has its own CONFIG block and makes one kind of map; `modules/sitemap
 everything they share. Provenance: AI-generated code (Claude, Anthropic), 2026-12-25; review
 before production use. Changes: `sitemap_changelog.md`.
 
+## Site label type
+
+| setting | default | meaning |
+|---|---|---|
+| `SITE_LABEL_TYPE` | `"name"` | `"name"`: site name; `"number"`: column `sitenum` of `site.dat`; `"id"`: FEMTIC site id, as in `observe.dat` |
+| `OWNER_ELEMENT` | `None` | for `"id"`: `None` = read `control.dat`; `-1` (dummy VTF stations) = MT id only |
+
+- `--label-type {name,number,id}` sets the type and switches the labels on. Otherwise the labels
+  appear where `SITE_LABELS` (or `LABEL_BY_BLOCK`) switches them on.
+- A block of `LABEL_BY_BLOCK` may set `SITE_LABEL_TYPE`, and it wins over `--label-type`.
+- Several ids at one site are joined (`3/1003`). Ensembles: ids of all members used.
+- `SITE_LABEL_SUB`, `_SLICE`, `_CASE` act on names only. CSV tables keep the names.
+- Sites of `SITES_FROM` (EDI, collection) have no id or number: names are written, with a warning.
+
+AI-generated (Claude, Anthropic), 2026-12-31. Review before production use.
+
 ## Differences from femtic_plot_sitemap.py
 
 - `WORKFLOW`, `--activate` and `--workflow` are gone: run the script of the map you want.

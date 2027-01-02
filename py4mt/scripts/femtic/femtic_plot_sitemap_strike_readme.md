@@ -32,6 +32,13 @@ collection can be named instead (station names must match `site.dat`).
 AI-generated code. Author: Claude (Anthropic), Claude Sonnet 5.6, 2026-12-25.
 Review before production use.
 
+## Site labels with the FEMTIC site id
+
+    python femtic_plot_sitemap_strike.py --label-type id
+
+See "Site label type" in `modules/sitemap_readme.md`.
+
 ## Changelog
 
 2026-12-25  Claude Sonnet 5.6 (Anthropic): created.
+- 2026-12-31  Claude Sonnet 5.6 (Anthropic): `SITE_LABEL_TYPE`, `OWNER_ELEMENT`, `--label-type`.

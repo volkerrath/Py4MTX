@@ -154,9 +154,7 @@ def _marker_kwargs(markers, marker_kw: dict, panel: str) -> dict:
 #             "interpolate",
 #             "derived"]
 
-WORKFLOW = [("rotate", {"angle": 11.5,}),
-            "set_errors",
-            "derived"]
+WORKFLOW = None #[("rotate", {"angle": 11.5,}),"set_errors", "derived"]
 
 # WORK_DIR = PY4MTX_ROOT + "py4mt/data/edi/"
 # WORK_DIR = "/home/vrath/Py4MTX/py4mt/data/rto/ubinas/edi/"
@@ -165,7 +163,7 @@ WORKFLOW = [("rotate", {"angle": 11.5,}),
 # WORK_DIR = "/home/vrath/MT_Data/TEST/edis_exp_interp/"
 # WORK_DIR = "/home/vrath/ACTIVE/mt_processor/2022_25/"
 # WORK_DIR = "/home/vrath/ACTIVE/mt_processor/edi_files/"
-WORK_DIR = "/media/vrath/LargeBack/Ensembles/krafla2027/edi/test/"
+WORK_DIR = "/media/vrath/LargeBack/Ensembles/krafla2027/edi/edi_files_ok/"
 if not os.path.isdir(WORK_DIR):
    sys.exit(" File: %s does not exist! EXit." % WORK_DIR)
 

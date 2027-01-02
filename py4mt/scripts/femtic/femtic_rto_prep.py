@@ -162,7 +162,7 @@ Set the same N_SAMPLES / ENS_LIST / ENSEMBLE_NAME as in the generating
 run. With the RANDOM_SEED of that run (and the same VIZ_N_SAMPLES) the
 same members are plotted; with RANDOM_SEED = None a new random subset.
 """
-PLOT_ONLY = True
+PLOT_ONLY = False
 # Plot switches. All of them (and VIZ_N_SAMPLES) are defined here, outside the
 # conditional config block below, so that the rest of the script runs with any
 # combination, including all four False.
@@ -184,12 +184,12 @@ N_SAMPLES = 128
 
 # ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_reset-err/"
 # ENSEMBLE_NAME = "ann_rto_reset-err_"
-# ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_orig-err/"
-# ENSEMBLE_NAME = "ann_rto_orig-err_"
+ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/annecy2026/RTO/ann_rto_hom_large/"
+ENSEMBLE_NAME = "ann_rto_hom_large"
 # ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/krafla2026/krafla_fine/krafla_ens_fine_paired_1.0/"
 # ENSEMBLE_NAME = "kra_"
-ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/annecy2026//RTO/ann_rto_dual/"
-ENSEMBLE_NAME = "ann_rto_dual"
+#ENSEMBLE_DIR = r"/media/vrath/LargeBack/Ensembles/annecy2026//RTO/ann_rto_dual/"
+#ENSEMBLE_NAME = "ann_rto_dual"
 
 
 TEMPLATES = ENSEMBLE_DIR + "/templates/"

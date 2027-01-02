@@ -68,7 +68,8 @@ DELIM = ","
 #:                  "femtic" and "utm_py"): the same seven columns as
 #:                  "femtic_site", with a note on the console.
 WHAT_FOR = "femtic_site"
-
+WHAT_FOR = "wal"
+WHAT_FOR = "kml"
 
 #: How the UTM zone is chosen.
 #:   "common"   one zone for ALL sites (zone of the mean position, or
@@ -99,8 +100,8 @@ WRITE_ZONE_HEADER = True
 WORK_DIR = "/media/vrath/LargeBack/Ensembles/sabancaya2026/l-curve/"
 # WORK_DIR = "/home/vrath/ACTIVE/mt_processor/2022_25/"
 #WORK_DIR = "/home/vrath/ACTIVE/mt_processor/edi_files/"
-WORK_DIR = "/media/vrath/LargeBack/Ensembles/krafla2026/"
-EDI_DIR = WORK_DIR + "/edi_files/"
+WORK_DIR = "/media/vrath/LargeBack/Ensembles/krafla2027/edi/"
+EDI_DIR = WORK_DIR + "/edi_files_ok/"
 
 print(" Edifiles read from: %s" % EDI_DIR)
 
@@ -112,20 +113,23 @@ CSV_FILE = EDI_DIR + "site.dat"
 _wf = WHAT_FOR.lower()
 if "wal" in _wf:
     FORMAT = "wal"
+    CSV_FILE = EDI_DIR + "site_wal.dat"
 elif "femticpy" in _wf:
     FORMAT = "femticpy"
+    CSV_FILE = WORK_DIR + "Sitelist_UTM.csv"
 elif "femtic_site" in _wf:
     FORMAT = "femtic_site"
+    CSV_FILE = EDI_DIR + "site.dat"    
 elif "kml" in _wf:
     FORMAT = "kml"
+    CSV_FILE = EDI_DIR + "site_kml.dat"
 else:
     FORMAT = "other"
     print(" WHAT_FOR = %r not recognised (known: wal, femtic_site, femticpy,"
           " kml): writing the generic seven-column list (as for"
           " 'femtic_site')." % (WHAT_FOR,))
+    CSV_FILE = EDI_DIR + "site.dat" 
 
-if FORMAT == "femticpy":
-    CSV_FILE = WORK_DIR + "Sitelist_UTM.csv"
 print("Writing data to file: " + CSV_FILE)
 
 # =============================================================================

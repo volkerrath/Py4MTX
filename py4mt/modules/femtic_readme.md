@@ -738,3 +738,9 @@ observe.dat files only. Needs `ensembles.py` of the same date for `generate_data
 Updated: 2026-12-19
 
 Change history: [femtic_changelog.md](femtic_changelog.md)
+
+## Depth reference (2027-01-02, Claude Sonnet 5.6 (Anthropic))
+
+New column_surface_m() (exact ground surface of a vertical line).
+sample_boreholes() profiles carry surface_m, the .npz header z_surface_m.
+AI-generated; review before use.

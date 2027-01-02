@@ -4,6 +4,13 @@ Change history of `femtic_viz.py` and its readme `femtic_viz_readme.md`.
 Older entries were moved here unchanged from the module docstring and the readme on 2026-12-19;
 both now keep only algorithm, usage and provenance.
 
+## 2027-01-02  Claude Sonnet 5.6 (Anthropic)
+
+Depth axis of the borehole figures below sea level or below surface:
+BoreholeFigureOptions.depth_ref and plot_borehole_logs(depth_ref=...), default "sea"; new
+surface_depth_view(). Axis label now says "depth below sea level". Needs femtic.py of the same date.
+AI-generated; review before use.
+
 ## 2026-12-19  Claude Sonnet 5.5 (Anthropic)
 
 Change history split out of the readme and the module docstring into this file. They now keep only algorithm,

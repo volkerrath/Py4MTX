@@ -57,13 +57,15 @@ production use.
 
 Changelog
 ---------
+2026-12-31  Claude Sonnet 5.6 (Anthropic): SITE_LABEL_TYPE and OWNER_ELEMENT
+            added (label sites with the FEMTIC site id).
 2026-12-25  Claude Sonnet 5.6 (Anthropic): split from femtic_plot_sitemap.py;
             reusable functions moved to modules/sitemap.py.
 
 @author: vrath
 @project: py4mt
 @created: 2026-12-25
-@modified: 2026-12-25
+@modified: 2026-12-31
 """
 from __future__ import annotations
 
@@ -128,7 +130,7 @@ MEMBER_NRMS_MAX: Optional[float] = None   # members with a larger nRMS of the it
 BANDS: Union[str, Sequence[Any]] = "decades"    # "all", "decades", or ["all", (lo, hi), ...]
 BAND_AXIS: str = "period"             # "period" [s] or "frequency" [Hz]
 BAND_PER_DECADE: int = 2              # for "decades"
-BAND_MIN_N: int = 20                  # bands with fewer data rows are dropped
+BAND_MIN_N: int = 10                  # bands with fewer data rows are dropped
 # COMPONENTS: Sequence[str] = ["all", "Zoff", "Zdiag", "T"]
 # COMPONENTS: Sequence[str] = ["all"] # ["Z", "T"] 
 COMPONENTS: Sequence[str] = ["Z",]
@@ -165,9 +167,9 @@ DIM_SOURCE: Union[str, Sequence[str]] = "/media/vrath/LargeBack/Ensembles/annecy
                                       # (relative to WORK_DIR; names = site names of site.dat)
 DIM_PAGE: str = "band"                 # one figure per measure with a panel per band ("all"),
                                       # or one figure per measure and band ("band")
-DIM_ERROR_PERCENT: Optional[float] = 10.   # percent errors per element instead of the data errors
+DIM_ERROR_PERCENT: Optional[float] = 5.   # percent errors per element instead of the data errors
 DIM_MISSING_ERROR_PERCENT: Optional[float] = 5.0   # DIM_SOURCE files without errors; None = stop
-DIM_THRESHOLD: float = 0.1           # WAL invariants I3 - I7
+DIM_THRESHOLD: float = 0.3           # WAL invariants I3 - I7
 DIM_Q_THRESHOLD: float = 0.1         # WAL invariant Q
 
 DIM_PT_BETA_THRESHOLD: float = 3.0    # [deg] phase tensor: |beta| above it = 3D
@@ -252,6 +254,11 @@ SITE_LW: float = 0.8
 SITE_NODATA_EDGECOLOR: str = "0.35"   # open icons: sites without data in the selection
 SITE_LABELS: bool = False             # site names next to the icons (size, weight, colour: LABEL_FONTSIZE,
                                      # LABEL_FONTWEIGHT, LABEL_COLOR below, under "Fonts")
+# What the labels show: "name" (site.dat), "number" (its column sitenum) or "id" (FEMTIC site
+# id, as in observe.dat). SITE_LABEL_SUB / _SLICE / _CASE below act on names only.
+SITE_LABEL_TYPE: str = "name"
+# Only for "id": None = read control.dat; -1 (dummy VTF stations) shows the MT id only.
+OWNER_ELEMENT: Optional[int] = None
 # Optional parts of the names written next to the icons (the tables keep the full names):
 #   SITE_LABEL_SUB    None, or (pattern, replacement) of re.sub, applied first:
 #                     (r"_[0-9]+$", "") cuts a trailing "_12"; (r"^ann", "") the prefix "ann"

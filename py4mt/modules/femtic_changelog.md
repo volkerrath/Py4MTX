@@ -4,6 +4,12 @@ Change history of `femtic.py` and its readme `femtic_readme.md`.
 Older entries were moved here unchanged from the module docstring and the readme on 2026-12-19;
 both now keep only algorithm, usage and provenance.
 
+## 2027-01-02  Claude Sonnet 5.6 (Anthropic)
+
+New column_surface_m() (exact ground surface of a vertical line).
+sample_boreholes() profiles carry surface_m, the .npz header z_surface_m.
+AI-generated; review before use.
+
 ## 2026-12-29  Claude Sonnet 5.6 (Anthropic)
 
 `locate_control_weights` follows FEMTIC-DABIC: beta is the value of `WEIGHT_OF_DISTORTION`;

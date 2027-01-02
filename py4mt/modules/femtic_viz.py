@@ -18,6 +18,7 @@ writing any temporary model files.
 Author: Volker Rath (DIAS)
 Created with the help of ChatGPT (GPT-5 Thinking) on 2025-12-23
 AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+@modified: 2027-01-02  Claude Sonnet 5.6 (Anthropic) -- depth below sea level or surface.
 Changelog: femtic_viz_changelog.md
 """
 
@@ -7515,6 +7516,7 @@ def plot_borehole_logs(
     out: bool = True,
     panel_titles: bool = True,
     figure_title_fontsize: Optional[float] = None,
+    depth_ref: str = "sea",
 ):
     """Produce a 1-D rho vs depth figure for a list of boreholes (log x-axis).
 
@@ -7681,6 +7683,11 @@ def plot_borehole_logs(
     figure_title_fontsize
         Font size of the figure title; ``None`` -> ``legend_fontsize + 1``
         (as before).
+    depth_ref
+        Zero of the depth axis: ``"sea"`` (default) = below sea level (the
+        model datum), ``"surface"`` = below the ground surface at each
+        borehole.  Marker ``depth`` / ``depth_text`` refer to the same zero.
+        The NPZ keeps model-datum depths; its header gets ``z_surface``.
 
     Returns
     -------
@@ -7690,6 +7697,8 @@ def plot_borehole_logs(
     """
     import json
     import datetime
+
+    check_depth_ref(depth_ref)
 
     # Keys in a spec dict that are Matplotlib Line2D kwargs (not borehole meta).
     if not borehole_sites:
@@ -7735,6 +7744,17 @@ def plot_borehole_logs(
         _ts = dict(base_style)
         _ts.update(log["trace_style"])
         log["trace_style"] = _ts
+
+    # Ground surface at every borehole (air is NaN in rho_plot).
+    verts = nodes[conn]
+    solid = np.isfinite(rho_plot)
+    for log in logs:
+        log["z_surface"] = _fem().column_surface_m(
+            verts, solid, log["x_m"], log["y_m"])
+        if depth_ref == "surface" and log["z_surface"] is None:
+            raise ValueError(
+                f"depth below surface: no surface found for borehole "
+                f"{log['name']!r}.")
 
     # Optional reference model: same boreholes, same sampling, second model.
     ref_logs = None
@@ -7784,6 +7804,7 @@ def plot_borehole_logs(
                 x_m    = log["x_m"],
                 y_m    = log["y_m"],
                 z_top  = log["z_top"],
+                z_surface = log["z_surface"],
                 z_bot  = log["z_bot"],
                 dz     = log["dz"],
                 n_levels = int(log["depths"].size),
@@ -7847,7 +7868,8 @@ def plot_borehole_logs(
     # Map borehole name -> axes for marker targeting
     name_to_ax: dict = {}
     for i, (log, ax) in enumerate(zip(logs, ax_arr)):
-        depth_km = log["depths"] / 1000.0
+        z_zero = log["z_surface"] if depth_ref == "surface" else 0.0
+        depth_km = (log["depths"] - z_zero) / 1000.0
         rho_vals = log["rho"]
         # Replace non-positive / NaN so log-scale gaps render cleanly.
         rho_plot_vals = np.where(
@@ -7866,13 +7888,16 @@ def plot_borehole_logs(
                         lw=1.4 * float(_rst.get("lw", 1.2)),
                         zorder=float(_rst.get("zorder", 2)) + 1.0)
             _rst.update(_ln_kw(reference_style or {}))
-            (_rln,) = ax.plot(_rv, ref_logs[i]["depths"] / 1000.0, **_rst)
+            (_rln,) = ax.plot(
+                _rv, (ref_logs[i]["depths"] - z_zero) / 1000.0, **_rst)
             if not shared and reference_label is not None:
                 ax.legend([_ln, _rln], ["model", reference_label],
                           fontsize=max(_tick_fs - 1, 6), loc="lower right")
         ax.set_xscale("log")
         ax.set_xlabel("resistivity (Ohm·m)", fontsize=_label_fs)
-        ax.set_ylabel("depth (km)", fontsize=_label_fs)
+        ax.set_ylabel(
+            "depth below surface (km)" if depth_ref == "surface"
+            else "depth below sea level (km)", fontsize=_label_fs)
         # invert once only: in shared mode every borehole draws on the same
         # axes, and with sharey=True the panels share one y axis, so an
         # unconditional invert_yaxis() per borehole toggled back and forth
@@ -10015,6 +10040,40 @@ class BoreholeFigureOptions:
     #: then depths below the top). Pair it with log-spaced profiles
     #: (borehole entry keys "per_decade", "z_first") (MOD_BH_DEPTH_SCALE).
     depth_scale: str = "linear"
+    #: Zero of the depth axis (MOD_BH_DEPTH_REF): "sea" (default) = depth
+    #: below sea level (the model datum; negative = above sea level),
+    #: "surface" = depth below the ground surface at each borehole.  Marker
+    #: depths and ``depth_range`` refer to the same zero.  With depth_scale =
+    #: "log", "sea" keeps depth below the top of the profile.
+    depth_ref: str = "sea"
+
+
+def check_depth_ref(depth_ref):
+    """Raise ValueError unless ``depth_ref`` is "sea" or "surface"."""
+    if depth_ref not in ("sea", "surface"):
+        raise ValueError(
+            f"depth_ref must be 'sea' or 'surface', got {depth_ref!r}.")
+
+
+def surface_depth_view(pr):
+    """Profile view with depth below the ground surface.
+
+    ``pr`` : profile dict (femtic.sample_boreholes()) or borehole_view(); its
+    ``surface_m`` is subtracted from the depth levels (and ``depth_top``).
+    Returns a new dict; ``pr`` is not changed.
+
+    Added 2027-01-02, Claude Sonnet 5.6 (Anthropic); AI-generated -- review.
+    """
+    surf = pr.get("surface_m")
+    if surf is None:
+        raise ValueError(
+            f"depth below surface: no surface found for borehole "
+            f"{pr.get('name')!r}.")
+    q = dict(pr)
+    q["depth"] = np.asarray(pr["depth"], dtype=float) - float(surf)
+    if pr.get("depth_top") is not None:
+        q["depth_top"] = float(pr["depth_top"]) - float(surf)
+    return q
 
 
 def annotate_borehole_markers(panels, markers, *, depth_km=True):
@@ -10119,6 +10178,8 @@ def plot_boreholes(groups, plot_base, cs, norm, extend, opts):
             f"plot_boreholes: depth_scale must be 'linear' or 'log', got "
             f"{opts.depth_scale!r}.")
     log_depth = opts.depth_scale == "log"
+    check_depth_ref(opts.depth_ref)
+    below_surface = opts.depth_ref == "surface"
 
     glob_xlim = opts.xlim
     heat_mesh = None
@@ -10131,8 +10192,11 @@ def plot_boreholes(groups, plot_base, cs, norm, extend, opts):
         for k, pr in enumerate(profiles):
             ax = (axs[0, gi] if shared
                   else axs[k // ncols_b, (k % ncols_b) * n_src + gi])
-            if log_depth:  # depth below the top of the profile, > 0
-                pr = rel_depth_view(pr)
+            if below_surface:
+                pr = surface_depth_view(pr)
+            if log_depth:  # depth > 0: below the surface or the profile top
+                pr = rel_depth_view(
+                    dict(pr, depth_top=0.0) if below_surface else pr)
             panels.append((ax, pr))
             spec, depth = pr["spec"], pr["depth"] / scale
             pct_keys = [q for q in pr["lines"] if q.startswith("p")]
@@ -10327,9 +10391,10 @@ def plot_boreholes(groups, plot_base, cs, norm, extend, opts):
                 fontsize=label_fs)
             if k % ncols_b == 0 and gi == 0:
                 _unit = "km" if opts.depth_km else "m"
+                _zero = ("surface" if below_surface
+                         else "top" if log_depth else "sea level")
                 ax.set_ylabel(
-                    f"depth below top ({_unit})" if log_depth
-                    else f"depth ({_unit})",
+                    f"depth below {_zero} ({_unit})",
                     fontsize=label_fs,
                 )
             ax.tick_params(labelsize=tick_fs)
@@ -10683,7 +10748,10 @@ def draw_borehole_figures(plan, cs, plot_base, opts, perturbed_suffix="_perturbe
     sources, chunks = plan["sources"], plan["chunks"]
     multi = len(sources) > 1
     if name_suffix and opts.share_depth and opts.depth_range is None:
-        depths = [p["depth"] for ch in chunks for p in ch]
+        check_depth_ref(opts.depth_ref)
+        view = (surface_depth_view if opts.depth_ref == "surface"
+                else (lambda p: p))
+        depths = [view(p)["depth"] for ch in chunks for p in ch]
         if depths:
             opts = replace(opts, depth_range=(
                 float(min(np.nanmin(d) for d in depths)),

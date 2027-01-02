@@ -37,12 +37,14 @@ before production use.
 
 Changelog
 ---------
+2026-12-31  Claude Sonnet 5.6 (Anthropic): SITE_LABEL_TYPE and OWNER_ELEMENT
+            added (label sites with the FEMTIC site id).
 2026-12-25  Claude Sonnet 5.6 (Anthropic): created.
 
 @author: vrath
 @project: py4mt
 @created: 2026-12-25
-@modified: 2026-12-25
+@modified: 2026-12-31
 """
 from __future__ import annotations
 
@@ -224,6 +226,11 @@ SITE_LW: float = 0.8
 SITE_NODATA_EDGECOLOR: str = "0.35"   # open icons: sites without data in the selection
 SITE_LABELS: bool = False             # site names next to the icons (size, weight, colour: LABEL_FONTSIZE,
                                      # LABEL_FONTWEIGHT, LABEL_COLOR below, under "Fonts")
+# What the labels show: "name" (site.dat), "number" (its column sitenum) or "id" (FEMTIC site
+# id, as in observe.dat). SITE_LABEL_SUB / _SLICE / _CASE below act on names only.
+SITE_LABEL_TYPE: str = "name"
+# Only for "id": None = read control.dat; -1 (dummy VTF stations) shows the MT id only.
+OWNER_ELEMENT: Optional[int] = None
 # Optional parts of the names written next to the icons (the tables keep the full names):
 #   SITE_LABEL_SUB    None, or (pattern, replacement) of re.sub, applied first:
 #                     (r"_[0-9]+$", "") cuts a trailing "_12"; (r"^ann", "") the prefix "ann"

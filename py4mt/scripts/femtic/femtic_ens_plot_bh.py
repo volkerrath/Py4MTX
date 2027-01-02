@@ -39,6 +39,7 @@ Changes     : the profile bottom defaults to MOD_ZLIM (below) and no longer to
               the region of interest derived from the sites in the old
               combined script; entries that need another depth set "z_bot".
 AI-generated code -- review before production use.
+@modified: 2027-01-02  Claude Sonnet 5.6 (Anthropic) -- depth below sea level or surface.
 Changelog: femtic_ens_plot_bh_changelog.md
 """
 
@@ -215,6 +216,13 @@ MOD_CLIM = [.0, 4.0]
 
 MOD_DPI = 400  # figure DPI
 MOD_DEPTH_KM = False  # depth axis in km (False: m)
+#: Zero of the depth axis:
+#:   "sea"      depth below sea level (the model datum; negative = above)
+#:   "surface"  depth below the ground surface at each borehole (offshore:
+#:              the sea surface)
+#: Only the axis and the marker depths change: "z_top", "z_bot", MOD_ZLIM and
+#: the .npz depths stay relative to sea level.
+MOD_BH_DEPTH_REF = "sea"
 #: Axis annotation font sizes and the figure title size.
 MOD_TICK_FONTSIZE = 16
 MOD_LABEL_FONTSIZE = 16
@@ -303,7 +311,7 @@ MOD_BH_RADIUS_MIN_FRAC = 0.25
 #:             "xlim", "style") applied to each. Needs MOD_SITE_DAT.
 #:   "n_random", "seed" : with "sites": use only N sites drawn at random
 #:             (without replacement) from the selected ones; "seed" = int
-#:             makes the draw reproducible, None (default) draws afresh
+#:             makes the draw reproducible, None (default) draws afreMOD_BH_FILE = RESULTS_DIR + ENSEMBLE_PREFIX + "_boreholes_SV10X_mean0.5km"sh
 #:             every run. The chosen names are printed.
 #:   "z_top" : float km (z-down, model datum) or "surface" = top of the first
 #:             non-air element at (x, y) (sea level offshore). Default "surface".
@@ -431,7 +439,13 @@ MOD_BH = [
 
 #: Output path (no extension) of the borehole figure; one file per
 #: MOD_PLOT_FORMAT entry is written.
-MOD_BH_FILE = RESULTS_DIR + ENSEMBLE_PREFIX + "_boreholes_SV10X_mean0.5km"
+
+if MOD_BH_RADIUS>0.:
+    addstring = "_rdavg"+str(round(MOD_BH_RADIUS,1))+"km"
+else:
+    addstring = ""
+MOD_BH_FILE = RESULTS_DIR + ENSEMBLE_PREFIX + addstring    
+
 #: Export the sampled profiles (depth, statistics, all members) to an .npz
 #: next to MOD_BH_FILE (<MOD_BH_FILE>.npz). False = skip.
 MOD_BH_NPZ = True
@@ -663,6 +677,11 @@ if MOD_BH_DEPTH_SCALE not in ("linear", "log"):
     raise ValueError(
         f"MOD_BH_DEPTH_SCALE must be 'linear' or 'log', "
         f"got {MOD_BH_DEPTH_SCALE!r}."
+    )
+if MOD_BH_DEPTH_REF not in ("sea", "surface"):
+    raise ValueError(
+        f"MOD_BH_DEPTH_REF must be 'sea' or 'surface', "
+        f"got {MOD_BH_DEPTH_REF!r}."
     )
 if MOD_BH_HEAT_SCALE not in ("linear", "sqrt", "log"):
     raise ValueError(
@@ -969,6 +988,7 @@ _opts = fviz.BoreholeFigureOptions(
     depth_scale=MOD_BH_DEPTH_SCALE,
     panel_titles=bool(MOD_PANEL_TITLES),
     depth_km=MOD_DEPTH_KM,
+    depth_ref=MOD_BH_DEPTH_REF,
     tick_fontsize=MOD_TICK_FONTSIZE,
     label_fontsize=MOD_LABEL_FONTSIZE,
     title_fontsize=MOD_TITLE_FONTSIZE,

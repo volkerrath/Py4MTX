@@ -55,6 +55,7 @@ All functionality is also available as regular Python functions.
 Author: Volker Rath (DIAS)
 Created with the help of ChatGPT (GPT-5 Thinking) on 2026-01-02 (UTC)
 AI-assisted code (Claude, Anthropic; dates in the changelog): review before use in production.
+@modified: 2027-01-02  Claude Sonnet 5.6 (Anthropic) -- depth below sea level or surface.
 Changelog: femtic_changelog.md
 """
 from __future__ import annotations
@@ -10636,6 +10637,50 @@ def roi_free_mask(block_file, n_free, mesh_file, *, xlim_km=None,
         return None
 
 
+def column_surface_m(verts, solid, x_m, y_m):
+    """z (m, z-down, 0 = sea level) of the ground surface at (x_m, y_m).
+
+    The smallest z at which the vertical line through the point enters a
+    non-air tetrahedron, computed exactly (no depth sampling).
+
+    verts : (n_elem, 4, 3) corner coordinates; solid : (n_elem,) bool, True
+    for non-air elements (the ocean is non-air: offshore the result is the
+    sea surface).  Returns None if the line meets no non-air element.
+
+    Added 2027-01-02, Claude Sonnet 5.6 (Anthropic); AI-generated -- review.
+    """
+    x, y = verts[:, :, 0], verts[:, :, 1]
+    V = verts[
+        np.asarray(solid, dtype=bool)
+        & (x.min(axis=1) <= x_m) & (x_m <= x.max(axis=1))
+        & (y.min(axis=1) <= y_m) & (y_m <= y.max(axis=1))
+    ]
+    if V.shape[0] == 0:
+        return None
+    v0 = V[:, 0, :]
+    T = np.transpose(V[:, 1:, :] - v0[:, None, :], (0, 2, 1))
+    det = np.linalg.det(T)
+    ok = np.isfinite(det) & (np.abs(det) > 0.0)
+    v0, Tinv = v0[ok], np.linalg.inv(T[ok])
+    if v0.shape[0] == 0:
+        return None
+    # barycentric coordinates along the line: lam(z) = a + b * z, all four
+    # must be >= 0 inside the element
+    p = np.column_stack((x_m - v0[:, 0], y_m - v0[:, 1], -v0[:, 2]))
+    a = np.einsum("nij,nj->ni", Tinv, p)
+    b = Tinv[:, :, 2]
+    a = np.column_stack((1.0 - a.sum(axis=1), a))
+    b = np.column_stack((-b.sum(axis=1), b))
+    tol = 1.0e-10
+    flat = np.abs(b) < 1.0e-14
+    with np.errstate(divide="ignore", invalid="ignore"):
+        z = (-tol - a) / b
+    z_lo = np.where(~flat & (b > 0), z, -np.inf).max(axis=1)
+    z_hi = np.where(~flat & (b < 0), z, np.inf).min(axis=1)
+    hit = (z_lo <= z_hi) & ~np.any(flat & (a < -tol), axis=1)
+    return float(z_lo[hit].min()) if np.any(hit) else None
+
+
 class BoreholeMesh:
     """Mesh arrays for borehole sampling, read once.
 
@@ -11605,6 +11650,7 @@ def sample_boreholes(
         elem = mesh.locate(x_m, y_m, depth)
         reg = np.where(elem >= 0, er[np.maximum(elem, 0)], -1)
         n_hit = int(np.sum(reg > 0))
+        z_surf = column_surface_m(mesh.verts, er != 0, x_m, y_m)
         print(
             f"  {nm}: x={x_m / 1000.0:.3f} km, y={y_m / 1000.0:.3f} km, "
             f"{depth.size} levels, {n_hit} in non-air elements"
@@ -11730,6 +11776,7 @@ def sample_boreholes(
                 spec=spec,
                 depth=depth,
                 depth_top=float(zt),
+                surface_m=z_surf,
                 order=order,
                 lines=lines,
                 ens=ens_lines,
@@ -11757,6 +11804,7 @@ def sample_boreholes(
             lat=None if lat is None else float(lat),
             lon=None if lon is None else float(lon),
             z_top_m=float(zt),
+            z_surface_m=z_surf,
             z_bot_m=float(zb),
             dz_m=float(dz),
             n_levels=int(depth.size),

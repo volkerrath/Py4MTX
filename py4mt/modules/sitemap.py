@@ -30,6 +30,8 @@ production use.
 
 Changelog
 ---------
+2026-12-31  Claude Sonnet 5.6 (Anthropic): SITE_LABEL_TYPE ("name", "number",
+            "id" = FEMTIC site id), OWNER_ELEMENT, --label-type.
 2026-12-25  Claude Sonnet 5.6 (Anthropic): module created by splitting
             femtic_plot_sitemap.py (script written with Claude, Anthropic).
 
@@ -157,6 +159,8 @@ DEFAULTS: Dict[str, Any] = {
     "SITE_LW": 0.8,
     "SITE_NODATA_EDGECOLOR": "0.35",
     "SITE_LABELS": False,
+    "SITE_LABEL_TYPE": "name",
+    "OWNER_ELEMENT": None,
     "SITE_LABEL_SUB": None,
     "SITE_LABEL_SLICE": None,
     "SITE_LABEL_CASE": "upper",
@@ -2166,10 +2170,31 @@ def load_member(path: str, cfg: Dict[str, Any]) -> dict:
     all_ids = None             # distortion and impedances are of MT ids, also if DATATYPES leaves MT out
     if cfg["DATATYPES"] and (_DISTORTION in measures or dim_here or pt_here):
         all_ids = {k: ds[k] for k in ("freq", "site_id", "datatype_name", "site_x", "site_y")}
+    id_rows = {k: ds[k] for k in ("freq", "site_id", "datatype_name", "site_x", "site_y")}
     mt = mt_rows(ds) if dim_here else None
     pt = pt_rows(ds) if pt_here else None
     ds, base = apply_datatypes(ds, cfg["DATATYPES"])
-    return dict(res=res, ds=ds, base=base, n_rows=n_rows, all_ids=all_ids, mt=mt, pt=pt)
+    return dict(res=res, ds=ds, base=base, n_rows=n_rows, all_ids=all_ids, mt=mt, pt=pt,
+                id_rows=id_rows)
+
+
+def label_ids(lm: dict, sites: Sequence[dict], cfg: Dict[str, Any]) -> Tuple[dict, dict]:
+    """
+    ({site index: all ids}, {site index: MT ids}) of a loaded member, from all its rows
+    (also the data types that DATATYPES leaves out).
+    """
+    id_rows = lm["id_rows"]
+    id_to_site = assign_sites(id_rows, sites, match=cfg["SITE_MATCH"],
+                              tol=1000.0 * cfg["SITE_MATCH_TOL"],
+                              offset=cfg["SITE_ID_OFFSET"])[1]["id_to_site"]
+    mt = set(np.asarray(id_rows["site_id"])[np.asarray(id_rows["datatype_name"]) == "MT"].tolist())
+    ids: Dict[int, set] = {}
+    mt_ids: Dict[int, set] = {}
+    for sid_, j in id_to_site.items():
+        ids.setdefault(j, set()).add(sid_)
+        if sid_ in mt:
+            mt_ids.setdefault(j, set()).add(sid_)
+    return ids, mt_ids
 
 
 def member_selections(lm: dict, site_index: np.ndarray, n_sites: int,
@@ -4609,6 +4634,74 @@ def format_summary(sels: Sequence[dict], *, header: Sequence[str],
 # Site labels (SITE_LABEL_SUB, SITE_LABEL_SLICE, SITE_LABEL_CASE)
 # ---------------------------------------------------------------------------
 _LABEL_CASES = ("upper", "lower")
+_LABEL_TYPES = ("name", "number", "id")
+
+
+class SiteName(str):
+    """
+    A site name that also knows what SITE_LABEL_TYPE can write instead of it: `number`
+    (column sitenum of site.dat), `ids` (FEMTIC site ids, as in observe.dat) and `mt_ids`
+    (the MT ids among them, only for OWNER_ELEMENT -1). AI-generated (Claude, Anthropic),
+    2026-12-31; review before production use.
+    """
+
+    def __new__(cls, name: Any, number: Any = None, ids: Sequence[int] = (),
+                mt_ids: Sequence[int] = ()):
+        obj = super().__new__(cls, str(name))
+        obj.number = None if number is None else int(number)
+        obj.ids = tuple(int(i) for i in ids)
+        obj.mt_ids = tuple(int(i) for i in mt_ids)
+        return obj
+
+
+def site_name(row: Dict[str, Any]) -> SiteName:
+    """SiteName of a site row (keys name and, where known, sitenum, ids, mt_ids)."""
+    return SiteName(row["name"], row.get("sitenum"), row.get("ids") or (), row.get("mt_ids") or ())
+
+
+def read_owner_element(path: str) -> Optional[int]:
+    """
+    OWNER_ELEMENT of a FEMTIC control.dat (the token after the keyword; '#' lines skipped,
+    reading stops at END); None if absent, no integer or the file cannot be read.
+    """
+    try:
+        with open(path, "r", errors="replace") as fh:
+            tokens = [t for ln in fh if not ln.lstrip().startswith("#") for t in ln.split()]
+        if "END" in tokens:
+            tokens = tokens[:tokens.index("END")]
+        return int(tokens[tokens.index("OWNER_ELEMENT") + 1])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def wants_site_ids(cfg: Dict[str, Any]) -> bool:
+    """True if a plot labels the sites with their ids (also by LABEL_BY_BLOCK)."""
+    return any(c["SITE_LABEL_TYPE"] == "id"
+               for c in [cfg] + [block_cfg(cfg, b) for b in cfg["LABEL_BY_BLOCK"]])
+
+
+def add_site_ids(rows: Sequence[dict], mt_ids_of: Dict[int, set], cfg: Dict[str, Any],
+                 result_paths: Sequence[str]) -> None:
+    """
+    Set rows[j]["mt_ids"] for dummy VTF stations (OWNER_ELEMENT -1, from the setting or the
+    first control.dat of the run directories and of those searched for site.dat): the id
+    label then shows the MT id only. rows[j]["ids"] must be set.
+    """
+    owner = cfg["OWNER_ELEMENT"]
+    if owner is None and wants_site_ids(cfg):
+        dirs = [os.path.dirname(os.path.abspath(p)) for p in result_paths]
+        dirs += site_search_dirs(cfg["TEMPLATES_DIR"], cfg["WORK_DIR"])
+        for d in dirs:
+            path = os.path.join(d, "control.dat")
+            if os.path.isfile(path):
+                owner = read_owner_element(path)
+                break
+        else:
+            if any(len(r.get("ids", ())) > 1 for r in rows):
+                _say_once("WARNING: no control.dat found, so the site id labels show all ids; set "
+                          "OWNER_ELEMENT = -1 if the run has dummy VTF stations.")
+    for j, row in enumerate(rows):
+        row["mt_ids"] = sorted(mt_ids_of.get(j, ())) if owner == -1 else []
 
 
 def check_label_settings(cfg: Dict[str, Any]) -> None:
@@ -4623,6 +4716,12 @@ def check_label_settings(cfg: Dict[str, Any]) -> None:
             re.sub(sub[0], sub[1], "x")
         except re.error as exc:
             raise ValueError(f"SITE_LABEL_SUB = {sub!r}: {exc}") from exc
+    if cfg["SITE_LABEL_TYPE"] not in _LABEL_TYPES:
+        raise ValueError(f"SITE_LABEL_TYPE = {cfg['SITE_LABEL_TYPE']!r}: must be one of "
+                         + ", ".join(map(repr, _LABEL_TYPES)))
+    owner = cfg["OWNER_ELEMENT"]
+    if owner is not None and (isinstance(owner, bool) or owner not in (-1, 0, 1)):
+        raise ValueError(f"OWNER_ELEMENT = {owner!r}: None (read control.dat), -1, 0 or 1")
     sl = cfg["SITE_LABEL_SLICE"]
     if sl is not None:
         if (isinstance(sl, (str, bytes)) or not hasattr(sl, "__len__") or len(sl) != 2
@@ -4697,7 +4796,7 @@ def check_file_tag(cfg: Dict[str, Any]) -> None:
                          "files of its maps would have the same names")
 
 
-_LABEL_KEYS = ("SITE_LABELS", "SITE_LABEL_SUB", "SITE_LABEL_SLICE", "SITE_LABEL_CASE",
+_LABEL_KEYS = ("SITE_LABELS", "SITE_LABEL_TYPE", "SITE_LABEL_SUB", "SITE_LABEL_SLICE", "SITE_LABEL_CASE",
                "LABEL_FONTSIZE", "LABEL_FONTWEIGHT", "LABEL_COLOR")
 
 
@@ -4750,6 +4849,21 @@ def label_texts(names: Sequence[Any], cfg: Dict[str, Any]) -> List[str]:
     name), and which labels are no longer unique (different names with one label).
     """
     full = [str(n) for n in names]
+    kind = cfg["SITE_LABEL_TYPE"]
+    if kind != "name":                 # SUB, SLICE and CASE are for names only
+        out, missing = [], 0
+        for n in names:
+            if kind == "number":
+                value = getattr(n, "number", None)
+                text = "" if value is None else str(value)
+            else:
+                text = "/".join(map(str, getattr(n, "mt_ids", ()) or getattr(n, "ids", ())))
+            missing += not text
+            out.append(text or str(n))
+        if missing:
+            _say_once(f"WARNING: SITE_LABEL_TYPE = {kind!r}: no {kind} known for {missing} "
+                      "site(s); their names are written.")
+        return out
     if (cfg["SITE_LABEL_SUB"] is None and cfg["SITE_LABEL_SLICE"] is None
             and cfg["SITE_LABEL_CASE"] is None):
         return full
@@ -5162,7 +5276,9 @@ def read_sites_of_runs(cfg: Dict[str, Any], *, with_stats: bool = False) -> Tupl
             last_err = exc
             _say(f"WARNING: member {names[k]} skipped: {exc}")
             continue
-        loaded.append(dict(k=k, name=names[k], res=lm["res"], st=st,
+        with _print_once(set()):
+            ids, mt_ids = label_ids(lm, dat, cfg)
+        loaded.append(dict(k=k, name=names[k], res=lm["res"], st=st, ids=ids, mt_ids=mt_ids,
                            used=np.unique(idx[idx >= 0])))
     if not loaded:
         raise ValueError(f"cannot read the results of any member ({last_err})")
@@ -5180,7 +5296,15 @@ def read_sites_of_runs(cfg: Dict[str, Any], *, with_stats: bool = False) -> Tupl
                  "the data set?")
         for j in m["used"]:
             where.setdefault(int(j), res["path"])
-    sites = [dict(dat[j], source=where[j]) for j in sorted(where)]
+    ids_of: Dict[int, set] = {}
+    mt_of: Dict[int, set] = {}
+    for m in chosen:
+        for total, part in ((ids_of, m["ids"]), (mt_of, m["mt_ids"])):
+            for j, found in part.items():
+                total.setdefault(j, set()).update(found)
+    rows = [dict(s, ids=sorted(ids_of.get(j, ()))) for j, s in enumerate(dat)]
+    add_site_ids(rows, mt_of, cfg, [m["res"]["path"] for m in chosen])
+    sites = [dict(rows[j], source=where[j]) for j in sorted(where)]
     if with_stats:
         return sites, sites_run_label(chosen), chosen[0]["st"]
     return sites, sites_run_label(chosen)
@@ -5201,7 +5325,8 @@ def draw_sites_map(cfg: Dict[str, Any], *, sites: Sequence[dict], label: str, fr
     from matplotlib.lines import Line2D
     cfg = block_cfg(cfg, "sites")                    # the labels of this plot (LABEL_BY_BLOCK)
     n = len(sites)
-    names = [s["name"] for s in sites]
+    # SITES_FROM sites (EDI, collection) have neither a number nor an id of FEMTIC
+    names = [site_name(s) if "ids" in s else s["name"] for s in sites]
     lon_s = np.array([s["lon"] for s in sites])
     lat_s = np.array([s["lat"] for s in sites])
     title = sites_title(cfg["TITLE"], n, label)
@@ -5522,6 +5647,8 @@ def load_runs(cfg: Dict[str, Any]) -> Tuple[int, Optional[SimpleNamespace]]:
     members = [dict(k=k0, name=names[k0], path=paths[k0], res=res, n_rows=n_rows, sels=sels0,
                     keep=True, note="", used=np.unique(site_index[site_index >= 0]),
                     id_to_site=st["id_to_site"])]
+    with _print_once(seen):
+        members[0]["label_ids"] = label_ids(first, sites, cfg)
     add_content(members[0], first)
     for k in range(k0 + 1, n_paths):
         try:
@@ -5543,6 +5670,8 @@ def load_runs(cfg: Dict[str, Any]) -> Tuple[int, Optional[SimpleNamespace]]:
         members.append(dict(k=k, name=names[k], path=paths[k], res=lm["res"],
                             n_rows=lm["n_rows"], sels=sels_k, keep=True, note="",
                             used=np.unique(idx[idx >= 0]), id_to_site=st_k["id_to_site"]))
+        with _print_once(seen):
+            members[-1]["label_ids"] = label_ids(lm, sites, cfg)
         add_content(members[-1], lm)
         if n_paths <= 20 or len(members) % 10 == 0 or k == n_paths - 1:
             _say(f"member {names[k]} ({k + 1} of {n_paths}): iteration {lm['res']['iter']}, "
@@ -5573,8 +5702,19 @@ def load_runs(cfg: Dict[str, Any]) -> Tuple[int, Optional[SimpleNamespace]]:
     for m in kept:
         for sid_, j in m["id_to_site"].items():
             ids_of.setdefault(j, set()).add(sid_)
-    site_rows = [dict(name=s["name"], lat=s["lat"], lon=s["lon"], ids=sorted(ids_of.get(j, ())))
-                 for j, s in enumerate(sites)]
+    site_rows = [dict(name=s["name"], lat=s["lat"], lon=s["lon"], ids=sorted(ids_of.get(j, ())),
+                      sitenum=s["sitenum"]) for j, s in enumerate(sites)]
+    label_rows = [dict(r, ids=set(r["ids"])) for r in site_rows]
+    mt_of: Dict[int, set] = {}
+    for m in kept:
+        ids, mt_ids = m["label_ids"]
+        for j, found in ids.items():
+            label_rows[j]["ids"] |= found
+        for j, found in mt_ids.items():
+            mt_of.setdefault(j, set()).update(found)
+    for row in label_rows:
+        row["ids"] = sorted(row["ids"])
+    add_site_ids(label_rows, mt_of, cfg, [m["res"]["path"] for m in kept])
     sels = (aggregate_members(kept, cfg["ENS_STAT"], len(sites)) if ens else kept[0]["sels"])
     rd = SimpleNamespace(
         cfg=cfg, measures=measures, members=members, kept=kept, failed=failed, names=names,
@@ -5583,7 +5723,7 @@ def load_runs(cfg: Dict[str, Any]) -> Tuple[int, Optional[SimpleNamespace]]:
         kind=parse_stat(cfg["ENS_STAT"])[0], res=kept[0]["res"], seen=seen,
         lon_s=np.array([site_rows[j]["lon"] for j in used]),
         lat_s=np.array([site_rows[j]["lat"] for j in used]),
-        site_names=[site_rows[j]["name"] for j in used])
+        site_names=[site_name(label_rows[j]) for j in used])
     if ens:
         rd.rms_k = np.array([m["res"]["rms"] for m in kept], float)
         rd.its = [int(m["res"]["iter"]) for m in kept]
@@ -5912,6 +6052,10 @@ def arg_parser(prog: str, description: str, *, ensemble_stat: bool = True) -> ar
     ap.add_argument("--basemap-image", default=None, metavar="FILE",
                     help="a georeferenced GeoTIFF (a geological map, an air photo) as basemap "
                          "instead of the DEM relief; \"none\" = no image (replaces BASEMAP_IMAGE)")
+    ap.add_argument("--label-type", default=None, choices=_LABEL_TYPES,
+                    help="what is written next to the sites: name, number (sitenum of site.dat) "
+                         "or FEMTIC site id; switches the labels on (replaces SITE_LABEL_TYPE and "
+                         "SITE_LABELS; LABEL_BY_BLOCK still wins)")
     ap.add_argument("--label-slice", nargs=2, default=None, metavar=("START", "STOP"),
                     help="the part of the site names written on the maps, as a Python slice: "
                          "0 -3 = without the last three characters; none = open end "
@@ -5993,6 +6137,8 @@ def overrides_from_args(ap: argparse.ArgumentParser, args: argparse.Namespace,
         over["SITE_LABEL_SLICE"] = tuple(ends)
     if args.label_sub is not None:
         over["SITE_LABEL_SUB"] = tuple(args.label_sub)
+    if args.label_type is not None:
+        over.update(SITE_LABEL_TYPE=args.label_type, SITE_LABELS=True)
     if args.label_case is not None:
         over["SITE_LABEL_CASE"] = None if args.label_case == "none" else args.label_case
     if args.label_fontsize is not None:
